@@ -116,6 +116,7 @@ export async function checkFiles(browser,origin) {
     for (const [path,selector] of [['doc.pdf','canvas'],['binary','.details']]) {
       await page.fill('form input','https://files.example/'+path)
       await page.click('#go')
+      await page.click('#openAsset')
       await page.waitForSelector('#media '+selector)
       assert.equal(await page.innerText('#name'),path==='binary'?'my rig.blend':'doc.pdf')
       await close()

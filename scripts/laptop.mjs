@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { spawn, execFileSync } from 'node:child_process'
 import { pipeline } from 'node:stream/promises'
 import { publicPost } from '../src/links.ts'
+import { inspectPost, savePost } from './post-options.mjs'
 import { ensureDownloader } from './ytdlp.mjs'
 
 const executable = resolve('output/yt-dlp')
@@ -236,6 +237,12 @@ async function source(request, response) {
   let temp
   try {
     const post = await expand(data.post, signal)
+    if(request.url==='/api/inspect'){
+      const details=await inspectPost(executable,post,AbortSignal.any([signal,AbortSignal.timeout(25000)]),limit)
+      if(!details)throw new RequestError(422,post.platform+' didn’t share details for this post. Try opening it at the source.')
+      response.writeHead(200,{'Content-Type':'application/json'})
+      return response.end(JSON.stringify(details))
+    }
     temp = await mkdtemp(join(tmpdir(), 'kittykat-'))
     const choice = selection({...data,post})
     let result
@@ -284,13 +291,26 @@ export async function localFetcher(server, port) {
     res.setHeader('Cross-Origin-Resource-Policy','same-origin')
     res.setHeader('X-Frame-Options','SAMEORIGIN')
     if (!hosts.has(req.headers.host)) return fail(res,403,'Invalid host.')
-    if (req.url !== '/api/source' && req.url !== '/api/local') return next()
+    const save=req.url.match(/^\/api\/save\/([a-f0-9-]{36})$/)
+    if (!save && !['/api/source','/api/local','/api/inspect'].includes(req.url)) return next()
     res.setHeader('Cache-Control','no-store')
     if (req.url === '/api/local' && req.method === 'GET') {
       res.writeHead(200,{'Content-Type':'application/json'})
       return res.end('{"local":true}')
     }
-    if (req.url !== '/api/source' || req.method !== 'POST') return fail(res,405,'Unsupported method.')
+    if(save){
+      if(req.method!=='GET'||req.headers['sec-fetch-site']!=='same-origin')return fail(res,403,'Open KittyKit on this computer.')
+      if(busy.size>=2)return fail(res,429,'Wait for a download to finish, then try again.')
+      const controller=new AbortController()
+      busy.add(controller)
+      res.once('close',()=>{if(!res.writableFinished)controller.abort()})
+      try{
+        if(!await savePost(executable,save[1],res,controller.signal))fail(res,410,'This choice expired. Paste the link again.')
+      }catch{fail(res,502,'The source stopped this download. Try another format or open the original.')}
+      finally{busy.delete(controller)}
+      return
+    }
+    if (req.url === '/api/local' || req.method !== 'POST') return fail(res,405,'Unsupported method.')
     try {
       await source(req,res)
     } catch (error) {

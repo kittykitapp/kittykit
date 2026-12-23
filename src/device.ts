@@ -13,7 +13,7 @@ export type Variants = {
 
 // Only the same origin as an explicitly started loopback app can serve tracks.
 // A published PWA never scans for, or contacts, a helper on another origin.
-export async function onDevice(link:string, signal:AbortSignal, report:Report) {
+export async function localPost(link:string,signal:AbortSignal) {
   if (import.meta.env.MODE === 'design-kit' || location.protocol !== 'http:' ||
       !['127.0.0.1','localhost'].includes(location.hostname)) return
   const post = publicPost(link)
@@ -24,6 +24,12 @@ export async function onDevice(link:string, signal:AbortSignal, report:Report) {
   signal.throwIfAborted()
   if (!local) return
   usingLocalFetcher()
+  return post
+}
+
+export async function onDevice(link:string, signal:AbortSignal, report:Report) {
+  const post=await localPost(link,signal)
+  if(!post)return
   const first = await receive(post,signal,report)
   const preview = await encode(first.file,'preview',signal,report,undefined,first.audio)
   const file = new File([preview.blob],preview.name,{type:preview.blob.type})

@@ -1,5 +1,6 @@
 import {begin,track,failureReason} from './analytics'
-import {countLink} from './counter'
+import {openLink} from './preview'
+import {extractLink} from './platform'
 import {appleMobile,setupAppleSharing} from './dialog'
 const $ = selector => document.querySelector(selector)
 const dialog = $('dialog')
@@ -32,16 +33,10 @@ document.querySelectorAll('a[href^="#"]').forEach(a => a.onclick = event => {
   }
   else show(...pages[a.hash.slice(1)])
 })
-// Count only after a file has been verified, never on form submission.
-function verified(){
-  countLink()
-  track('link_ready')
-}
-
 $('#total').onclick=()=>{
   track('counter_tap',{link_total:Number($('#total').dataset.count)})
-  const scope=import.meta.env.MODE==='design-kit'?' in this preview':(['localhost','127.0.0.1'].includes(location.hostname)?' on this computer':'')
-  show('Links Eaten',$('#total').textContent+scope+'. Each link I open adds one. Picking a file or saving another format doesn’t count.')
+  const total=Number($('#total').dataset.count)
+  show('Links Eaten',total===0?'An empty bowl. Got a link?':total===1?'One link down. Still room for dessert.':total.toLocaleString()+' links down. Somehow, I’m still hungry.')
 }
 const appUrl='https://kittykit.app/'
 const shareBox=$('#shareBox')
@@ -120,12 +115,13 @@ if(appleMobile && page.searchParams.get('setup')==='ios'){
 
 const cat = $('.perch')
 const stage = $('.stage')
-const field = $('input')
+const field = $('form input')
+window.addEventListener('pagehide',()=>{field.value=''})
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 let pets = 0, timer
 
 function look(x,y,caret){
-  if(reduced.matches || feeding) return
+  if(reduced.matches || stage.classList.contains('running')) return
   const box = cat.getBoundingClientRect()
   const dx = x - box.left - box.width*.48
   const dy = y - box.top - box.height*.71
@@ -200,14 +196,27 @@ for(const name of ['input','focus','keyup','scroll','selectionchange','select','
   field.addEventListener(name,()=>requestAnimationFrame(followText))
 }
 field.oninput=event=>{
-  field.dataset.entry=event.inputType==='insertFromPaste'?'paste':'manual'
-  if(!feeding) clearFeedback()
+  field.dataset.entry='manual'
+  // Some mobile keyboards expose only the input event.
+  if(event.inputType==='insertFromPaste' && !field.readOnly && field.value.trim()){
+    submitPaste(field.value)
+    return
+  }
+  clearFeedback()
   const paw=$(field.selectionStart%2?'.left':'.right')
   motion(paw,[{transform:'none'},{transform:'translateY(5px)'},{transform:'none'}],160)
 }
+function submitPaste(text){
+  const raw=text.trim()
+  // Leave a bare URL byte-for-byte intact, including signed query punctuation.
+  field.value=/^https?:\/\/\S+$/i.test(raw) ? raw : extractLink(raw) || raw
+  field.dataset.entry='paste'
+  form.requestSubmit()
+}
 field.onpaste = event=>{
-  if(!event.clipboardData?.getData('text/plain').trim()) return
-  say('I caught it!')
+  const text=event.clipboardData?.getData('text/plain')
+  if(!text?.trim() || field.readOnly)return
+  event.preventDefault()
   const icon = $('#file')
   const r = icon.getBoundingClientRect()
   const box = cat.getBoundingClientRect()
@@ -215,9 +224,10 @@ field.onpaste = event=>{
   look(x,y)
   swipe('left',x,y)
   motion(icon,[{transform:'none',offset:.4},{transform:`translate(${box.left+box.width*.21-x}px,${box.top+box.height*.87-y}px) rotate(-40deg)`,opacity:0,offset:.8},{opacity:0,offset:.81},{opacity:1,transform:'none'}],880)
+  submitPaste(text)
 }
 for(const img of document.querySelectorAll('.study img')) img.draggable=false
-let stopAnimation=false, feeding=false, trip=0, bonus=false
+let bonus=false
 const form=$('form'), feedback=$('#feedback')
 form.addEventListener('click',event=>{
   if(!event.target.closest('button,input'))field.focus()
@@ -227,12 +237,6 @@ $('.tool').addEventListener('click',event=>{
   const rect=form.getBoundingClientRect()
   if(event.clientY>=rect.top-22 && event.clientY<=rect.bottom+28)field.focus()
 },true)
-const lines=[
-  ['Ooh, let me chase that!', 'Three for three. Did you see that?'],
-  ['Taking the scenic route…', 'Okay, that was a good stretch.'],
-  ['One little zoomie first.', 'Stuck the landing. Mostly.'],
-  ['That heart is mine.', 'Got it! Right between the paws.']
-]
 function clearFeedback(){
   field.removeAttribute('aria-invalid')
   feedback.className=''
@@ -252,13 +256,17 @@ function warn(text){
   motion($('.tail'),[{rotate:'0deg'},{rotate:'-10deg'},{rotate:'0deg'}],420)
 }
 // Register each pose at paw height, with a separate landing shadow.
-async function fly(signal){
+function fly(){
   bonus=false
   const runner=$('#runner'), shade=$('#shade')
+  const tip=document.createElement('span')
+  tip.className='highfive-tip'
+  tip.setAttribute('role','status')
+  stage.append(tip)
   runner.onclick=()=>{
     if(!runner.classList.contains('highfive')||bonus)return
     bonus=true
-    feedback.textContent='High five! +5 ♡'
+    tip.textContent='High five! +5 ♡'
     for(let i=0;i<7;i++){
       const heart=document.createElement('span')
       heart.className='trail'
@@ -269,9 +277,10 @@ async function fly(signal){
     }
   }
   const area=stage.getBoundingClientRect()
-  const size=Math.min(310,innerWidth*.68,(area.bottom-54)*.87)
+  const room=area.bottom-Math.max($('header').getBoundingClientRect().bottom,$('#total').getBoundingClientRect().bottom)-48
+  const size=Math.min(310,innerWidth*.68,Math.max(90,room))
   const edge=Math.max(0,Math.min(area.width*.42,innerWidth/2-size*.36-8))
-  const arc=Math.max(0,Math.min(190,area.bottom-size*.92-58))
+  const arc=Math.max(0,Math.min(190,room-size*.92+38))
   const feet=[.92,.92,.91,.92,.88,.68,.71,.88,.89,.86,.88,.91]
   runner.style.width=size+'px'
   const stars=[.21,.47,.74].map((u,i)=>{
@@ -307,19 +316,32 @@ async function fly(signal){
     }
   }
   const crouch=cat.animate([{translate:'0 0'},{translate:'0 16px',opacity:0}],{duration:150,fill:'forwards'})
-  await crouch.finished
-  stage.classList.add('running')
-  crouch.cancel()
-  await new Promise(resolve=>{
+  let frame,finished=false
+  function finish(){
+    if(finished)return
+    finished=true
+    cancelAnimationFrame(frame)
+    crouch.cancel()
+    for(const {star} of stars)star.remove()
+    tip.remove()
+    runner.classList.remove('highfive')
+    runner.tabIndex=-1
+    runner.onclick=null
+    stage.classList.remove('running')
+  }
+  crouch.onfinish=()=>{
+    if(finished)return
+    stage.classList.add('running')
+    crouch.cancel()
     const start=performance.now()
     function step(time){
       const t=time-start
+      if(t>=3800||reduced.matches)return finish()
       if(t>=2280&&!runner.classList.contains('highfive')){
         runner.classList.add('highfive')
         runner.tabIndex=0
-        feedback.textContent='Quick, give me a high five!'
+        tip.textContent='Tap my paw for a high five!'
       }
-      if(t>=3210||reduced.matches||signal.aborted||stopAnimation){resolve();return}
       const u=Math.min(1,Math.max(0,(t-520)/1470))
       const scale=.74+.24*Math.sin(Math.PI*u)
       const x=edge*(2*u-1)
@@ -337,28 +359,30 @@ async function fly(signal){
       else if(t<1990)pose(u<.11?3:u<.34?4:u<.55?5:u<.75?6:u<.91?7:8,x,height,scale)
       else if(t<2280)pose(t<2120?8:9,edge,0,.74)
       else{
-        const v=(t-2280)/930
-        const zoom=Math.min(1.32,(area.bottom-38)/size,innerWidth*.94/size)
-        pose(v<.28?10:11,edge*(1-v)**2,0,.74+(zoom-.74)*Math.sin(v*Math.PI*.73),Math.min(1,(1-v)*6))
+        const v=(t-2280)/1520
+        const zoom=Math.min(1.32,room/size,innerWidth*.94/size)
+        const scale=.74+(zoom-.74)*Math.sin(v*Math.PI*.73)
+        const offset=edge*(1-v)**2
+        const reach=Math.max(0,innerWidth/2-116)
+        tip.style.bottom=(size*scale*.92+5)+'px'
+        tip.style.left='calc(50% + '+Math.min(offset,reach)+'px)'
+        pose(v<.25?10:11,offset,0,scale,Math.min(1,(1-v)*6))
       }
-      requestAnimationFrame(step)
+      frame=requestAnimationFrame(step)
     }
     step(start)
-  })
-  for(const {star} of stars)star.remove()
-  runner.classList.remove('highfive')
-  runner.tabIndex=-1
-  stage.classList.remove('running')
-  await cat.animate([{opacity:0,translate:'0 10px'},{opacity:1,translate:'0 -6px'},{translate:'0 0'}],220).finished
+  }
+  return finish
 }
 form.onsubmit=async e=>{
   e.preventDefault()
-  if(feeding)return
+  if($('#entry').hidden)return
   clearFeedback()
   clearTimeout(timer)
   $('.reaction').textContent=''
   const value=field.value.trim()
-  begin(field.dataset.entry==='paste'?'paste':'manual',value||'invalid')
+  const pasted=field.dataset.entry==='paste'
+  begin(pasted?'paste':'manual',value||'invalid')
   track('link_submit')
   if(!value)return warn('Psst… paste a link first.')
   if(!/^https?:\/\//i.test(value)){
@@ -370,52 +394,13 @@ form.onsubmit=async e=>{
   if(!/^https?:\/\/[^/\s]/i.test(value)||/[\s\\]/.test(value)||(!url.hostname.includes('.') && !url.hostname.includes(':') && url.hostname!=='localhost')){
     return warn('Is that the whole link? Try copying it again.')
   }
-  bonus=false
-  stopAnimation=false
-  feeding=true
-  const [out,back]=lines[trip++%lines.length]
-  feedback.textContent=out
-  form.setAttribute('aria-busy','true')
-  field.readOnly=true
-  const controls=[...form.querySelectorAll('button'),cat]
-  controls.forEach(b=>b.disabled=true)
-  const task=new AbortController()
-  const cancel=$('#cancelFetch')
-  cancel.hidden=false
-  cancel.onclick=()=>{track('open_cancel');task.abort()}
-  let failure
-  try{
-    const operation=window.openKittyAsset
-    const run=operation(url.href,task.signal,text=>feedback.textContent=text)
-    if(!reduced.matches && innerHeight>=420) {
-      track('cat_chase')
-      const animation=fly(task.signal).catch(()=>stage.classList.remove('running'))
-      await Promise.all([animation,run]).catch(async error=>{
-        stopAnimation=true
-        await animation
-        throw error
-      })
-    }
-    const result=await run
-    task.signal.throwIfAborted()
-    window.openKittyFile(result.file,result.preview,result.variants)
-    verified()
-    field.value=''
-    delete field.dataset.entry
-    clearFeedback()
-    say(bonus?'High five! Eight points ♡':back)
-  }catch(error){
-    if(!task.signal.aborted && error.name!=='AbortError') failure=error.message
-    else clearFeedback()
-  }finally{
-    cancel.hidden=true
-    cancel.onclick=null
-    controls.forEach(b=>b.disabled=false)
-    field.readOnly=false
-    form.removeAttribute('aria-busy')
-    feeding=false
-    if(failure)warn(failure)
-  }
+  field.value=''
+  delete field.dataset.entry
+  return openLink(url.href,()=>{
+    if(reduced.matches || innerHeight<560)return
+    track('cat_chase')
+    return fly()
+  })
 }
 
 $('#closePrivacy').onclick=()=>$('#privacy').close()

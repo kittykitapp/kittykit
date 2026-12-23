@@ -6,8 +6,12 @@ const index = new URL('index.html', root).href
 const cached = new Set(assets.map(path => new URL(path, root).href))
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(version).then(cache =>
-    cache.addAll([...cached].map(url => new Request(url, { cache: 'reload' })))))
+  event.waitUntil((async()=>{
+    const cache=await caches.open(version)
+    await cache.addAll([...cached].map(url => new Request(url, { cache: 'reload' })))
+    // A second local review tab should not keep the old home page active.
+    if(['127.0.0.1','localhost'].includes(self.location.hostname))await self.skipWaiting()
+  })())
 })
 
 self.addEventListener('activate', event => {

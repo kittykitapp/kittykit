@@ -63,6 +63,7 @@ export async function checkSources(browser,origin,image) {
   const open=async path=>{
     await page.fill('form input',path.startsWith('/')?root+path:path)
     await page.press('form input','Enter')
+    await page.click('#openAsset')
   }
   const close=async()=>{
     await page.click('#done')
@@ -88,7 +89,8 @@ export async function checkSources(browser,origin,image) {
     requests.length=0
     for(const path of ['/denied','/preview-only','/too-big','/encrypted.m3u8','/live.m3u8','/bad.m3u8']) {
       await open(path)
-      await page.waitForSelector('#feedback.error')
+      await page.waitForSelector('.shared.unavailable')
+      await close()
       assert.equal(await page.innerText('#total'),'1 link eaten')
     }
     await open('/page')
@@ -132,7 +134,7 @@ export async function checkSources(browser,origin,image) {
     const external=[]
     await page.route('https://**/*',route=>{
       const url=route.request().url()
-      external.push(url)
+      if(route.request().method()!=='HEAD')external.push(url)
       const headers={'Access-Control-Allow-Origin':'*'}
       if(url==='https://social.example/api/v1/statuses/123456789')return route.fulfill({headers,json:{id:'123456789',visibility:'public',media_attachments:[{type:'image',url:'https://cdn.example/file.png',preview_url:'https://cdn.example/thumb.png'}]}})
       if(url.startsWith('https://commons.wikimedia.org/w/api.php?'))return route.fulfill({headers,json:{query:{pages:[{imageinfo:[{url:'https://upload.wikimedia.org/one.png'}]}]}}})

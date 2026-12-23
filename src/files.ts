@@ -22,6 +22,7 @@ export function kindOf(file: File) {
   return 'file'
 }
 export function sizeLabel(bytes: number) {
+  if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(2)+' GB'
   if (bytes < 1024) return bytes.toLocaleString() + ' B'
   return bytes < 1048576 ? Math.ceil(bytes / 1024) + ' KB' : (bytes / 1048576).toFixed(1) + ' MB'
 }

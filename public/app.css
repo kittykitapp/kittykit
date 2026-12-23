@@ -29,7 +29,6 @@ dialog :is(#skip,#consent):hover{color:white;text-decoration:underline}
 #iosSetup summary{cursor:pointer;font:var(--control);margin:20px 0 0}
 #iosSetup ol{padding-left:20px}
 #copyPrefix{background:#48344b;color:#ffd5ef;margin-top:10px;box-shadow:none}
-body:has(#choices[open]) #cancelFetch{display:none}
 button,.options,.options [role=option]{-webkit-tap-highlight-color:transparent}
 .menu,.options,.options [role=option]{appearance:none;-webkit-appearance:none;user-select:none;-webkit-user-select:none}
 .menu:focus:not(:focus-visible),.options [role=option]:focus{outline:none}
@@ -484,7 +483,18 @@ body:has(.cinema.wide){overflow:hidden}
   .cinema.tall:not(.wide,:fullscreen) video{height:clamp(208px,100svh - 333px,305px)}
 }
 
-/* Opening a share always starts on the download page. */
+/* Keep the tap invitation above the moving paw and out of the status area. */
+.highfive-tip:not(:empty){
+  position:absolute;z-index:6;translate:-50%;pointer-events:none;white-space:nowrap;
+  background:var(--shell);color:var(--lime);border-radius:22px;padding:8px 14px;
+  box-shadow:0 3px #16111e,0 8px 16px #46345532;font:600 14px/1.35 var(--ui)
+}
+.highfive-tip:not(:empty):after{
+  content:'';position:absolute;top:100%;left:50%;translate:-50%;
+  border:7px solid transparent;border-top-color:var(--shell)
+}
+
+/* Pasted links and incoming shares open here immediately. */
 #frame:has(.shared) #saves{display:none}
 #media .shared{
   width:100%;padding:34px 22px;max-height:none;overflow-wrap:anywhere;
@@ -496,6 +506,7 @@ body:has(.cinema.wide){overflow:hidden}
 }
 .shared strong{display:block;color:var(--lime);font:var(--title);margin-bottom:8px}
 .shared span{display:block;max-width:40ch;margin:auto}
+.shared small:not(:empty){display:block;color:#ff98db;font:600 13px var(--ui);font-variant-numeric:tabular-nums;margin-top:9px}
 .shared.unavailable strong{color:#ff98db}
 .shared.unavailable:before{animation:none;rotate:-12deg}
 @media(min-height:366px) and (max-height:520px) and (orientation:landscape){
@@ -505,3 +516,33 @@ body:has(.cinema.wide){overflow:hidden}
 }
 #total:hover{text-decoration:none;color:var(--ink)}
 #total:focus-visible{outline:2px solid #492145;outline-offset:4px}
+
+/* A metadata check never creates a player or starts a media request. */
+#frame:has(#offer:not([hidden])) #saves{display:none}
+#offer{padding:24px 16px 18px;text-align:center;color:#fff6fc;font:var(--copy)}
+#publisher{display:inline-flex;align-items:center;gap:8px;color:#ff89d6;font:600 14px var(--ui)}
+#publisher:before{content:'';width:18px;height:18px;background:var(--pink);mask:url(art/pad.svg) center/contain no-repeat;rotate:-16deg}
+#assetTitle{max-width:39ch;margin:10px auto 8px;font:var(--title);overflow-wrap:anywhere;text-wrap:balance}
+#assetDetails{font-variant-numeric:tabular-nums;color:#d9d3e3;font-weight:500}
+#assetDetails:empty{display:none}
+.offer-actions{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:25px}
+#openAsset,#saveAsset{display:inline-flex;align-items:center;justify-content:center;min-height:46px;font:600 15px var(--ui);padding:0 18px;border-radius:14px;white-space:nowrap;gap:8px;transform:translateY(-1px)}
+#openAsset{background:#45364d;color:white;box-shadow:inset 0 2px #66536e,0 4px #110f19}
+#openAsset:before{content:'';width:0;height:0;border:6px solid transparent;border-right:0;border-left:10px solid var(--pink)}
+#saveAsset{background:var(--lime);color:var(--ink);box-shadow:inset 0 2px #f2ffa2,0 4px #829e16}
+#offer button:hover{filter:brightness(1.1);text-decoration:none}
+#offer #edition:hover{color:var(--pink)}
+#offer button:active{transform:translateY(1px)}
+#offer button:focus-visible{outline:2px solid white;outline-offset:4px}
+#offerStatus:not(:empty){color:#ffd3f0;margin-top:16px;font:500 14px/1.4 var(--ui)}
+@container(max-width:520px){
+  #offer{padding:20px 7px 15px}
+  #assetTitle{font-size:18px}
+  .offer-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 9px}
+  .offer-actions button{width:100%}
+  #openAsset,#saveAsset,#edition{font-size:14px;padding-inline:8px}
+  #edition{padding-right:25px;text-align:center}
+  #edition:after{right:10px}
+  .offer-actions:has(#edition:not([hidden])) #saveAsset,#openAsset:has(~ #saveAsset[hidden]){grid-column:1/-1}
+}
+@container(max-width:350px){.offer-actions:has(#edition:not([hidden])){grid-template-columns:1fr}}

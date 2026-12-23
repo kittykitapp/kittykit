@@ -237,7 +237,7 @@ form{position:relative}
 @media(pointer:fine){
   form,form input{cursor:url(art/link-cursor.svg) 10 16,text}
 }
-form input::selection{background:#ff83d1;color:#24142a}
+form input::selection{background-color:var(--pink);color:#201329;-webkit-text-fill-color:#201329;text-shadow:none}
 form.inserting:has(input:focus):not([aria-busy=true]):after{
   content:"";pointer-events:none;position:absolute;top:calc(50% + 12px);left:var(--caret-x);
   width:11px;height:11px;translate:-50% 0;background:var(--lime);
@@ -260,8 +260,6 @@ footer:before{content:"";position:absolute;left:5%;right:5%;height:1px;backgroun
 footer nav{padding:0;font:500 14px var(--ui)}
 footer nav a{padding:12px 0}
 .privacy-note{margin:0;display:flex;align-items:center;gap:7px;font:600 14px var(--ui);color:var(--ink)}
-#cancelFetch{position:absolute;top:100%;left:50%;transform:translateX(-50%);font:600 14px var(--ui);text-decoration:underline}
-#cancelFetch:not([hidden]){margin-top:33px}
 #feedback:not(:empty){max-width:96%}
 @media(max-width:650px){
   footer{flex-direction:column;gap:5px;padding:20px 0 10px}

@@ -10,7 +10,7 @@ export async function checkShares(browser, origin, image) {
   const target='https://files.example/get?id=1%2B2&token=test%2Fvalue'
   await page.route('https://**/*',route=>{
     const link = route.request().url()
-    contact.push(link)
+    if(route.request().method()==='GET')contact.push(link)
     const headers = {'Access-Control-Allow-Origin':'*'}
     if (link===post) return route.fulfill({headers,contentType:'text/html',body:'<a download href="/public.png">Open</a>'})
     if (link===target || link==='https://www.instagram.com/public.png') return route.fulfill({headers,contentType:'image/png',body:image})
@@ -33,6 +33,7 @@ export async function checkShares(browser, origin, image) {
       form.submit()
     },fields)
     await page.waitForURL(origin+'/#/download')
+    await page.click('#openAsset')
     await page.waitForSelector('#media img')
     assert.equal(await page.locator('#entry').isVisible(),false)
     assert.equal(await page.evaluate(async()=> (await (await caches.open('kittykat-inbox')).keys()).length),0)

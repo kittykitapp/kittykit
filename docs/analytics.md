@@ -14,7 +14,7 @@
 | App and privacy | `page_view`, `app_online`, `app_offline`, `app_error`, `consent_granted` |
 | Entry | `link_focus`, `link_paste`, `link_submit`, `link_ready`, `open_error`, `open_cancel`, `file_tap`, `file_chosen`, `share_received` |
 | File choice | `source_prompt`, `source_select`, `source_cancel` |
-| Preview | `preview_open`, `preview_close`, `preview_unavailable`, `another_link`, `details_open`, `details_close` |
+| Preview | `metadata_ready`, `preview_tap`, `preview_open`, `preview_close`, `preview_unavailable`, `another_link`, `details_open`, `details_close` |
 | Export | `format_open`, `format_select`, `export_ready`, `export_error`, `export_cancel`, `save_tap` |
 | Playback | `player_play`, `player_pause`, `player_finish`, `player_seek`, `player_mute`, `player_unmute`, `player_progress`, `player_fullscreen`, `player_exit_fullscreen`, `player_error` |
 | Documents | `reader_expand`, `reader_collapse`, `reader_page`, `reader_zoom`, `archive_search` |
@@ -28,4 +28,4 @@ KittyKit limits its event payloads in [analytics.ts](../src/analytics.ts). Every
 
 The tag runs in a separate document after opt-in. The app supplies only the site origin and a fixed home or download path. KittyKit excludes input text, original links, query strings, fragments, captions, filenames, clipboard contents, file bytes, archive searches and raw errors from event payloads. Google receives network and browser metadata and can use analytics cookies. Opting out removes the tag, clears queued events and removes the app's GA cookies. It does not revoke previously delivered events.
 
-The same-origin counter receives an empty POST when a link opens successfully, regardless of analytics consent. It stores only an aggregate. Counter events after opt-in can include a snapshot as `link_total`. Never sum snapshots. The counter measures opened links, including repeated opens, and cannot identify unique visitors. Separate local installations have independent totals.
+The same-origin counter receives an empty POST for a post with a listed download, an opened linked asset or a large original handed to the browser, regardless of analytics consent. It stores only an aggregate. Counter events after opt-in can include a snapshot as `link_total`. Never sum snapshots. The counter measures opened links, including repeated opens, and cannot identify unique visitors. Separate local installations have independent totals.

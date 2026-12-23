@@ -5,6 +5,7 @@ import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {checkSources} from './check-sources.mjs'
 import {checkFiles} from './check-files.mjs'
+import {checkInspect} from './check-inspect.mjs'
 import {checkDevice} from './check-device.mjs'
 import {checkShares} from './check-shares.mjs'
 process.env.KITTYKIT_COUNTER_DB=':memory:'
@@ -54,11 +55,15 @@ try{
   for(const url of [origin+'/index.html',remote+'/fake.png',remote+'/blocked.png']){
     await input.fill(url)
     await input.press('Enter')
-    await page.waitForSelector('#feedback.error')
+    await page.click('#openAsset')
+    await page.waitForSelector('.shared.unavailable')
+    await page.click('#done')
+    await page.waitForURL(origin+'/')
     assert.equal(await page.innerText('#total'),'0 links eaten')
   }
   await input.fill(remote+'/allowed.png')
   await input.press('Enter')
+  await page.click('#openAsset')
   await page.waitForSelector('#media img')
   await page.getByText('1 link eaten',{exact:true}).waitFor()
   await watcher.getByText('1 link eaten',{exact:true}).waitFor()
@@ -164,9 +169,10 @@ try{
   assert.equal(await ios.inputValue('#shortcutPrefix'),origin+'/#url=')
   await ios.click('#finishSetup')
   await ios.goto(origin+'/#url='+encodeURIComponent('https://www.instagram.com/reel/abcdefghi/?tracking=secret'))
-  await ios.waitForSelector('#media .shared.unavailable')
+  await ios.waitForSelector('#offer:not([hidden])')
   assert.equal(ios.url(),origin+'/#/download')
-  assert.match(await ios.innerText('#media'),/Instagram/)
+  assert.match(await ios.innerText('#offer'),/Instagram/)
+  assert.equal(await ios.isVisible('#saveAsset'),false)
   assert.equal(await ios.locator('#download[href]').count(),0)
   assert.equal(await ios.locator('#saves').isVisible(),false)
   assert.deepEqual(requests,['https://www.instagram.com/reel/abcdefghi/'])
@@ -177,6 +183,7 @@ try{
   await checkFiles(browser,origin)
   await checkShares(browser,origin,image)
   await checkDevice(browser,origin)
+  await checkInspect(browser,origin,image)
   assert.deepEqual(errors,[])
   console.log('Passed UI, CORS allowed/blocked, invalid media, share URL, JPEG, offline MP4/MP3 and 144p export, Android share target and iOS setup checks.')
 }finally{

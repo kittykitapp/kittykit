@@ -1,8 +1,9 @@
-import {fileType, kindOf} from './files'
+import {inspect,type Listing} from './inspect'
+import {fileType, kindOf,sizeLabel} from './files'
 import {clearInfo, refreshInfo, setInfo} from './info'
 import {details, documentPreview} from './documents'
 import {Menu} from './menu'
-import {videoPlayer} from './player'
+import {videoPlayer,clock} from './player'
 import {encode, imageCopy} from './prepare'
 import type {Output} from './media'
 import type {Variants} from './device'
@@ -46,6 +47,7 @@ function stopExport() {
   exportURL = ''
 }
 function reset() {
+  clearOffer()
   viewing.abort()
   viewing = new AbortController()
   stopExport()
@@ -117,44 +119,175 @@ function openPanel() {
   window.scrollTo(0, 0)
 }
 
-// Show a shared link immediately. The pending view owns the request, so
-// changing the share or leaving the page cancels it before it can update UI.
-export async function openSharedLink(link: string) {
-  const url = new URL(link)
+const offer=document.getElementById('offer')!
+const edition=new Menu('edition')
+const openAsset=document.querySelector<HTMLButtonElement>('#openAsset')!
+const saveAsset=document.querySelector<HTMLButtonElement>('#saveAsset')!
+const offerStatus=document.getElementById('offerStatus')!
+
+function clearOffer(){
+  offer.hidden=true
+  edition.clear()
+  openAsset.onclick=saveAsset.onclick=null
+  offerStatus.textContent=''
+  for(const id of ['assetTitle','publisher','assetDetails'])document.getElementById(id)!.textContent=''
+}
+
+// A native download streams to the browser's download manager. This hidden
+// target lets a refused transfer report its error without replacing the app.
+function saveOriginal(key:string,signal:AbortSignal){
+  const frame=document.createElement('iframe')
+  frame.hidden=true
+  frame.title='Download'
+  frame.referrerPolicy='no-referrer'
+  frame.onload=()=>{
+    if(!frame.contentDocument?.body?.textContent)return
+    if(!signal.aborted){
+      offerStatus.textContent=frame.contentDocument.body.textContent.includes('expired')
+        ?'That choice expired. Paste the link again.'
+        :'The source couldn’t send this file. Try another format.'
+    }
+    frame.remove()
+  }
+  frame.src='/api/save/'+key
+  document.body.append(frame)
+  setTimeout(()=>frame.remove(),120000)
+  offerStatus.textContent='Check your browser’s downloads for progress.'
+}
+
+function present(listing:Listing,signal:AbortSignal,load:(save:boolean)=>void,record:()=>void){
+  media.replaceChildren()
+  const {choices,publisher,title,duration,play,external}=listing
+  document.getElementById('publisher')!.textContent=publisher
+  document.getElementById('assetTitle')!.textContent=title
+  const current=()=>choices.find(c=>c.key===edition.value)
+  const update=()=>{
+    const item=current()
+    document.getElementById('assetDetails')!.textContent=[
+      listing.author,duration?clock(duration):'',choices.length===1?item?.label:'',
+      item?.size?(item.estimated?'≈ ':'')+sizeLabel(item.size):'',
+    ].filter(Boolean).join('  ·  ')
+    offerStatus.textContent=''
+  }
+  for(const item of choices)edition.add(item.key,item.label)
+  document.getElementById('edition')!.hidden=choices.length<2
+  edition.onChange=()=>{update();track('format_select',{output_format:current()?.label.startsWith('M4A')?'m4a':'mp4'})}
+  update()
+  openAsset.textContent=play||'Preview'
+  openAsset.onclick=()=>{
+    track('preview_tap')
+    if(external){
+      window.open(external,'_blank','noopener,noreferrer')
+      return
+    }
+    load(false)
+  }
+  saveAsset.hidden=!listing.downloadable
+  saveAsset.onclick=()=>{
+    const item=current()
+    if(item && item.key!=='original'){
+      track('save_tap',{output_format:item.label.startsWith('M4A')?'m4a':'mp4'})
+      saveOriginal(item.key,signal)
+    }else if(external){
+      const link=document.createElement('a')
+      link.download=title
+      link.href=external
+      link.target='_blank'
+      link.rel='noopener noreferrer'
+      link.click()
+      track('save_tap',{output_format:'original'})
+      record()
+    }else load(true)
+  }
+  offer.hidden=false
+  track('metadata_ready')
+  if(listing.post && choices.length)record()
+}
+
+// Only metadata is requested until the person chooses an action.
+export async function openLink(link:string,chase?:()=>void|(()=>void)){
+  const url=new URL(link)
   if (!['https:','http:'].includes(url.protocol) || url.username || url.password) {
     throw Error('Share a public link without login details.')
   }
-  const publisher = publicPost(link)?.platform || url.hostname.replace(/^www\./,'')
+  const publisher=publicPost(link)?.platform || url.hostname.replace(/^www\./,'')
   reset()
-  const {signal} = job
-  const card = document.createElement('div')
-  card.className = 'shared'
-  card.setAttribute('role','status')
-  const title = document.createElement('strong')
-  title.textContent = 'Opening '+publisher+'…'
-  const message = document.createElement('span')
-  message.textContent = 'Looking for your file…'
-  card.append(title,message)
-  media.replaceChildren(card)
-  openPanel()
-  track('link_submit')
-  try {
-    const result = await window.openKittyAsset(url.href,signal,text=>{
-      if (!signal.aborted) message.textContent = text
-    })
-    signal.throwIfAborted()
-    showFile(result.file,result.preview,result.variants)
+  const {signal}=job
+  const card=document.createElement('div')
+  card.className='shared'
+  const title=document.createElement('strong')
+  const message=document.createElement('span')
+  message.setAttribute('role','status')
+  const timer=document.createElement('small')
+  timer.setAttribute('aria-hidden','true')
+  card.append(title,message,timer)
+  function pending(label:string,text:string){
+    title.textContent=label
+    message.textContent=text
+    timer.textContent=''
+    media.replaceChildren(card)
+    const started=performance.now()
+    const ticker=window.setInterval(()=>{
+      const seconds=Math.floor((performance.now()-started)/1000)
+      if(seconds>=3)timer.textContent=clock(seconds)+' elapsed'
+    },1000)
+    function stop(){
+      clearInterval(ticker)
+      signal.removeEventListener('abort',stop)
+      timer.textContent=''
+    }
+    signal.addEventListener('abort',stop,{once:true})
+    return stop
+  }
+  function fail(error:unknown){
+    if(signal.aborted)return
+    if(error instanceof DOMException && error.name==='AbortError')return history.back()
+    card.classList.add('unavailable')
+    title.textContent='Couldn’t open '+publisher
+    message.textContent=error instanceof Error && !(error instanceof TypeError)
+      ?error.message:'I couldn’t reach the source. Check the link and try again.'
+    track('open_error',{reason:failureReason(message.textContent)})
+  }
+  let recorded=false
+  function record(){
+    if(recorded)return
+    recorded=true
     countLink()
     track('link_ready')
-  } catch (error) {
-    if (signal.aborted) return
-    if (error instanceof DOMException && error.name === 'AbortError') return history.back()
-    card.classList.add('unavailable')
-    title.textContent = 'Couldn’t open '+publisher
-    message.textContent = error instanceof Error ? error.message : 'Try sharing the file or a direct link.'
-    if (publisher === 'Instagram') message.append(' Try sharing the file itself or a direct download link.')
-    track('open_error',{reason:failureReason(message.textContent || '')})
   }
+  async function load(save:boolean){
+    if(signal.aborted || offer.hidden)return
+    clearOffer()
+    const stop=pending(save?'Preparing your download…':'Opening '+publisher+'…','Looking for your file…')
+    try{
+      const result=await window.openKittyAsset(url.href,signal,text=>{
+        if(!signal.aborted)message.textContent=text
+      })
+      signal.throwIfAborted()
+      showFile(result.file,result.preview,result.variants)
+      record()
+      if(save)download.click()
+      else void media.querySelector<HTMLMediaElement>('video,audio')?.play().catch(()=>{})
+    }catch(error){fail(error)}
+    finally{stop()}
+  }
+  const stop=pending('Checking '+publisher+'…','Looking up file details…')
+  openPanel()
+  let finishChase:void|(()=>void)
+  const delay=window.setTimeout(()=>{finishChase=chase?.()},300)
+  const end=()=>{
+    clearTimeout(delay)
+    finishChase?.()
+    stop()
+  }
+  signal.addEventListener('abort',end,{once:true})
+  const timeout=AbortSignal.timeout(30000)
+  try{
+    const listing=await inspect(link,AbortSignal.any([signal,timeout]))
+    signal.throwIfAborted()
+    present(listing,signal,load,record)
+  }catch(error){fail(timeout.aborted?Error('The source took too long to respond. Try again.'):error)}
+  finally{signal.removeEventListener('abort',end);end()}
 }
 
 export function showFile(file: File, preview?: Output, variants?: Variants) {

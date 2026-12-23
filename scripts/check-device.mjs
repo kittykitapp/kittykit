@@ -29,6 +29,7 @@ export async function checkDevice(browser,origin){
     return route.abort()
   })
   await page.route('**/api/local',route=>route.fulfill({json:{local:true}}))
+  await page.route('**/api/inspect',route=>route.fulfill({json:{title:'A sample',duration:1,large:false,choices:[]}}))
   await page.route('**/api/source',async route=>{
     const request=route.request().postDataJSON()
     requests.push(request)
@@ -46,6 +47,9 @@ export async function checkDevice(browser,origin){
     const before=await count()
     await page.fill('form input','https://youtu.be/Abc12345678?tracking=secret')
     await page.click('#go')
+    await page.waitForSelector('#offer:not([hidden])')
+    assert.deepEqual(requests,[])
+    await page.click('#openAsset')
     await page.waitForSelector('#download[download$="180p.mp4"]')
     await page.waitForFunction(()=>document.querySelector('video')?.videoHeight===180)
     for (const [key,suffix] of [['mp3','.mp3'],['360','360p.mp4']]){

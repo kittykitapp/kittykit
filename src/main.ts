@@ -1,11 +1,9 @@
 import './ui.js'
-import {publicPost} from './links'
-import {lookupFor} from './discovery'
-import {incoming, extractLink, shortcutInput} from './platform'
+import {incoming, shortcutInput} from './platform'
 import {begin,setupAnalytics,track} from './analytics'
 import {encode} from './prepare'
 import {kindOf} from './files'
-import {openSharedLink,showFile} from './preview'
+import {openLink,showFile} from './preview'
 import type {Output} from './media'
 import {onDevice,type Variants} from './device'
 
@@ -63,30 +61,10 @@ window.openKittyAsset=async(link,signal,progress)=>{
   }
 }
 setupAnalytics()
-if (['127.0.0.1','localhost'].includes(location.hostname)) document.getElementById('localPrivacy')!.hidden=false
 const localPreview = ['localhost','127.0.0.1'].includes(location.hostname) && location.pathname.startsWith('/preview/')
 if(import.meta.env.PROD && !localPreview && import.meta.env.MODE !== 'design-kit' && 'serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').catch(()=>window.kittyWarn('Sharing isn’t available. Reopen KittyKit online.'))
 }
-const input=document.querySelector<HTMLInputElement>('form input')!
-function isPost(link:string){
-  try {
-    const url=new URL(link)
-    return !url.username && !url.password && (publicPost(link) || lookupFor(url))
-  } catch { return false }
-}
-// Normalize shared captions and preserve automatic post handling after paste.
-input.addEventListener('paste',event=>{
-  const text=event.clipboardData?.getData('text/plain')
-  if(!text)return
-  const link=extractLink(text)
-  if(!link || !isPost(link))return
-  event.preventDefault()
-  input.value=link
-  input.dispatchEvent(new Event('input'))
-  input.dataset.entry='paste'
-  input.form?.requestSubmit()
-})
 async function readShare(){
   if(location.hash==='#/download')return
   try{
@@ -99,11 +77,11 @@ async function readShare(){
     }
     begin(data.method,data.link)
     track('share_received')
-    await openSharedLink(data.link)
+    track('link_submit')
+    await openLink(data.link)
   }catch(error){window.kittyWarn((error as Error).message)}
 }
 if (import.meta.env.MODE !== 'design-kit') {
   void readShare()
   window.addEventListener('hashchange',readShare)
 }
-window.addEventListener('pagehide',()=>{input.value=''})

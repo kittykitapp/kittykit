@@ -8,7 +8,7 @@ const key = 'kittykit.analytics.v1'
 const events = new Set([
   'page_view','app_online','app_offline','link_focus','link_paste','link_submit','link_ready','open_error',
   'file_tap','file_chosen','share_received','open_cancel','source_select','source_prompt','source_cancel',
-  'preview_open','preview_close','preview_unavailable','another_link','details_open','details_close',
+  'metadata_ready','preview_tap','preview_open','preview_close','preview_unavailable','another_link','details_open','details_close',
   'format_open','format_select','export_ready','export_error','export_cancel','save_tap',
   'player_play','player_pause','player_finish','player_seek','player_mute','player_unmute','player_error',
   'player_fullscreen','player_exit_fullscreen','player_progress','reader_expand','reader_collapse',
@@ -22,7 +22,7 @@ const allowed = {
   provider:['instagram','tiktok','youtube','mastodon','commons','web','device'],
   file_kind:['video','audio','image','pdf','zip','text','file'],
   file_size_band:['under_1mb','1_10mb','10_50mb','50_100mb','100_256mb','over_256mb'],
-  output_format:['original','mp4','mp3','png','jpeg','webp'],
+  output_format:['original','mp4','m4a','mp3','png','jpeg','webp'],
   quality_band:['small','sd','hd','full_hd','ultra_hd'],
   orientation:['portrait','landscape','square'],
   action_result:['success','cancel','failed','denied','copied','manual','native','superseded','closed','offline'],
