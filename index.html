@@ -33,24 +33,17 @@
 </button>
 <span class="reaction" role="status"></span>
 </div><form novalidate><button type="button" id="file" title="Open a file from this device" aria-label="Open a file from this device">+</button><input type="text" inputmode="url" autocapitalize="off" aria-label="Link" autocomplete="off" spellcheck="false" required placeholder="Download anything" aria-describedby="feedback"><button aria-label="Open link">→</button></form>
-<div id="feedback" role="status" aria-live="polite"></div><button hidden id="cancelFetch">Cancel</button><button hidden id="chooseVideo" type="button">Choose a saved video</button>
+<div id="feedback" role="status" aria-live="polite"></div><button hidden id="cancelFetch">Cancel</button>
 <input type="file" id="picker" hidden accept="image/*,audio/*,video/*">
 </div><footer><a class="privacy-note" href="#privacy"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L3 6v5q0 7 9 11 9-4 9-11V6Z"/><path d="m8 12 3 3 5-6"/></svg>Private on this device</a><nav><a href="#terms">Terms</a><b>✦</b><a href="#privacy">Privacy</a><b>✦</b><a href="#about">About</a></nav></footer>
 </section>
 <dialog><h3></h3><p></p><button>Close</button></dialog>
 <dialog id="shortcut"><img src="art/mark.svg" width="52" alt=""><h3>Add Shortcut</h3><p></p><small></small><template id="appleSetup">
         <section id="iosSetup" aria-label="iPhone sharing">
-          <h3>Share a video to KittyKit</h3>
-          <p id="shortcutCheck" role="status">Checking for a Shortcut…</p>
-          <div id="signedShortcut" hidden>
-            <p>Open the download in Files and tap <strong>Add Shortcut</strong>. If you already have it, replace the old copy.</p>
-            <a class="primary" href="./assets/KittyKat.shortcut" download="Send to KittyKit.shortcut">
-              Get iPhone Shortcut
-            </a>
-          </div>
-          <p>In a video app, tap <strong>Share → Send to KittyKit</strong>. Your browser opens with the link filled in.</p>
+          <h3>Share links to KittyKit</h3>
+          <p>After setup, tap <strong>Share → Send to KittyKit</strong>. Your browser opens with the link filled in.</p>
           <details id="manualShortcut">
-            <summary>Set up manually</summary>
+            <summary>Create an iPhone Shortcut</summary>
             <ol>
               <li>In Shortcuts, create <strong>Send to KittyKit</strong>. Turn on <strong>Show in Share Sheet</strong> for URLs and Text.</li>
               <li>Add <strong>Get URLs from Input</strong> with <strong>Shortcut Input</strong>.</li>
@@ -69,7 +62,7 @@
 <div id="top"><h3 id="fileTitle">Preview</h3><button id="done">Close</button></div>
 <div id="media"></div><p id="name"></p>
 <div id="saves"></div><p role="status" id="converting"></p></dialog>
-<dialog id="privacy"><h3>Privacy</h3><p>Chosen files and conversions stay on this device. Direct links contact the source website. For social posts, the laptop receives the post address and fetches temporary files. On a phone, the tunnel carries these requests and files.</p><p>The counter stores totals locally. Incoming shares may temporarily wait in browser storage.</p>
+<dialog id="privacy"><h3>Privacy</h3><p>Chosen files and conversions stay on this device. Direct links contact the source website. No conversion server receives your links or files. A source may prevent browser access.</p><p>The counter stores totals locally. Incoming shares may temporarily wait in browser storage.</p>
 <div id="tracking" hidden><p>Optional Google Analytics uses cookies to measure actions such as previews and save taps. We exclude your links, file names and file contents. Google receives network and browser information.</p><button id="consent"></button></div>
 <button id="clear">Reset counts</button> <button id="closePrivacy">Close</button></dialog>
 

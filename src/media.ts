@@ -1,11 +1,11 @@
 import { FFmpeg, FFFSType } from '@ffmpeg/ffmpeg'
 import coreURL from '@ffmpeg/core?url'
 import wasmURL from '@ffmpeg/core/wasm?url'
-import { publicPost, RestrictedPostError, social, type Post } from './links'
+import {social} from './links'
 
 export type Format = 'mp3' | 'mp4'
 type Progress = (percent: number, label: string) => void
-type Inputs = { file: File; audioFile?: File; qualities?: number[]; resolution?: number }
+type Inputs = { file: File; resolution?: number }
 export type Output = { blob: Blob; name: string; format: Format; resolution?: number; hasAudio: boolean }
 type Track = {
   index: number
@@ -38,44 +38,7 @@ export async function converterURL(signal: AbortSignal) {
   return URL.createObjectURL(wasm)
 }
 
-async function laptopSource(post: Post, signal: AbortSignal, progress: Progress, quality?: number, audioFile?: File): Promise<Inputs> {
-  progress(-1, 'Fetching video')
-  const selection = quality === undefined ? { preview: true, quality: 720 }
-    : { exact: true, quality, videoOnly: !!audioFile }
-  const response = await fetch('./api/source', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url: post.url, format: 'mp4', ...selection }), signal,
-    credentials: 'omit', cache: 'no-store', redirect: 'error',
-  }).catch(() => {
-    signal.throwIfAborted()
-    throw new MediaError('Check that your laptop is awake and KittyKit is running.')
-  })
-  if (!response.ok) {
-    const result = await response.json().catch(() => null)
-    if (result?.reason === 'age_restricted') throw new RestrictedPostError(result.message)
-    throw new MediaError(result?.message || 'The laptop could not retrieve this video.')
-  }
-  progress(-1, 'Receiving video')
-  const data = await response.formData().catch(() => {
-    signal.throwIfAborted()
-    throw new MediaError('The download was interrupted. Try again.')
-  })
-  const main = data.get('source')
-  const audio = data.get('audio') ?? audioFile ?? null
-  if (!(main instanceof File) || !main.size || (audio !== null && (!(audio instanceof File) || !audio.size))) {
-    throw new MediaError(invalidMedia)
-  }
-  if (main.size + (audio?.size ?? 0) > limit) throw new MediaError(tooLarge)
-  const offered = JSON.parse(String(data.get('qualities') || '[]'))
-  const qualities = Array.isArray(offered)
-    ? offered.filter(q => Number.isInteger(q) && q >= 144 && q <= 4320) : []
-  return {
-    file: new File([main], post.platform + '-' + post.id),
-    audioFile: audio ?? undefined, resolution: Number(data.get('resolution')) || undefined, qualities,
-  }
-}
-
-export async function download(link: string, signal: AbortSignal, progress: Progress, quality?: number, audioFile?: File): Promise<Inputs> {
+export async function download(link: string, signal: AbortSignal, progress: Progress): Promise<Inputs> {
   let url: URL
   try {
     url = new URL(link)
@@ -87,11 +50,7 @@ export async function download(link: string, signal: AbortSignal, progress: Prog
   }
 
   let name = url.pathname.split('/').pop() || 'KittyKit'
-  const post = publicPost(link)
-  if (social(url.hostname)) {
-    if (!post) throw new MediaError('Paste a full HTTPS link to a single public video.')
-    return laptopSource(post, signal, progress, quality, audioFile)
-  }
+  if (social(url.hostname)) throw new MediaError('This is a post page. The site does not expose a direct file here.')
   progress(-1, 'Connecting to source')
   const response = await fetch(url, {
     signal,
@@ -100,7 +59,7 @@ export async function download(link: string, signal: AbortSignal, progress: Prog
     cache: 'no-store',
   }).catch(() => {
     signal.throwIfAborted()
-    throw new MediaError('The browser couldn’t read this link. Check your connection or try a different link.')
+    throw new MediaError('Your browser couldn’t read this file. The site may block access or be offline.')
   })
 
   const size = Number(response.headers.get('content-length'))
@@ -150,9 +109,8 @@ async function tracks(ffmpeg: FFmpeg, path: string, reportName: string): Promise
   return result.streams
 }
 
-function encodeOptions(streams: Track[], format: Format, separateAudio?: Track[]): string[] {
-  const audio = (separateAudio ?? streams).find(t => t.codec_type === 'audio')
-  if (separateAudio && !audio) throw new MediaError('The downloaded audio track is missing.')
+function encodeOptions(streams: Track[], format: Format, resolution?: number): string[] {
+  const audio = streams.find(t => t.codec_type === 'audio')
   const video = streams.find(t => t.codec_type === 'video' && !t.disposition?.attached_pic)
 
   if (format === 'mp3') {
@@ -166,12 +124,12 @@ function encodeOptions(streams: Track[], format: Format, separateAudio?: Track[]
 
   if (!video) throw new MediaError('This file has no video track. Choose MP3 to save the audio.')
   // Avoid a slow, lossy re-encode when the source codecs already work in MP4.
-  const copyVideo = video.codec_name === 'h264' && video.pix_fmt === 'yuv420p'
+  const copyVideo = !resolution && video.codec_name === 'h264' && video.pix_fmt === 'yuv420p'
   return [
-    '-map', `0:${video.index}`, '-map', separateAudio ? '1:a:0' : '0:a:0?',
+    '-map', `0:${video.index}`, '-map', '0:a:0?',
     ...(copyVideo ? ['-c:v', 'copy'] : [
       '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '22', '-pix_fmt', 'yuv420p',
-      '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2',
+      '-vf', resolution ? `scale='if(gt(iw,ih),-2,${resolution})':'if(gt(iw,ih),${resolution},-2)'` : 'pad=ceil(iw/2)*2:ceil(ih/2)*2',
     ]),
     ...(audio?.codec_name === 'aac' ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '192k', '-ac', '2']),
     '-movflags', '+faststart',
@@ -187,11 +145,9 @@ export async function convert(
   progress: Progress,
 ): Promise<Output> {
   signal.throwIfAborted()
-  // For an audio export mount just the soundtrack at input zero. All YouTube
-  // video variants reuse that same downloaded audio file.
-  const { file, audioFile } = target === 'mp3' && source.audioFile ? { file: source.audioFile } : source
+  const {file}=source
   if (!file.size) throw new MediaError('This file is empty. Try a different clip.')
-  if (file.size + (audioFile?.size ?? 0) > limit) throw new MediaError(tooLarge)
+  if (file.size > limit) throw new MediaError(tooLarge)
 
   const ffmpeg = new FFmpeg()
   // Aborting an individual ffmpeg message leaves the encoder running. End the
@@ -206,19 +162,17 @@ export async function convert(
     failure = invalidMedia
     progress(-1, 'Reading media')
     const blobs = [{ name: 'source', data: file }]
-    if (audioFile) blobs.push({ name: 'audio', data: audioFile })
     await ffmpeg.createDir('/input')
     await ffmpeg.mount(FFFSType.WORKERFS, { blobs }, '/input')
     const streams = await tracks(ffmpeg, input, 'tracks.json')
-    const audio = audioFile ? await tracks(ffmpeg, '/input/audio', 'audio.json') : undefined
     const picture = streams.find(track => track.codec_type === 'video' && !track.disposition?.attached_pic)
     const format = target === 'preview' ? (picture ? 'mp4' : 'mp3') : target
-    const options = encodeOptions(streams, format, audio)
+    const options = encodeOptions(streams, format, source.resolution)
     const resolution = format === 'mp4' && picture?.width && picture.height
-      ? Math.min(picture.width, picture.height) : undefined
-    const hasAudio = (audio ?? streams).some(t => t.codec_type === 'audio')
+      ? source.resolution ?? Math.min(picture.width, picture.height) : undefined
+    const hasAudio = streams.some(t => t.codec_type === 'audio')
 
-    const label = audioFile ? 'Merging video and audio' : `Creating ${format.toUpperCase()}`
+    const label = `Creating ${format.toUpperCase()}`
     let last = 0
     progress(0, label)
     ffmpeg.on('progress', ({ progress: fraction }) => {
@@ -231,7 +185,7 @@ export async function convert(
     failure = `Couldn’t create this ${format.toUpperCase()}. Try a shorter clip or another file.`
     const output = `result.${format}`
     const status = await ffmpeg.exec([
-      ...readOptions, '-i', input, ...(audioFile ? ['-protocol_whitelist', 'file', '-i', '/input/audio'] : []),
+      ...readOptions, '-i', input,
       ...options, '-map_metadata', '-1',
       '-abort_on', 'empty_output', '-fs', String(limit), output,
     ])

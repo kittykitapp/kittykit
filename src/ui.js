@@ -240,16 +240,12 @@ const lines=[
 ]
 function clearFeedback(){
   clearTimeout(dismissal)
-  $('#chooseVideo').hidden=true
   field.removeAttribute('aria-invalid')
   feedback.className=''
   feedback.textContent=''
 }
 function warn(text){
-  const restricted=$('#chooseVideo').dataset.offer==='yes'
   clearFeedback()
-  $('#chooseVideo').hidden=!restricted
-  delete $('#chooseVideo').dataset.offer
   field.setAttribute('aria-invalid','true')
   window.kittyEvent?.('open_error')
   feedback.className='error'

@@ -12,7 +12,7 @@ export function track(name:string){
   frame.contentWindow?.postMessage({event:name},location.origin)
 }
 export function setupAnalytics(){
-  if(!id||!/^G-[A-Z0-9]{6,20}$/.test(id)||import.meta.env.MODE==='laptop')return
+  if(!id||!/^G-[A-Z0-9]{6,20}$/.test(id))return
   const toggle=document.getElementById('consent')!
   document.getElementById('tracking')!.hidden=false
   const enable=()=>{

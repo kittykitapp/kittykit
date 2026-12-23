@@ -1,6 +1,6 @@
 import './ui.js'
-import {publicPost, social, RestrictedPostError} from './links'
-import {incoming, extractLink, shortcutInput, phoneMode} from './platform'
+import {publicPost, social} from './links'
+import {incoming, extractLink, shortcutInput} from './platform'
 import {setupAnalytics, track} from './analytics'
 import type {Output} from './media'
 import type {prepare} from './prepare'
@@ -20,7 +20,7 @@ const media=el('media'), saves=el('saves'), status=el('converting')
 const picker=el<HTMLInputElement>('picker')
 const urls:string[]=[]
 let job=new AbortController()
-el('chooseVideo').onclick=()=>picker.click()
+
 function reset(){
   job.abort()
   job=new AbortController()
@@ -99,7 +99,7 @@ function imageOptions(img:HTMLImageElement,file:File,signal:AbortSignal){
     }
   }
 }
-async function prepareMedia(source:string|File,signal:AbortSignal,onFirst:(out:Output)=>void,progress:(text:string)=>void){
+async function prepareMedia(source:File,signal:AbortSignal,onFirst:(out:Output)=>void,progress:(text:string)=>void){
   const api=await import('./prepare')
   const rows=new Map<string|number,HTMLElement>()
   const view:Parameters<typeof prepare>[2]={
@@ -115,7 +115,6 @@ async function prepareMedia(source:string|File,signal:AbortSignal,onFirst:(out:O
     },
     preparing(key,label){rows.get(key)!.textContent=(key==='mp3'?'MP3':key+'p')+' · '+label},
     complete(key,file){rows.get(key)?.remove();saveOutput(file);track('export_ready')},
-    duplicate(key){rows.get(key)?.remove()},
     failed(key,message){rows.get(key)!.textContent=message;track('export_error')}
   }
   await api.prepare(source,signal,view)
@@ -130,9 +129,43 @@ window.openKittyFile=file=>{
     const converted=saveOutput(out)
     if(player.error)display(converted,out.blob.type,out.name)
     track('export_ready')
+    if(out.format==='mp4' && out.resolution)sizeOptions(file,out.resolution,signal)
   },text=>status.textContent=text).catch(error=>{
     if(!signal.aborted){status.textContent=error.message;track('export_error')}
   })
+}
+function sizeOptions(file:File,original:number,signal:AbortSignal){
+  for(const resolution of [1080,720,480,360,240,144].filter(size=>size<original)){
+    const button=document.createElement('button')
+    button.textContent='Make '+resolution+'p'
+    button.className='resize'
+    saves.append(button)
+    button.onclick=async()=>{
+      const controls=saves.querySelectorAll<HTMLButtonElement>('.resize')
+      controls.forEach(control=>control.disabled=true)
+      let wasm=''
+      try{
+        const {convert,converterURL}=await import('./media')
+        wasm=await converterURL(signal)
+        const result=await convert({file,resolution},'mp4',wasm,signal,(pct,label)=>{
+          if(!signal.aborted)status.textContent=label+(pct>0?' '+pct+'%':'')
+        })
+        signal.throwIfAborted()
+        saveOutput(result)
+        button.remove()
+        track('export_ready')
+        status.textContent=''
+      }catch{
+        if(!signal.aborted){
+          status.textContent='I couldn’t make that size on this device.'
+          track('export_error')
+        }
+      }finally{
+        if(wasm.startsWith('blob:'))URL.revokeObjectURL(wasm)
+        controls.forEach(control=>control.disabled=false)
+      }
+    }
+  }
 }
 async function validate(file:File,signal:AbortSignal){
   const kind=file.type.split('/')[0]
@@ -151,30 +184,7 @@ async function validate(file:File,signal:AbortSignal){
   }finally{player.removeAttribute('src');URL.revokeObjectURL(url)}
 }
 window.openKittyAsset=async(link,signal,progress)=>{
-  const post=publicPost(link)
-  if(social(new URL(link).hostname)&&!post)throw Error('I need a link to one public post.')
-  if(post){
-    const active=document.querySelector<HTMLMetaElement>('meta[name="kittykat-phone"]')?.content
-    if(phoneMode && active && active!==location.origin && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(active)){
-      location.replace(active+'/assets/share.html#url='+encodeURIComponent(post.url))
-      return
-    }
-    signal.throwIfAborted()
-    reset()
-    const current=job
-    signal.addEventListener('abort',()=>current.abort(),{once:true})
-    return new Promise<void>((resolve,reject)=>{
-      prepareMedia(link,current.signal,first=>{
-        const url=saveOutput(first)
-        display(url,first.blob.type,first.name)
-        window.kittyReady()
-        resolve()
-      },progress).catch(error=>{
-        if(error instanceof RestrictedPostError)el('chooseVideo').dataset.offer='yes'
-        reject(error)
-      })
-    })
-  }
+  if(social(new URL(link).hostname))throw Error('This is a post page. The site doesn’t provide a browser-readable file here.')
   const {download}=await import('./media')
   const timeout=AbortSignal.timeout(90000)
   const request=AbortSignal.any([signal,timeout])
@@ -196,6 +206,7 @@ window.openKittyAsset=async(link,signal,progress)=>{
         addSave(file,file.name,'original')
         display(saveOutput(out),out.blob.type,out.name)
         window.kittyReady()
+        if(out.format==='mp4'&&out.resolution)sizeOptions(file,out.resolution,job.signal)
         if(out.format==='mp4'&&out.hasAudio){
           const current=job.signal
           const button=document.createElement('button')

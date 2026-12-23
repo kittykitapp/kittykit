@@ -8,9 +8,7 @@
 #saves a,#local button,#privacy button{background:#ffbfd4;color:#241725;padding:13px 15px;border-radius:14px;text-decoration:none;font:600 14px Arial}
 #saves a:first-child{background:#d5ff29}
 #privacy button{margin-top:14px}
-#connection{position:fixed;bottom:65px;left:50%;transform:translateX(-50%);font:13px Arial;color:#302735}
 #iosSetup h3{font-size:25px;color:inherit;margin-top:24px}
 #iosSetup p,#iosSetup li{font:15px/1.55 Arial}
 #iosSetup input{color:var(--ink);width:100%;padding:10px;background:white;border:1px solid;border-radius:8px}
 #iosSetup summary{cursor:pointer}
-#chooseVideo{display:block;margin:12px auto 0;padding:10px 16px;border-radius:24px;color:white;background:var(--ink)}

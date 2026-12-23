@@ -6,7 +6,7 @@ export function extractLink(text: string) {
   return links.find(link => publicPost(link)) ?? links[0] ?? ''
 }
 
-export const phoneMode = location.protocol === 'https:'
+
 
 // The signed Shortcut uses a fragment, which stays out of HTTP requests.
 // Also accept ?url= and ?text= for people who built their own Shortcuts.
@@ -21,16 +21,16 @@ export function shortcutInput(): string | undefined {
     throw Error('This share arrived without a link. Choose Copy link in the video app, then paste it here.')
   }
   // URLSearchParams removes one encoding layer. A URL action can escape
-  // existing percent signs again. Only ever return a validated public post.
+  // existing percent signs again. Keep direct signed file URLs intact.
   for (let pass = 0; pass < 3 && input.length <= 16384; pass++) {
-    const link = publicPost(extractLink(input))
-    if (link) return link.url
+    const found=extractLink(input)
+    if(found)return publicPost(found)?.url ?? found
     if (!/%[\da-f]{2}/i.test(input)) break
     input = input.replace(/(?:%[\da-f]{2})+/gi, chunk => {
       try { return decodeURIComponent(chunk) } catch { return chunk }
     })
   }
-  throw Error('This share has no recognizable video link. Copy the link from Instagram, YouTube or TikTok and paste it here.')
+  throw Error('This share didn’t include a readable link.')
 }
 
 export async function incoming(): Promise<string | File | undefined> {

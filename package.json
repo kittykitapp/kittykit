@@ -7,12 +7,8 @@
     "dev": "vite --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build && node scripts/cache.mjs",
-    "build:laptop": "npm run build",
-    "laptop": "npm run build && npm start",
     "preview": "npm start",
-    "phone": "node scripts/phone.mjs",
-    "shortcut": "node scripts/shortcut.mjs",
-    "start": "node --experimental-strip-types scripts/laptop.mjs",
+    "start": "vite preview --host 127.0.0.1 --port 8790 --bypass-lock",
     "icons": "node scripts/icons.mjs",
     "test:web": "npm run build && node scripts/check-web.mjs"
   },

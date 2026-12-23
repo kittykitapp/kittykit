@@ -1,8 +1,8 @@
-// Only canonical public post addresses leave the browser. Strip fragments,
+// Identify social pages without fetching them. Strip fragments,
 // tracking parameters and any extra text supplied by the share sheet.
 export type Platform = 'Instagram' | 'YouTube' | 'TikTok'
 export type Post = { platform: Platform; url: string; id: string; short?: boolean }
-export class RestrictedPostError extends Error {}
+
 
 export function social(host: string) {
   return /(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|instagram\.com|instagr\.am|tiktok\.com)$/i.test(host)

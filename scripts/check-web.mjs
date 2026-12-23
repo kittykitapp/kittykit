@@ -2,12 +2,15 @@ import {chromium,devices} from 'playwright'
 import {strict as assert} from 'node:assert'
 import {preview} from 'vite'
 import {createServer} from 'node:http'
+import {readFile} from 'node:fs/promises'
 
 const host=await preview({preview:{host:'127.0.0.1',port:0}})
 const origin='http://127.0.0.1:'+host.httpServer.address().port
+const image=await readFile('public/art/icon-192.png')
 const fixture=createServer((req,res)=>{
-  res.writeHead(200,{'Content-Type':'image/png','Access-Control-Allow-Origin':'*'})
-  res.end('not an image')
+  res.setHeader('Content-Type','image/png')
+  if(req.url!=='/blocked.png')res.setHeader('Access-Control-Allow-Origin','*')
+  res.end(req.url==='/fake.png'?'not an image':image)
 })
 await new Promise(resolve=>fixture.listen(0,'127.0.0.1',resolve))
 const browser=await chromium.launch()
@@ -35,20 +38,21 @@ try{
   await page.tap('#share')
   assert.deepEqual(await page.evaluate(()=>window.shared),{title:'KittyKit',url:'https://kittykit.app/'})
   await page.emulateMedia({reducedMotion:'reduce'})
-  for(const url of [origin+'/index.html','http://127.0.0.1:'+fixture.address().port+'/fake.png']){
+  const remote='http://127.0.0.1:'+fixture.address().port
+  for(const url of [origin+'/index.html',remote+'/fake.png',remote+'/blocked.png']){
     await input.fill(url)
     await input.press('Enter')
     await page.waitForSelector('#feedback.error')
     assert.equal(await page.innerText('#total'),'0 links eaten')
   }
-  await input.fill(origin+'/art/icon-192.png')
+  await input.fill(remote+'/allowed.png')
   await input.press('Enter')
   await page.waitForSelector('#media img')
   assert.equal(await page.innerText('#total'),'1 link eaten')
   await page.click('text=Make JPEG')
   const saved=page.waitForEvent('download')
   await page.click('#saves a[download$=".jpeg"]')
-  assert.equal((await saved).suggestedFilename(),'icon-192.jpeg')
+  assert.equal((await saved).suggestedFilename(),'allowed.jpeg')
   await page.click('#done')
   await page.context().setOffline(true)
   await page.reload()
@@ -75,6 +79,8 @@ try{
   })
   await page.setInputFiles('#picker',{name:'sample.webm',mimeType:'video/webm',buffer:Buffer.from(bytes)})
   for(const ext of ['mp4','mp3'])await page.waitForSelector('#saves a[download$=".'+ext+'"]')
+  await page.click('text=Make 144p')
+  await page.waitForSelector('#saves a[download$="144p.mp4"]')
   await page.click('#done')
   await page.evaluate(async()=>{
     const f=document.createElement('form')
@@ -94,22 +100,19 @@ try{
   await page.waitForSelector('#media img')
   assert.equal(await page.innerText('#name'),'test.png')
   const ios=await browser.newPage({...devices['iPhone 13'],serviceWorkers:'block',reducedMotion:'reduce'})
-  let post
-  await ios.route('**/api/source',route=>{
-    post=route.request().postDataJSON()
-    return route.fulfill({status:422,json:{reason:'age_restricted',message:'Test restricted post'}})
-  })
+  const requests=[]
+  ios.on('request',req=>{if(req.method()!=='GET'||req.url().includes('instagram.com'))requests.push(req.url())})
   await ios.goto(origin+'/?setup=ios')
   await ios.waitForSelector('#shortcut[open]')
   assert.equal(await ios.inputValue('#shortcutPrefix'),origin+'/#url=')
   await ios.click('#finishSetup')
   await ios.goto(origin+'/#url='+encodeURIComponent('https://www.instagram.com/reel/abcdefghi/?tracking=secret'))
-  await ios.waitForSelector('#chooseVideo')
-  assert.equal(post.url,'https://www.instagram.com/reel/abcdefghi/')
+  await ios.waitForSelector('#feedback.error')
+  assert.deepEqual(requests,[])
   assert.equal(await ios.innerText('#total'),'0 links eaten')
   await ios.close()
   assert.deepEqual(errors,[])
-  console.log('Passed UI, share URL, validation, JPEG, offline MP4/MP3 and share target checks.')
+  console.log('Passed UI, CORS allowed/blocked, invalid media, share URL, JPEG, offline MP4/MP3 and 144p export, Android share target and iOS setup checks.')
 }finally{
   await browser.close()
   fixture.close()

@@ -1,5 +1,3 @@
-import { phoneMode } from './platform'
-
 const el = (id: string) => document.getElementById(id)!
 
 // iPadOS can request desktop sites and identify as a touch-capable Mac.
@@ -15,7 +13,7 @@ export function setupAppleSharing() {
   const copy = el('copyPrefix')
   const manual = el('manualShortcut') as HTMLDetailsElement
   // Only copy the app address, excluding any incoming share.
-  prefix.value = new URL(phoneMode ? './assets/share.html' : './', document.baseURI).href + '#url='
+  prefix.value = new URL('./', document.baseURI).href + '#url='
   copy.onclick = async () => {
     try {
       await navigator.clipboard.writeText(prefix.value)
@@ -27,13 +25,5 @@ export function setupAppleSharing() {
     }
   }
 
-  return async () => {
-    const available = phoneMode && await fetch('./assets/KittyKat.shortcut', {
-      method: 'HEAD', cache: 'no-store', redirect: 'error',
-    }).then(response => response.ok && response.headers.get('content-type') === 'application/octet-stream')
-      .catch(() => false)
-    el('shortcutCheck').hidden = true
-    el('signedShortcut').hidden = !available
-    manual.open = !available
-  }
+  return () => { manual.open=true }
 }
