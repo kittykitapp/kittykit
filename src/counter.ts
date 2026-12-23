@@ -1,3 +1,4 @@
+import {track} from './analytics'
 // The counter has no access to the source link, media bytes or file names.
 const study = import.meta.env.MODE === 'design-kit'
 const total = document.getElementById('total')!
@@ -5,6 +6,8 @@ let live: EventSource | undefined
 let latest = -1
 function report(value: unknown) {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value < latest) return
+  if (latest<0)track('counter_view',{link_total:value})
+  total.dataset.count=String(value)
   latest = value
   total.textContent = value.toLocaleString() + (value === 1 ? ' link eaten' : ' links eaten')
   total.hidden = false
@@ -38,5 +41,10 @@ export function countLink() {
   void fetch('/api/count',{
     method:'POST', headers:{'X-KittyKit':'ready'}, credentials:'omit',
     cache:'no-store', referrerPolicy:'no-referrer', keepalive:true,
-  }).then(async response=>{if (response.ok) report(await response.json())}).catch(()=>{})
+  }).then(async response=>{
+    if (!response.ok) return track('counter_error',{reason:response.status===429?'rate_limit':'network'})
+    const count=await response.json()
+    report(count)
+    track('counter_recorded',{link_total:count})
+  }).catch(()=>track('counter_error',{reason:'network'}))
 }

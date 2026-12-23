@@ -1,6 +1,13 @@
 # KittyKit
 
-KittyKit previews and converts files in the browser. It runs without a hosted media service. Use Node 22.13+ and run `npm ci`, `npm run build`, then `npm start`. The local JavaScript process serves the built app and its shared counter on [localhost](http://127.0.0.1:8790/). Use [the review URL](http://localhost:8790/preview/) to see the latest local build on refresh without installing an offline worker. The files in `dist/` also work on static HTTPS hosting without the counter.
+KittyKit previews and converts files on your device. Use Node 22.13+ and run `npm ci` once. Pick one way to start the app.
+
+| Command | How links open |
+| --- | --- |
+| `npm run build && npm start` | Your browser reads files and pages that allow it. The local JavaScript process serves the app and counter. |
+| `npm run laptop` | The same UI also uses a local process for supported public posts. Requires Python 3 with the `python3` command. |
+
+Open [KittyKit](http://localhost:8790/) or [the uncached review page](http://localhost:8790/preview/). The files in `dist/` also work on static HTTPS hosting without the counter or local helper.
 
 ![KittyKit desktop](docs/desktop.png)
 
@@ -14,7 +21,7 @@ PDF.js reads the local file in ranges and renders one page at a time for PDFs up
 
 ### What the browser can read
 
-- Direct files and supported pages must allow the browser to read their responses. The browser contacts the publisher and its file hosts directly without sending cookies or a referrer. Those hosts still see the visitor’s network address. KittyKit never posts links or files to a downloader service.
+- Direct files and supported pages must allow the browser to read their responses. The browser contacts the publisher and its file hosts directly without sending cookies or a referrer. Those hosts still see the visitor’s network address. KittyKit never sends the link or file to a hosted downloader.
 - Pages up to 2 MiB are parsed in a detached template. The app checks media elements, download links, Open Graph audio and video, JSON-LD media content URLs and direct media anchors. It does not run page scripts or follow nested player pages. It ignores poster images and social preview cards. When a page lists several files, choose one before the browser requests its contents.
 - [Wikimedia Commons file pages](https://commons.wikimedia.org/wiki/File:Example.jpg) use [MediaWiki image information](https://www.mediawiki.org/wiki/API:Imageinfo) and the original on Wikimedia’s upload host. Public Mastodon-style post URLs use the instance’s [status endpoint](https://docs.joinmastodon.org/methods/statuses/#get). The instance must expose the attachment and permit cross-origin browser access.
 - For [HLS](https://www.rfc-editor.org/rfc/rfc8216) the app handles completed, unencrypted MPEG-TS and fragmented MP4 playlists with combined tracks. It offers a choice of variants and fetches up to 1,024 parts from the chosen playlist’s origin, without redirects. Live streams, encrypted media, separate audio playlists, byte ranges, discontinuities and DASH are unsupported.
@@ -22,6 +29,14 @@ PDF.js reads the local file in ranges and renders one page at a time for PDFs up
 
 - **Share Kitty** sends only `https://kittykit.app/`. The public domain needs to serve this build before that link will work for recipients.
 - URL downloads and conversions have a 256 MiB limit. Large local files can still be selected and saved. Available memory varies by device. Keep the app open until exports finish. Go back to stop pending work and release object URLs. Save only content you have permission to use.
+
+## Supported posts on this computer
+
+`npm run laptop` builds the PWA, checks the pinned [yt-dlp](https://github.com/yt-dlp/yt-dlp) release against its SHA-256 digest and starts KittyKit on the loopback interface. The first run downloads the executable from GitHub. Only pages served by this local process can request tracks. The published app never probes the device for a helper. A phone opening the public site uses the browser flow.
+
+For a recognized YouTube, Instagram or TikTok post, KittyKit strips extra share parameters and passes the normalized URL to the local helper. It fetches signed-out media, removes temporary files after transfer, and holds format metadata in memory for up to three minutes. The browser combines tracks, plays the result and prepares exports. When changing quality it can reuse the original audio. The source must make media available. Private posts, login requirements, age restrictions, source limits and unsupported formats can prevent a download.
+
+This build keeps the helper on this computer. The previous phone tunnel and tunnel-specific signed Shortcut are outside the local flow. For direct phone sharing, see [Sharing](#sharing).
 
 ## Live count
 
@@ -39,12 +54,10 @@ The app takes a shared file first. For links it checks the URL, text and title f
 
 ## Browser tests
 
-Run `npx playwright install chromium` and `npm run test:web`. The suite serves identical public bytes with and without cross-origin permission. It uses generated two-part video streams, simulated provider responses and an inert page with tracking traps to test discovery, selection, cancellation and rejection. It also checks offline conversion, a JPEG download, the iOS setup screen and an Android-style POST. No third-party site or physical phone is required.
+Run `npx playwright install chromium` and `npm run test:web`. The suite serves identical public bytes with and without cross-origin permission. It uses generated two-part video streams, simulated provider responses and an inert page with tracking traps to test discovery, selection, cancellation and rejection. It also checks offline conversion, a JPEG download, the iOS setup screen and an Android-style POST. Generated picture and sound tracks cover local retrieval, merging, audio reuse, quality selection and export. The analytics check intercepts the tag request and verifies consent, fields and opt-out. No third-party site or physical phone is required.
 
 ## Optional analytics
 
-Set `VITE_GA4_ID` to your GA4 web stream measurement ID in `.env.local` and rebuild. Without an ID analytics stays disabled. With an ID, visitors can allow or disable analytics from Privacy. Only after opt-in does the app load the Google tag in a dedicated document. Disable enhanced measurement in the web stream if you only want the explicit events below.
-
-Events include page_view, link_submit, link_ready, open_error, preview_open, export_ready, export_error, save_tap, file_tap, share_tap and shortcut_tap. Taps describe intent. The app cannot confirm that a browser download completed. The event payload excludes entered addresses, media, file names, errors and the page query. Google can receive browser and connection metadata, including the host. Verify the production stream in GA4 Realtime before relying on reports.
+Set `VITE_GA4_ID` or `VITE_FIREBASE_MEASUREMENT_ID` in `.env.local` to the public GA4 web stream measurement ID and rebuild. Analytics remains off until a visitor opts in through **Privacy**. See the [events, privacy boundaries and setup checks](docs/analytics.md). The live counter works independently.
 
 [Component notices](public/licenses/NOTICES.txt) · [Artwork and icons](docs/artwork.md)

@@ -503,3 +503,5 @@ body:has(.cinema.wide){overflow:hidden}
   .study .tool:has(#local .document){--preview-height:clamp(152px,100svh - 220px,196px)}
   .study.plain .tool:has(#local .document) .perch{width:132px}
 }
+#total:hover{text-decoration:none;color:var(--ink)}
+#total:focus-visible{outline:2px solid #492145;outline-offset:4px}

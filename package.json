@@ -9,8 +9,9 @@
     "build": "npm run typecheck && vite build && node scripts/cache.mjs",
     "preview": "npm start",
     "start": "node scripts/serve.mjs",
+    "laptop": "npm run build && node --experimental-strip-types scripts/serve.mjs --laptop",
     "icons": "node scripts/icons.mjs",
-    "test:web": "npm run build && node scripts/check-count.mjs && node scripts/check-web.mjs"
+    "test:web": "npm run build && node scripts/check-count.mjs && node scripts/check-web.mjs && node scripts/check-analytics.mjs"
   },
   "dependencies": {
     "@ffmpeg/core": "^0.12.10",

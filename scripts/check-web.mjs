@@ -5,6 +5,7 @@ import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {checkSources} from './check-sources.mjs'
 import {checkFiles} from './check-files.mjs'
+import {checkDevice} from './check-device.mjs'
 import {checkShares} from './check-shares.mjs'
 process.env.KITTYKIT_COUNTER_DB=':memory:'
 
@@ -175,6 +176,7 @@ try{
   await checkSources(browser,origin,image)
   await checkFiles(browser,origin)
   await checkShares(browser,origin,image)
+  await checkDevice(browser,origin)
   assert.deepEqual(errors,[])
   console.log('Passed UI, CORS allowed/blocked, invalid media, share URL, JPEG, offline MP4/MP3 and 144p export, Android share target and iOS setup checks.')
 }finally{

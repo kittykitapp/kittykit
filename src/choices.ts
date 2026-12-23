@@ -1,3 +1,4 @@
+import {track,countBand} from './analytics'
 import {Menu} from './menu'
 import type {Candidate} from './discovery'
 
@@ -23,6 +24,7 @@ export function choose(files: Candidate[], source: URL, signal: AbortSignal) {
       signal.removeEventListener('abort', cancel)
       dialog.close()
       menu.clear()
+      if (signal.aborted === false)track(url?'source_select':'source_cancel',{count_band:countBand(files.length)})
       if (url) resolve(url)
       else reject(new DOMException('Selection cancelled', 'AbortError'))
     }
@@ -38,6 +40,7 @@ export function choose(files: Candidate[], source: URL, signal: AbortSignal) {
     skip.onclick = cancel
     dialog.oncancel = cancel
     signal.addEventListener('abort', cancel, {once: true})
+    track('source_prompt',{count_band:countBand(files.length)})
     dialog.showModal()
   })
 }

@@ -1,3 +1,4 @@
+import {begin,track,failureReason} from './analytics'
 import {countLink} from './counter'
 import {appleMobile,setupAppleSharing} from './dialog'
 const $ = selector => document.querySelector(selector)
@@ -16,11 +17,13 @@ $('#file').onclick = () => {
 picker.onchange = () => {
   const file=picker.files[0]
   if(!file) return
+  begin('picker')
+  track('file_chosen')
   window.openKittyFile(file)
 }
 const pages = {
   terms:['Terms','Only save content you have permission to use. Keep the original until you’ve checked your copy.'],
-  about:['About KittyKit','Paste a link or tap + to open a file. Preview it, choose a format and download your copy. Everything runs in this browser.']
+  about:['About KittyKit','Paste a link or tap + to open a file. Preview it, choose a format and download your copy. Your browser does the converting, right here on your device.']
 }
 document.querySelectorAll('a[href^="#"]').forEach(a => a.onclick = event => {
   event.preventDefault()
@@ -32,9 +35,14 @@ document.querySelectorAll('a[href^="#"]').forEach(a => a.onclick = event => {
 // Count only after a file has been verified, never on form submission.
 function verified(){
   countLink()
-  window.kittyEvent?.('link_ready')
+  track('link_ready')
 }
 
+$('#total').onclick=()=>{
+  track('counter_tap',{link_total:Number($('#total').dataset.count)})
+  const scope=import.meta.env.MODE==='design-kit'?' in this preview':(['localhost','127.0.0.1'].includes(location.hostname)?' on this computer':'')
+  show('Links Eaten',$('#total').textContent+scope+'. Each link I open adds one. Picking a file or saving another format doesn’t count.')
+}
 const appUrl='https://kittykit.app/'
 const shareBox=$('#shareBox')
 $('#shareBox button').onclick=()=>shareBox.close()
@@ -42,13 +50,16 @@ $('#share').onclick=async()=>{
   if(navigator.share){
     try{
       await navigator.share({title:'KittyKit',url:appUrl})
+      track('share_result',{action_result:'native'})
       return
-    }catch(error){if(error.name==='AbortError')return}
+    }catch(error){if(error.name==='AbortError')return track('share_result',{action_result:'cancel'})}
   }
   try{
     await navigator.clipboard.writeText(appUrl)
+    track('share_result',{action_result:'copied'})
     show('Link copied','Send '+appUrl+' to a friend.')
   }catch{
+    track('share_result',{action_result:'manual'})
     shareBox.showModal()
     $('#shareBox input').select()
   }
@@ -86,12 +97,16 @@ install.onclick=async()=>{
     const event=promptEvent
     promptEvent=null
     try{
+      track('shortcut_prompt')
       await event.prompt()
-      if((await event.userChoice).outcome==='accepted')installed()
+      const accepted=(await event.userChoice).outcome==='accepted'
+      track('shortcut_result',{action_result:accepted?'success':'denied'})
+      if(accepted)installed()
       return
     }catch(error){if(error.name==='AbortError')return}
   }
   $('#shortcut p').textContent=instructions()
+  track('shortcut_instructions')
   $('#shortcut').showModal()
 }
 $('#finishSetup').onclick=()=>$('#shortcut').close()
@@ -163,6 +178,7 @@ function swipe(side,x,y){
 }
 cat.onclick = event=>{
   if(!$('#entry').hidden && event.detail && event.clientY>=form.getBoundingClientRect().top-22)return
+  track('cat_pet')
   say(['Prrr… ♥','Mrrp!','More please ♡'][pets++%3])
   motion($('.lids'),[{transform:'translateY(-160px)'},{transform:'translateY(0)'},{transform:'translateY(0)'},{transform:'translateY(-160px)'}],670)
 }
@@ -183,7 +199,8 @@ window.addEventListener('resize',followText)
 for(const name of ['input','focus','keyup','scroll','selectionchange','select','click']){
   field.addEventListener(name,()=>requestAnimationFrame(followText))
 }
-field.oninput=()=>{
+field.oninput=event=>{
+  field.dataset.entry=event.inputType==='insertFromPaste'?'paste':'manual'
   if(!feeding) clearFeedback()
   const paw=$(field.selectionStart%2?'.left':'.right')
   motion(paw,[{transform:'none'},{transform:'translateY(5px)'},{transform:'none'}],160)
@@ -224,7 +241,7 @@ function clearFeedback(){
 function warn(text){
   clearFeedback()
   field.setAttribute('aria-invalid','true')
-  window.kittyEvent?.('open_error')
+  track('open_error',{reason:failureReason(text)})
   feedback.className='error'
   const note=document.createElement('span')
   const label=document.createElement('strong')
@@ -341,6 +358,8 @@ form.onsubmit=async e=>{
   clearTimeout(timer)
   $('.reaction').textContent=''
   const value=field.value.trim()
+  begin(field.dataset.entry==='paste'?'paste':'manual',value||'invalid')
+  track('link_submit')
   if(!value)return warn('Psst… paste a link first.')
   if(!/^https?:\/\//i.test(value)){
     return warn(/^[a-z][\w+.-]*:/i.test(value)?'I can only open http or https links.':'Paste the full link, starting with https://')
@@ -354,7 +373,6 @@ form.onsubmit=async e=>{
   bonus=false
   stopAnimation=false
   feeding=true
-  window.kittyEvent?.('link_submit')
   const [out,back]=lines[trip++%lines.length]
   feedback.textContent=out
   form.setAttribute('aria-busy','true')
@@ -364,12 +382,13 @@ form.onsubmit=async e=>{
   const task=new AbortController()
   const cancel=$('#cancelFetch')
   cancel.hidden=false
-  cancel.onclick=()=>task.abort()
+  cancel.onclick=()=>{track('open_cancel');task.abort()}
   let failure
   try{
     const operation=window.openKittyAsset
     const run=operation(url.href,task.signal,text=>feedback.textContent=text)
     if(!reduced.matches && innerHeight>=420) {
+      track('cat_chase')
       const animation=fly(task.signal).catch(()=>stage.classList.remove('running'))
       await Promise.all([animation,run]).catch(async error=>{
         stopAnimation=true
@@ -379,9 +398,10 @@ form.onsubmit=async e=>{
     }
     const result=await run
     task.signal.throwIfAborted()
-    window.openKittyFile(result.file,result.preview)
+    window.openKittyFile(result.file,result.preview,result.variants)
     verified()
     field.value=''
+    delete field.dataset.entry
     clearFeedback()
     say(bonus?'High five! Eight points ♡':back)
   }catch(error){

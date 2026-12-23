@@ -5,7 +5,8 @@ import {Menu} from './menu'
 import {videoPlayer} from './player'
 import {encode, imageCopy} from './prepare'
 import type {Output} from './media'
-import {track} from './analytics'
+import type {Variants} from './device'
+import {elapsed, failureReason, finish, formatFields, mediaContext, pageView, track} from './analytics'
 import {publicPost} from './links'
 import {countLink} from './counter'
 
@@ -31,6 +32,7 @@ let viewing = new AbortController()
 let exportURL = ''
 
 function stopExport() {
+  if (!making.hidden) track('export_cancel',{action_result:panel.hidden?'closed':'superseded'})
   clearStarted()
   making.hidden = true
   clearInfo()
@@ -69,8 +71,11 @@ function ready(href: string, fileName: string, blob: Blob) {
 // Only the view name enters history. The private file and source URL stay out of it.
 function showEntry() {
   if (panel.hidden) return
+  if (media.querySelector('.shared:not(.unavailable)')) track('open_cancel')
+  finish()
   panel.hidden = true
   entry.hidden = false
+  pageView()
   document.title = 'KittyKit'
   reset()
   entry.querySelector('form')!.focus({preventScroll:true})
@@ -94,7 +99,7 @@ document.getElementById('done')!.onclick = () => {
 }
 download.onclick = () => {
   if (!download.hasAttribute('href')) return
-  track('save_tap')
+  track('save_tap',formatFields(format.value))
   clearTimeout(startedTimer)
   download.classList.add('started')
   downloadLabel.textContent = 'Started'
@@ -106,6 +111,7 @@ function openPanel() {
   if (location.hash !== route) history.pushState(null, '', route)
   entry.hidden = true
   panel.hidden = false
+  pageView()
   document.title = 'Download · KittyKit'
   panel.focus({preventScroll:true})
   window.scrollTo(0, 0)
@@ -137,7 +143,7 @@ export async function openSharedLink(link: string) {
       if (!signal.aborted) message.textContent = text
     })
     signal.throwIfAborted()
-    showFile(result.file,result.preview)
+    showFile(result.file,result.preview,result.variants)
     countLink()
     track('link_ready')
   } catch (error) {
@@ -147,12 +153,13 @@ export async function openSharedLink(link: string) {
     title.textContent = 'Couldn’t open '+publisher
     message.textContent = error instanceof Error ? error.message : 'Try sharing the file or a direct link.'
     if (publisher === 'Instagram') message.append(' Try sharing the file itself or a direct download link.')
-    track('open_error')
+    track('open_error',{reason:failureReason(message.textContent || '')})
   }
 }
 
-export function showFile(file: File, preview?: Output) {
+export function showFile(file: File, preview?: Output, variants?: Variants) {
   reset()
+  mediaContext(file,!!variants)
   const original = local(file)
   const source = preview ? local(preview.blob) : original
   const type = preview?.blob.type ?? fileType(file.name,file.type)
@@ -160,7 +167,7 @@ export function showFile(file: File, preview?: Output) {
   const hasFormats = !!preview || ['image','video','audio'].includes(kindOf(file))
   document.getElementById('format')!.hidden = !hasFormats || (import.meta.env.MODE === 'design-kit' && kindOf(file) !== 'image')
   if (hasFormats) {
-    showMedia(file, source, type, original, preview)
+    showMedia(file, source, type, original, preview, variants)
   } else {
     const {signal} = job
     const loading = document.createElement('span')
@@ -174,9 +181,9 @@ export function showFile(file: File, preview?: Output) {
   track('preview_open')
 }
 
-function showMedia(file: File, source: string, type: string, original: string, preview?: Output) {
+function showMedia(file: File, source: string, type: string, original: string, preview?: Output, variants?: Variants) {
   const player = document.createElement(type.startsWith('image/') ? 'img' : type.startsWith('audio/') ? 'audio' : 'video')
-  format.add('original', 'Original')
+  format.add('original',variants?.current ? 'MP4 · '+variants.current+'p' : 'Original')
   if (player instanceof HTMLImageElement) {
     player.alt = file.name
     for (const kind of ['png','jpeg','webp']) {
@@ -184,9 +191,15 @@ function showMedia(file: File, source: string, type: string, original: string, p
     }
   } else {
     player.controls = true
+    if (player instanceof HTMLAudioElement) {
+      for(const [event,name] of [['play','player_play'],['pause','player_pause'],['ended','player_finish'],['seeked','player_seek']]) {
+        player.addEventListener(event,()=>track(name),{signal:viewing.signal})
+      }
+    }
     if (player instanceof HTMLVideoElement) {
       player.playsInline = true
-      format.add('mp4', 'MP4')
+      if (!variants) format.add('mp4', 'MP4')
+      for (const q of variants?.choices ?? []) format.add(String(q),'MP4 · '+q+'p')
       player.onloadedmetadata = () => {
         if (!media.contains(player)) return
         const height = preview?.resolution || Math.min(player.videoWidth, player.videoHeight)
@@ -196,7 +209,7 @@ function showMedia(file: File, source: string, type: string, original: string, p
         }
       }
     }
-    if (preview?.hasAudio !== false) format.add('mp3', 'MP3')
+    if (preview?.hasAudio !== false && variants?.hasAudio !== false) format.add('mp3', 'MP3')
     if (preview) {
       format.select(preview.format)
       ready(source, preview.name, preview.blob)
@@ -204,6 +217,9 @@ function showMedia(file: File, source: string, type: string, original: string, p
   }
   format.onChange = async key => {
     stopExport()
+    const started=performance.now()
+    const selected=formatFields(key)
+    track('format_select',selected)
     const {signal} = job
     if (key === 'original') return ready(original, file.name, file)
     if (preview && key === preview.format) return ready(source, preview.name, preview.blob)
@@ -219,6 +235,8 @@ function showMedia(file: File, source: string, type: string, original: string, p
     try {
       const out = player instanceof HTMLImageElement
         ? await imageCopy(player, file.name, key, signal)
+        : variants?.choices.includes(Number(key))
+        ? await variants.get(Number(key),signal,report)
         : await encode(file, key === 'mp3' ? 'mp3' : 'mp4', signal, report, Number(key) || undefined)
       signal.throwIfAborted()
       exportURL = URL.createObjectURL(out.blob)
@@ -227,17 +245,18 @@ function showMedia(file: File, source: string, type: string, original: string, p
         // Keep this preview usable when the next format selection releases its download URL.
         player.src = local(out.blob)
       }
-      track('export_ready')
+      track('export_ready',{...selected,speed_band:elapsed(started)})
     } catch (error) {
       if (signal.aborted) return
       format.select('original')
       ready(original, file.name, file)
       status.textContent = error instanceof Error ? error.message : 'Choose another format.'
-      track('export_error')
+      track('export_error',{...selected,speed_band:elapsed(started),reason:failureReason(status.textContent)})
     }
   }
   player.onerror = () => {
     if (!media.contains(player)) return
+    track('player_error')
     if (player instanceof HTMLImageElement) {
       document.getElementById('format')!.hidden = true
       details(media,file)

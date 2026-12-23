@@ -1,3 +1,4 @@
+import {track} from './analytics'
 import {getDocument, GlobalWorkerOptions, PDFDataRangeTransport} from 'pdfjs-dist'
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import type {pager} from './documents'
@@ -46,6 +47,7 @@ export async function renderPDF(bar: HTMLElement, content: HTMLElement, controls
   zoom.setAttribute('aria-label','Zoom in')
   zoom.onclick = () => {
     const large = content.classList.toggle('zoomed')
+    track('reader_zoom',{direction:large?'in':'out'})
     zoom.textContent = large ? 'Fit' : '2×'
     zoom.setAttribute('aria-label',large ? 'Fit width' : 'Zoom in')
     if (!large) content.scrollLeft = 0
@@ -64,6 +66,7 @@ export async function renderPDF(bar: HTMLElement, content: HTMLElement, controls
     if (input.disabled || signal.aborted) return
     input.disabled = previous.disabled = next.disabled = true
     input.value = String(number)
+    if(number!==current)track('reader_page',{direction:Math.abs(number-current)>1?'jump':number>current?'next':'previous'})
     current = number
     content.setAttribute('aria-busy','true')
     try {

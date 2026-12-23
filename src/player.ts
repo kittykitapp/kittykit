@@ -1,3 +1,4 @@
+import {track} from './analytics'
 const paths = {
   play:'M7 4.6a1 1 0 0 1 1.5-.87l12 7.4a1 1 0 0 1 0 1.74l-12 7.4A1 1 0 0 1 7 19.4Z',
   pause:'M6 5h4v14H6zM15 5h4v14h-4z',
@@ -60,6 +61,23 @@ export function videoPlayer(video: HTMLVideoElement, tool: HTMLElement, signal: 
   controls.append(play,time,seek,sound,full)
   frame.append(video,controls)
   let timer = 0
+  let wasFull = false
+  const milestones = new Set<number>()
+  const orientation = () => video.videoWidth>video.videoHeight?'landscape':video.videoWidth<video.videoHeight?'portrait':'square'
+  for (const [event,name] of [['play','player_play'],['pause','player_pause'],['ended','player_finish']]) {
+    video.addEventListener(event,()=>{
+      if (!signal.aborted && !(event==='pause' && video.ended)) track(name,{orientation:orientation()})
+    })
+  }
+  video.addEventListener('timeupdate',()=>{
+    if (signal.aborted || video.paused || !Number.isFinite(video.duration) || !video.duration) return
+    const pct = Math.floor(video.currentTime / video.duration * 4) * 25
+    if ([25,50,75].includes(pct) && !milestones.has(pct)) {
+      milestones.add(pct)
+      track('player_progress',{progress_pct:pct,orientation:orientation()})
+    }
+  })
+  seek.onchange = () => track('player_seek')
   function wake() {
     frame.classList.remove('quiet')
     clearTimeout(timer)
@@ -89,6 +107,8 @@ export function videoPlayer(video: HTMLVideoElement, tool: HTMLElement, signal: 
   }
   function screen() {
     const active = document.fullscreenElement === frame || frame.classList.contains('wide')
+    if (active!==wasFull)track(active?'player_fullscreen':'player_exit_fullscreen')
+    wasFull=active
     icon(full,active ? 'shrink' : 'expand',active ? 'Exit fullscreen' : 'Fullscreen')
     wake()
   }
@@ -117,6 +137,7 @@ export function videoPlayer(video: HTMLVideoElement, tool: HTMLElement, signal: 
   }
   sound.onclick = () => {
     video.muted = !video.muted
+    track(video.muted?'player_mute':'player_unmute')
     if (video.volume === 0) video.volume = 1
     wake()
   }
@@ -136,6 +157,7 @@ export function videoPlayer(video: HTMLVideoElement, tool: HTMLElement, signal: 
     if (event.altKey || event.metaKey || event.ctrlKey) return
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault()
+      track('player_seek')
       if (Number.isFinite(video.duration)) video.currentTime = Math.max(0,Math.min(video.duration,video.currentTime+(event.key==='ArrowLeft'?-5:5)))
       wake()
     }

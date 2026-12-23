@@ -2,18 +2,18 @@ import './ui.js'
 import {publicPost} from './links'
 import {lookupFor} from './discovery'
 import {incoming, extractLink, shortcutInput} from './platform'
-import {setupAnalytics, track} from './analytics'
+import {begin,setupAnalytics,track} from './analytics'
 import {encode} from './prepare'
 import {kindOf} from './files'
 import {openSharedLink,showFile} from './preview'
 import type {Output} from './media'
+import {onDevice,type Variants} from './device'
 
 declare global {
   interface Window {
-    openKittyAsset:(link:string,signal:AbortSignal,status:(s:string)=>void)=>Promise<{file:File, preview?:Output}>
-    openKittyFile:(file:File,preview?:Output)=>void
+    openKittyAsset:(link:string,signal:AbortSignal,status:(s:string)=>void)=>Promise<{file:File, preview?:Output, variants?:Variants}>
+    openKittyFile:(file:File,preview?:Output,variants?:Variants)=>void
     kittyWarn:(message:string)=>void
-    kittyEvent:(name:string)=>void
   }
 }
 window.openKittyFile=showFile
@@ -41,6 +41,8 @@ window.openKittyAsset=async(link,signal,progress)=>{
   const timeout=AbortSignal.timeout(180000)
   const request=AbortSignal.any([signal,timeout])
   try{
+    const local=await onDevice(link,request,progress)
+    if(local)return local
     const file=await download(link,request,progress)
     try{
       await validate(file,request)
@@ -60,8 +62,8 @@ window.openKittyAsset=async(link,signal,progress)=>{
     throw error
   }
 }
-window.kittyEvent=track
 setupAnalytics()
+if (['127.0.0.1','localhost'].includes(location.hostname)) document.getElementById('localPrivacy')!.hidden=false
 const localPreview = ['localhost','127.0.0.1'].includes(location.hostname) && location.pathname.startsWith('/preview/')
 if(import.meta.env.PROD && !localPreview && import.meta.env.MODE !== 'design-kit' && 'serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').catch(()=>window.kittyWarn('Sharing isn’t available. Reopen KittyKit online.'))
@@ -82,14 +84,22 @@ input.addEventListener('paste',event=>{
   event.preventDefault()
   input.value=link
   input.dispatchEvent(new Event('input'))
+  input.dataset.entry='paste'
   input.form?.requestSubmit()
 })
 async function readShare(){
   if(location.hash==='#/download')return
   try{
     const data=shortcutInput() ?? await incoming()
-    if(data instanceof File)return window.openKittyFile(data)
-    if(typeof data==='string')await openSharedLink(data)
+    if(!data)return
+    if(data instanceof File){
+      begin('shared_file')
+      track('share_received')
+      return window.openKittyFile(data)
+    }
+    begin(data.method,data.link)
+    track('share_received')
+    await openSharedLink(data.link)
   }catch(error){window.kittyWarn((error as Error).message)}
 }
 if (import.meta.env.MODE !== 'design-kit') {

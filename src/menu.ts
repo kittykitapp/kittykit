@@ -1,3 +1,4 @@
+import {track} from './analytics'
 // A shared, select-only combobox. Arrow keys move the highlight without
 // starting a conversion. Only a committed selection changes the file.
 export class Menu {
@@ -84,6 +85,7 @@ export class Menu {
 
   private open() {
     const {list, button} = this
+    if(button.id==='format') track('format_open')
     const rect = button.getBoundingClientRect()
     const above = rect.top > innerHeight - rect.bottom
     const width = Math.min(innerWidth-24,Math.max(rect.width,188))

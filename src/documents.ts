@@ -1,3 +1,4 @@
+import {countBand, track} from './analytics'
 import {extension, kindOf, sizeLabel} from './files'
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
@@ -7,6 +8,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
 }
 
 export function details(view: HTMLElement, file: File, message = 'No preview available. Download to open it on your device.') {
+  track('preview_unavailable')
   const label = extension(file.name).toUpperCase() || file.type || 'File'
   const note = element('div')
   note.className = 'details'
@@ -27,6 +29,7 @@ function reader(signal: AbortSignal) {
   content.tabIndex = 0
   const toggle = () => {
     const expanded = body.classList.toggle('expanded')
+    track(expanded?'reader_expand':'reader_collapse')
     expand.textContent = expanded ? 'Collapse' : 'Expand'
     expand.setAttribute('aria-expanded',String(expanded))
     window.scrollTo(0,0)
@@ -108,6 +111,7 @@ async function archive({body,bar,content}: Reader, file: File, signal: AbortSign
   let matches = items
   let start = 0
   function show(offset: number) {
+    if (offset!==start)track('reader_page',{direction:offset>start?'next':'previous'})
     start = offset
     const end = Math.min(start+pageSize,matches.length)
     const total = matches.length.toLocaleString()
@@ -128,9 +132,14 @@ async function archive({body,bar,content}: Reader, file: File, signal: AbortSign
   }
   previous.onclick = () => show(start-pageSize)
   next.onclick = () => show(start+pageSize)
+  let searchTimer = 0
+  signal.addEventListener('abort',()=>clearTimeout(searchTimer),{once:true})
   search.oninput = () => {
     const query = search.value.toLowerCase().trim()
     matches = query ? items.filter(item => item.name.toLowerCase().includes(query)) : items
+    clearTimeout(searchTimer)
+    if (query) searchTimer=window.setTimeout(()=>track('archive_search',{count_band:countBand(matches.length)}),600)
+    start=0
     show(0)
   }
   show(0)

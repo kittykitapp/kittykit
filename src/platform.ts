@@ -8,12 +8,13 @@ export function extractLink(text: string) {
 
 // Prefer the explicit URL field. Android apps also put links in text or title.
 // Decode only wrapped shares. Decoding an extracted URL can break signed links.
-function sharedLink(fields: string[]): string {
-  for (const field of fields) {
+type Shared = {link:string, method:string}
+function sharedLink(fields:string[],method?:string):Shared {
+  for (const [index,field] of fields.entries()) {
     let text = field.trim()
     for (let pass = 0; pass < 3 && text && text.length <= 16384; pass++) {
       const link = extractLink(text)
-      if (link) return publicPost(link)?.url ?? link
+      if (link) return {link:publicPost(link)?.url ?? link,method:method || ['shared_url','shared_text','shared_title'][index]}
       if (!/%[\da-f]{2}/i.test(text)) break
       text = text.replace(/(?:%[\da-f]{2})+/gi, chunk => {
         try { return decodeURIComponent(chunk) } catch { return chunk }
@@ -24,17 +25,17 @@ function sharedLink(fields: string[]): string {
 }
 
 // Fragments keep the share out of HTTP requests. Older shortcuts use a query.
-export function shortcutInput(): string | undefined {
+export function shortcutInput(): Shared | undefined {
   const page = new URL(location.href)
   const hash = new URLSearchParams(page.hash.slice(1))
   const keys = ['url','text','title']
   const params = [hash,page.searchParams].find(p => keys.some(key=>p.has(key)))
   if (!params) return
   history.replaceState(null, '', page.pathname)
-  return sharedLink(keys.flatMap(key => params.getAll(key)))
+  return sharedLink(keys.flatMap(key => params.getAll(key)),params===hash?'shortcut':'query')
 }
 
-export async function incoming(): Promise<string | File | undefined> {
+export async function incoming(): Promise<Shared | File | undefined> {
   const id = new URL(location.href).searchParams.get('share')
   if (id) history.replaceState(null, '', './')
   if (!('caches' in window)) {

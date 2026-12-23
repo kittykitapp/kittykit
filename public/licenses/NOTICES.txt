@@ -13,3 +13,7 @@ Web converter
 Document previews
 - PDF.js, Apache-2.0. See pdfjs.txt.
 - zip.js, BSD-3-Clause. See zipjs.txt.
+
+Optional local download helper
+- yt-dlp, Unlicense. See yt-dlp.txt and https://github.com/yt-dlp/yt-dlp
+  The pinned release is fetched separately when the local helper starts.

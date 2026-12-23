@@ -1,3 +1,4 @@
+import {track} from './analytics'
 import {extension, fileType, sizeLabel} from './files'
 
 const info = document.getElementById('fileInfo') as HTMLButtonElement
@@ -59,6 +60,7 @@ function close() {
     probe.removeAttribute('src')
     probe = undefined
   }
+  if (!details.hidden) track('details_close')
   details.hidden = true
   info.setAttribute('aria-expanded','false')
   rows.replaceChildren()
@@ -67,6 +69,7 @@ info.onclick = () => {
   if (!details.hidden) return close()
   fill()
   details.hidden = false
+  track('details_open')
   info.setAttribute('aria-expanded','true')
 }
 document.addEventListener('pointerdown',event=>{

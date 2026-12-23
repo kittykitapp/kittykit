@@ -5,7 +5,7 @@ import {limit, tooLarge} from './source'
 
 export type Format = 'mp3' | 'mp4'
 type Progress = (percent: number, label: string) => void
-type Inputs = { file: File; resolution?: number }
+type Inputs = { file: File; resolution?: number; audioFile?: File }
 export type Output = { blob: Blob; name: string; format: Format; resolution?: number; hasAudio: boolean }
 type Track = {
   index: number
@@ -49,8 +49,9 @@ async function tracks(ffmpeg: FFmpeg, path: string, reportName: string): Promise
   return result.streams
 }
 
-function encodeOptions(streams: Track[], format: Format, resolution?: number): string[] {
-  const audio = streams.find(t => t.codec_type === 'audio')
+function encodeOptions(streams: Track[], format: Format, resolution?: number, separateAudio?: Track[]): string[] {
+  const audio = (separateAudio ?? streams).find(t => t.codec_type === 'audio')
+  if (separateAudio && !audio) throw new MediaError('The downloaded audio track is missing.')
   const video = streams.find(t => t.codec_type === 'video' && !t.disposition?.attached_pic)
 
   if (format === 'mp3') {
@@ -66,7 +67,7 @@ function encodeOptions(streams: Track[], format: Format, resolution?: number): s
   // Avoid a slow, lossy re-encode when the source codecs already work in MP4.
   const copyVideo = !resolution && video.codec_name === 'h264' && video.pix_fmt === 'yuv420p'
   return [
-    '-map', `0:${video.index}`, '-map', '0:a:0?',
+    '-map', `0:${video.index}`, '-map', separateAudio ? '1:a:0' : '0:a:0?',
     ...(copyVideo ? ['-c:v', 'copy'] : [
       '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '22', '-pix_fmt', 'yuv420p',
       '-vf', resolution ? `scale='if(gt(iw,ih),-2,${resolution})':'if(gt(iw,ih),${resolution},-2)'` : 'pad=ceil(iw/2)*2:ceil(ih/2)*2',
@@ -85,9 +86,10 @@ export async function convert(
   progress: Progress,
 ): Promise<Output> {
   signal.throwIfAborted()
-  const {file}=source
+  // Reuse the separate soundtrack for exports and additional video qualities.
+  const {file,audioFile} = target === 'mp3' && source.audioFile ? {file:source.audioFile} : source
   if (!file.size) throw new MediaError('This file is empty. Try a different clip.')
-  if (file.size > limit) throw new MediaError(tooLarge)
+  if (file.size + (audioFile?.size ?? 0) > limit) throw new MediaError(tooLarge)
 
   const ffmpeg = new FFmpeg()
   // Aborting an individual ffmpeg message leaves the encoder running. End the
@@ -102,15 +104,17 @@ export async function convert(
     failure = invalidMedia
     progress(-1, 'Reading media')
     const blobs = [{ name: 'source', data: file }]
+    if (audioFile) blobs.push({name:'audio',data:audioFile})
     await ffmpeg.createDir('/input')
     await ffmpeg.mount(FFFSType.WORKERFS, { blobs }, '/input')
     const streams = await tracks(ffmpeg, input, 'tracks.json')
     const picture = streams.find(track => track.codec_type === 'video' && !track.disposition?.attached_pic)
     const format = target === 'preview' ? (picture ? 'mp4' : 'mp3') : target
-    const options = encodeOptions(streams, format, source.resolution)
+    const audio = audioFile ? await tracks(ffmpeg, '/input/audio', 'audio.json') : undefined
+    const options = encodeOptions(streams, format, source.resolution, audio)
     const resolution = format === 'mp4' && picture?.width && picture.height
       ? source.resolution ?? Math.min(picture.width, picture.height) : undefined
-    const hasAudio = streams.some(t => t.codec_type === 'audio')
+    const hasAudio = (audio ?? streams).some(t => t.codec_type === 'audio')
 
     const label = `Creating ${format.toUpperCase()}`
     let last = 0
@@ -125,7 +129,7 @@ export async function convert(
     failure = `Couldn’t create this ${format.toUpperCase()}. Try a shorter clip or another file.`
     const output = `result.${format}`
     const status = await ffmpeg.exec([
-      ...readOptions, '-i', input,
+      ...readOptions, '-i', input, ...(audioFile ? ['-protocol_whitelist','file','-i','/input/audio'] : []),
       ...options, '-map_metadata', '-1',
       '-abort_on', 'empty_output', '-fs', String(limit), output,
     ])
