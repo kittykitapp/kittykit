@@ -1,4 +1,4 @@
-// Optional HTTPS entrance to KittyKat. The existing laptop process stays bound
+// Optional HTTPS entrance to KittyKit. The existing laptop process stays bound
 // to loopback. Anyone with the tunnel address can use the web app.
 import { createServer, request as connect } from 'node:http'
 import { pipeline } from 'node:stream/promises'
@@ -20,7 +20,7 @@ function reject(res, status, message) {
 
 const gateway = createServer(async (req, res) => {
   res.setHeader('Cache-Control', 'private, no-store')
-  res.setHeader('X-Frame-Options', 'DENY')
+  res.setHeader('X-Frame-Options', req.url.split('?')[0]==='/analytics.html'?'SAMEORIGIN':'DENY')
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
   res.setHeader('Referrer-Policy', 'no-referrer')
@@ -31,7 +31,7 @@ const gateway = createServer(async (req, res) => {
     let body
     const headers = {}
     if (route === '/api/source') {
-      if (req.method !== 'POST' || req.headers.origin !== origin) return reject(res, 403, 'Open KittyKat in your browser.')
+      if (req.method !== 'POST' || req.headers.origin !== origin) return reject(res, 403, 'Open KittyKit in your browser.')
       if (req.headers['content-type'] !== 'application/json') return reject(res, 415, 'Use JSON.')
       const chunks = []
       let length = 0
@@ -45,7 +45,7 @@ const gateway = createServer(async (req, res) => {
       headers['content-type'] = 'application/json'
       headers['content-length'] = String(length)
     } else if (!['GET','HEAD'].includes(req.method) ||
-      !/^\/(?:index\.html|manifest\.webmanifest|sw\.js|icon-[\w-]+\.png|(?:assets|licenses)\/[\w.-]+)?$/.test(route)) {
+      !/^\/(?:index\.html|manifest\.webmanifest|sw\.js|icon-[\w-]+\.png|analytics\.html|(?:app|tokens|kit)\.css|(?:assets|art|fonts|licenses)\/[\w.-]+)?$/.test(route)) {
       return reject(res, 404, 'Unknown route.')
     }
     const upstream = connect(laptop + route, { method: req.method, headers })
@@ -59,7 +59,7 @@ const gateway = createServer(async (req, res) => {
     res.writeHead(result.statusCode)
     await pipeline(result, res)
   } catch {
-    reject(res, 502, 'The laptop is unavailable. Check that KittyKat is still running.')
+    reject(res, 502, 'The laptop is unavailable. Check that KittyKit is still running.')
   }
 })
 
@@ -79,7 +79,7 @@ async function announce() {
   await writeFile(dir + '/phone.png', qr, { mode: 0o600 })
   await writeFile(dir + '/phone-link.txt', link + '\n', { mode: 0o600 })
   console.log('Anyone with this address can request downloads while the tunnel is running.')
-  console.log('Scan output/laptop/phone.png to open KittyKat. On a Mac, run npm run shortcut to sign an iPhone Shortcut for this address.')
+  console.log('Scan output/laptop/phone.png to open KittyKit. On a Mac, run npm run shortcut to sign an iPhone Shortcut for this address.')
   if (process.stdout.isTTY) console.log(link)
 }
 

@@ -1,299 +1,262 @@
-import '@fontsource/jersey-10/latin.css'
-import './style.css'
-import { createIcons, Link2, Clipboard, Download, X, ArrowRight } from 'lucide'
-import { publicPost, RestrictedPostError, social } from './links'
-import { setupInstall } from './dialog'
-import { extractLink, incoming, phoneMode, shortcutInput } from './platform'
-import type { Format, Output } from './media'
+import './ui.js'
+import {publicPost, social, RestrictedPostError} from './links'
+import {incoming, extractLink, shortcutInput, phoneMode} from './platform'
+import {setupAnalytics, track} from './analytics'
+import type {Output} from './media'
+import type {prepare} from './prepare'
 
-if (location.pathname === '/assets/share.html' || location.hash.startsWith('#pair=')) {
-  const hash = location.hash.startsWith('#pair=') ? '' : location.hash
-  history.replaceState(null, '', '/' + location.search + hash)
-}
-createIcons({ icons: { Link2, Clipboard, Download, X, ArrowRight }, inTemplates: true, attrs: { 'aria-hidden': 'true' } })
-setupInstall()
-
-const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
-const form = el<HTMLFormElement>('convert')
-const url = el<HTMLInputElement>('url')
-const video = el<HTMLVideoElement>('video')
-const audio = el<HTMLAudioElement>('audio')
-const choices = el('choices')
-const result = el('result')
-const chooseVideo = el('chooseVideo')
-const savedVideo = el<HTMLInputElement>('savedVideo')
-let operation: AbortController | undefined
-let timer: number | undefined
-let shared: File | undefined
-let releaseCover: (() => void) | undefined
-
-function buttons() {
-  el('paste').hidden = !!url.value
-  el('clear').hidden = !url.value
-  el('submit').hidden = !url.value || !!operation || !result.hidden || !el('retry').hidden || !chooseVideo.hidden
-}
-
-function warn(message: string, retry = false, offerVideo = false) {
-  el('message').textContent = message
-  el('notice').hidden = false
-  el('retry').hidden = !retry
-  chooseVideo.hidden = !offerVideo
-  buttons()
-}
-
-function reset() {
-  clearTimeout(timer)
-  operation?.abort()
-  operation = undefined
-  releaseCover?.()
-  video.removeAttribute('poster')
-  for (const player of [video, audio]) {
-    player.onerror = null
-    if (player.hasAttribute('src')) {
-      player.pause()
-      player.removeAttribute('src')
-      player.load()
-    }
+declare global {
+  interface Window {
+    openKittyAsset:(link:string,signal:AbortSignal,status:(s:string)=>void)=>Promise<File|void>
+    openKittyFile:(file:File)=>void
+    kittyReady:()=>void
+    kittyWarn:(message:string)=>void
+    kittyEvent:(name:string)=>void
   }
-  for (const a of choices.querySelectorAll<HTMLAnchorElement>('a[download]')) URL.revokeObjectURL(a.href)
-  choices.replaceChildren()
-  result.hidden = true
-  el('playbackError').hidden = true
-  el('status').textContent = ''
-  el('progress').hidden = el('retry').hidden = el('notice').hidden = chooseVideo.hidden = true
-  buttons()
 }
-
-function progress(percent: number, label: string) {
-  el('progress').hidden = false
-  el('phase').textContent = label + (percent > 0 && percent < 100 ? ' · ' + percent + '%' : '…')
+const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
+const panel=el<HTMLDialogElement>('local')
+const media=el('media'), saves=el('saves'), status=el('converting')
+const picker=el<HTMLInputElement>('picker')
+const urls:string[]=[]
+let job=new AbortController()
+el('chooseVideo').onclick=()=>picker.click()
+function reset(){
+  job.abort()
+  job=new AbortController()
+  media.querySelector('video,audio')?.removeAttribute('src')
+  media.replaceChildren()
+  saves.replaceChildren()
+  for(const u of urls.splice(0)) URL.revokeObjectURL(u)
+  picker.value=''
+  status.textContent=''
 }
-
-function row(format: Format, resolution?: number) {
-  const template = el<HTMLTemplateElement>('choice')
-  const item = template.content.firstElementChild!.cloneNode(true) as HTMLLIElement
-  item.querySelector(format === 'mp4' ? '.music' : '.video')!.remove()
-  const title = item.querySelector('strong')!
-  const detail = item.querySelector('.detail span')!
-  const spinner = item.querySelector<HTMLElement>('.spinner')!
-  const action = item.querySelector('a')!
-  title.textContent = format === 'mp3' ? 'MP3' : 'MP4' + (resolution ? ' · ' + resolution + 'p' : '')
-  detail.textContent = 'Queued'
-  choices.append(item)
-  return { item, title, detail, spinner, action }
+panel.onclose=reset
+el('done').onclick=()=>panel.close()
+window.addEventListener('pagehide',()=>{panel.close();reset()})
+function addSave(blob:Blob,name:string,label:string){
+  const a=document.createElement('a')
+  a.download=name
+  a.href=URL.createObjectURL(blob)
+  urls.push(a.href)
+  a.textContent='Save '+label+' · '+(blob.size/1048576).toFixed(2)+' MB'
+  a.onclick=()=>track('save_tap')
+  saves.append(a)
+  return a.href
 }
-
-function ready(option: ReturnType<typeof row>, file: Output) {
-  const { title, detail, spinner, action } = option
-  title.textContent = file.format.toUpperCase() + (file.resolution ? ' · ' + file.resolution + 'p' : '')
-  const size = file.blob.size
-  detail.textContent = size < 1024 ** 2 ? Math.ceil(size / 1024) + ' KB' : (size / 1024 ** 2).toFixed(1) + ' MB'
-  spinner.hidden = true
-  action.href = URL.createObjectURL(file.blob)
-  action.download = file.name
-  action.setAttribute('aria-label', 'Save ' + title.textContent)
-  action.hidden = false
-  el('status').textContent = title.textContent + ' ready to save'
-  return action.href
+function display(src:string,type:string,name:string){
+  const kind=type.startsWith('image/')?'img':type.startsWith('audio/')?'audio':'video'
+  const player=document.createElement(kind)
+  if(player instanceof HTMLMediaElement){
+    player.controls=true
+    if(player instanceof HTMLVideoElement)player.playsInline=true
+  }else player.alt=name
+  player.onerror=()=>{if(media.contains(player))status.textContent='Your browser can’t preview this format. Try a converted copy.'}
+  player.src=src
+  media.replaceChildren(player)
+  el('name').textContent=name
+  if(!panel.open)panel.showModal()
+  track('preview_open')
+  return player
 }
-
-// Some clips open on black. Read a later frame from the same local blob
-// independently of the player so playback can always start at zero.
-function cover(src: string) {
-  const frame = document.createElement('video')
-  const deadline = setTimeout(dispose, 5000)
-  let frameCallback: number | undefined
-  let fallback: number | undefined
-  function dispose() {
-    clearTimeout(deadline)
-    clearTimeout(fallback)
-    if (frameCallback !== undefined) frame.cancelVideoFrameCallback(frameCallback)
-    frame.onloadedmetadata = frame.onseeked = frame.onerror = null
-    frame.removeAttribute('src')
-    frame.load()
-    releaseCover = undefined
-  }
-  releaseCover = dispose
-  frame.muted = true
-  frame.playsInline = true
-  frame.preload = 'auto'
-  frame.onerror = dispose
-  frame.onloadedmetadata = () => {
-    if (!Number.isFinite(frame.duration) || frame.duration <= 0) return dispose()
-    frame.currentTime = Math.min(2, frame.duration / 4)
-  }
-  frame.onseeked = () => {
-    // WebKit can signal seeked before the new pixels are available. A paused
-    // or offscreen video may also never receive a presentation callback.
-    frameCallback = frame.requestVideoFrameCallback?.(drawCover)
-    fallback = window.setTimeout(drawCover, 300)
-  }
-  function drawCover() {
-    try {
-      if (!frame.videoWidth || !frame.videoHeight || !video.paused || video.currentTime > 0) return
-      const canvas = document.createElement('canvas')
-      const scale = Math.min(1, 720 / Math.max(frame.videoHeight, frame.videoWidth))
-      canvas.width = Math.round(frame.videoWidth * scale)
-      canvas.height = Math.round(frame.videoHeight * scale)
-      const ctx = canvas.getContext('2d')
-      if (!ctx) return
-      ctx.drawImage(frame, 0, 0, canvas.width, canvas.height)
-      video.poster = canvas.toDataURL('image/jpeg', .86)
-    } finally { dispose() }
-  }
-  frame.src = src
+function saveOutput(file:Output){
+  return addSave(file.blob,file.name,file.format.toUpperCase()+(file.resolution?' '+file.resolution+'p':''))
 }
-
-function preview(file: Output) {
-  const src = ready(row(file.format, file.resolution), file)
-  const isAudio = file.format === 'mp3'
-  video.hidden = isAudio
-  audio.hidden = !isAudio
-  const player = isAudio ? audio : video
-  player.onerror = () => {
-    player.hidden = true
-    el('playbackError').hidden = false
-  }
-  player.src = src
-  if (!isAudio) cover(src)
-  el('progress').hidden = true
-  result.hidden = false
-}
-
-async function load(source: string | File) {
-  const controller = operation = new AbortController()
-  const { signal } = controller
-  const rows = new Map<number | 'mp3', ReturnType<typeof row>>()
-  buttons()
-  progress(-1, 'Preparing preview')
-  try {
-    const { prepare } = await import('./prepare')
-    await prepare(source, signal, {
-      progress: (percent, label) => { if (!signal.aborted) progress(percent, label) },
-      preview: (first, others) => {
-        preview(first)
-        for (const key of others) rows.set(key, key === 'mp3' ? row('mp3') : row('mp4', key))
-      },
-      preparing: (key, label) => { rows.get(key)!.detail.textContent = label },
-      complete: (key, file) => ready(rows.get(key)!, file),
-      duplicate: key => rows.get(key)!.item.remove(),
-      failed: (key, message) => {
-        const option = rows.get(key)!
-        option.spinner.hidden = true
-        option.detail.textContent = message
-        option.item.classList.add('failed')
-      },
-    })
-  } catch (error) {
-    if (signal.aborted) return
-    if (error instanceof RestrictedPostError) warn(error.message, false, true)
-    else warn(error instanceof Error ? error.message : 'Couldn’t prepare this video.', true)
-  } finally {
-    if (operation === controller) {
-      operation = undefined
-      el('progress').hidden = true
-      buttons()
+function imageOptions(img:HTMLImageElement,file:File,signal:AbortSignal){
+  for(const format of ['png','jpeg','webp']){
+    if(file.type==='image/'+format)continue
+    const button=document.createElement('button')
+    button.textContent='Make '+format.toUpperCase()
+    saves.append(button)
+    button.onclick=async()=>{
+      button.disabled=true
+      try{
+        await img.decode()
+        signal.throwIfAborted()
+        const canvas=document.createElement('canvas')
+        if(img.naturalWidth*img.naturalHeight>32000000) throw Error('Too large')
+        canvas.width=img.naturalWidth
+        canvas.height=img.naturalHeight
+        const ctx=canvas.getContext('2d')!
+        if(format==='jpeg'){
+          ctx.fillStyle='white'
+          ctx.fillRect(0,0,canvas.width,canvas.height)
+        }
+        ctx.drawImage(img,0,0)
+        const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/'+format,.93))
+        signal.throwIfAborted()
+        if(!blob||blob.type!=='image/'+format)throw Error('Unsupported')
+        addSave(blob,file.name.replace(/\.[^.]+$/,'')+'.'+format,format.toUpperCase())
+        button.remove()
+        track('export_ready')
+      }catch{
+        if(!signal.aborted){
+          status.textContent='This image couldn’t be converted here. Try a smaller file or another format.'
+          button.disabled=false
+          track('export_error')
+        }
+      }
     }
   }
 }
-
-function start() {
+async function prepareMedia(source:string|File,signal:AbortSignal,onFirst:(out:Output)=>void,progress:(text:string)=>void){
+  const api=await import('./prepare')
+  const rows=new Map<string|number,HTMLElement>()
+  const view:Parameters<typeof prepare>[2]={
+    progress:(pct,label)=>{if(!signal.aborted)progress(label+(pct>0?' '+pct+'%':''))},
+    preview(first,others){
+      onFirst(first)
+      status.textContent=''
+      for(const key of others){
+        const row=document.createElement('span')
+        rows.set(key,row)
+        saves.append(row)
+      }
+    },
+    preparing(key,label){rows.get(key)!.textContent=(key==='mp3'?'MP3':key+'p')+' · '+label},
+    complete(key,file){rows.get(key)?.remove();saveOutput(file);track('export_ready')},
+    duplicate(key){rows.get(key)?.remove()},
+    failed(key,message){rows.get(key)!.textContent=message;track('export_error')}
+  }
+  await api.prepare(source,signal,view)
+}
+window.openKittyFile=file=>{
   reset()
-  const link = extractLink(url.value)
-  if (!shared) {
-    let parsed: URL
-    try { parsed = new URL(link) } catch {
-      warn('Enter a full video link starting with https://.')
-      return
-    }
-    if (parsed.username || parsed.password || (social(parsed.hostname) && !publicPost(link))) {
-      warn('Paste a full link to a single public video.')
-      return
-    }
-    // Keep an existing Shortcut working while its previous tunnel is still
-    // online. Pass only the canonical post, never the full incoming fragment.
-    const active = document.querySelector<HTMLMetaElement>('meta[name="kittykat-phone"]')?.content
-    if (phoneMode && active && active !== location.origin && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(active)) {
-      const video = publicPost(link)
-      if (video) return location.replace(active + '/assets/share.html#url=' + encodeURIComponent(video.url))
-    }
-    url.value = link
-  }
-  url.blur()
-  void load(shared ?? link)
-}
-
-function receive(data: string | File) {
-  shared = typeof data === 'string' ? undefined : data
-  url.readOnly = !!shared
-  url.value = typeof data === 'string' ? extractLink(data) : data.name
-  // Unrecognized shared text must not trigger an arbitrary network request.
-  if (shared || publicPost(url.value) || /^https:\/\/[^\s]+\.(mp4|mov|m4v|webm|mkv|mp3|m4a|ogg|wav|aac|flac)(?:[?#]|$)/i.test(url.value)) return start()
-  reset()
-  if (!url.value) warn('No video link found. Copy a link and try again.')
-}
-
-form.onsubmit = event => {
-  event.preventDefault()
-  if (!el('submit').hidden) start()
-}
-url.oninput = () => {
-  reset()
-  if (publicPost(extractLink(url.value))) timer = window.setTimeout(start, 500)
-}
-url.onpaste = event => {
-  const text = event.clipboardData?.getData('text') ?? ''
-  if (extractLink(text)) {
-    event.preventDefault()
-    receive(text)
-  }
-}
-function clearInput() {
-  shared = undefined
-  url.value = ''
-  url.readOnly = false
-  reset()
-}
-el('clear').onclick = () => {
-  clearInput()
-  url.focus()
-}
-el('paste').onclick = async () => {
-  try {
-    receive(await navigator.clipboard.readText())
-  } catch {
-    url.focus()
-    warn('Paste the link directly into the field.')
-  }
-}
-el('cancel').onclick = reset
-el('retry').onclick = start
-chooseVideo.onclick = () => savedVideo.click()
-savedVideo.onchange = () => {
-  const file = savedVideo.files?.[0]
-  savedVideo.value = ''
-  if (file) receive(file)
-}
-
-window.addEventListener('pagehide', clearInput)
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {
-    warn('Offline mode is unavailable. Try reopening KittyKat while online.')
+  const {signal}=job
+  const src=addSave(file,file.name,'original')
+  const player=display(src,file.type,file.name)
+  if(player instanceof HTMLImageElement)return imageOptions(player,file,signal)
+  prepareMedia(file,signal,out=>{
+    const converted=saveOutput(out)
+    if(player.error)display(converted,out.blob.type,out.name)
+    track('export_ready')
+  },text=>status.textContent=text).catch(error=>{
+    if(!signal.aborted){status.textContent=error.message;track('export_error')}
   })
 }
-
-// Shortcuts can navigate a new tab or change the fragment of an open one.
-// Keep the installed Android multipart inbox independent of URL handoffs.
-async function readShare() {
-  const fromInbox = new URL(location.href).searchParams.has('share')
-  try {
-    const data = shortcutInput() ?? await incoming()
-    if (data !== undefined) receive(data)
-  } catch (error) {
-    if (fromInbox || (error instanceof Error && error.message.startsWith('This share'))) {
-      warn(error instanceof Error ? error.message : 'Couldn’t read this share. Try again.')
+async function validate(file:File,signal:AbortSignal){
+  const kind=file.type.split('/')[0]
+  if(!file.size||!['image','audio','video'].includes(kind)||file.type==='image/svg+xml')throw Error('I need a direct link to a photo, song or clip.')
+  const player=document.createElement(kind==='image'?'img':kind==='audio'?'audio':'video')
+  const url=URL.createObjectURL(file)
+  try{
+    await new Promise<void>((resolve,reject)=>{
+      const fail=()=>reject(Error('That file won’t open. Try another link.'))
+      signal.addEventListener('abort',fail,{once:true})
+      player.onerror=fail
+      if(player instanceof HTMLImageElement)player.onload=()=>resolve()
+      else player.onloadedmetadata=()=>resolve()
+      player.src=url
+    })
+  }finally{player.removeAttribute('src');URL.revokeObjectURL(url)}
+}
+window.openKittyAsset=async(link,signal,progress)=>{
+  const post=publicPost(link)
+  if(social(new URL(link).hostname)&&!post)throw Error('I need a link to one public post.')
+  if(post){
+    const active=document.querySelector<HTMLMetaElement>('meta[name="kittykat-phone"]')?.content
+    if(phoneMode && active && active!==location.origin && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(active)){
+      location.replace(active+'/assets/share.html#url='+encodeURIComponent(post.url))
+      return
     }
+    signal.throwIfAborted()
+    reset()
+    const current=job
+    signal.addEventListener('abort',()=>current.abort(),{once:true})
+    return new Promise<void>((resolve,reject)=>{
+      prepareMedia(link,current.signal,first=>{
+        const url=saveOutput(first)
+        display(url,first.blob.type,first.name)
+        window.kittyReady()
+        resolve()
+      },progress).catch(error=>{
+        if(error instanceof RestrictedPostError)el('chooseVideo').dataset.offer='yes'
+        reject(error)
+      })
+    })
+  }
+  const {download}=await import('./media')
+  const timeout=AbortSignal.timeout(90000)
+  const request=AbortSignal.any([signal,timeout])
+  try{
+    const {file}=await download(link,request,(pct,text)=>{if(pct>=0)progress(text+'…')})
+    try{
+      await validate(file,request)
+    }catch(error){
+      request.throwIfAborted()
+      if(!file.size||!(/^(audio|video)\//.test(file.type)||file.type==='application/octet-stream'))throw error
+      // Let FFmpeg inspect containers the browser cannot play natively.
+      const {converterURL,convert}=await import('./media')
+      progress('Checking the media tracks…')
+      const wasm=await converterURL(request)
+      try{
+        const out=await convert({file},'preview',wasm,request,(pct,label)=>progress(label))
+        request.throwIfAborted()
+        reset()
+        addSave(file,file.name,'original')
+        display(saveOutput(out),out.blob.type,out.name)
+        window.kittyReady()
+        if(out.format==='mp4'&&out.hasAudio){
+          const current=job.signal
+          const button=document.createElement('button')
+          button.textContent='Make MP3'
+          saves.append(button)
+          button.onclick=async()=>{
+            button.disabled=true
+            let core=''
+            try{
+              core=await converterURL(current)
+              const audio=await convert({file},'mp3',core,current,(_n,text)=>status.textContent=text)
+              current.throwIfAborted()
+              saveOutput(audio)
+              button.remove()
+              status.textContent=''
+              track('export_ready')
+            }catch{
+              if(!current.aborted){button.disabled=false;status.textContent='Audio export failed.'}
+            }finally{if(core.startsWith('blob:'))URL.revokeObjectURL(core)}
+          }
+        }
+        return
+      }finally{if(wasm.startsWith('blob:'))URL.revokeObjectURL(wasm)}
+    }
+    request.throwIfAborted()
+    window.kittyReady()
+    return file
+  }catch(error){
+    if(timeout.aborted)throw Error('That source took too long. Try again.')
+    throw error
   }
 }
+window.kittyEvent=track
+setupAnalytics()
+if(import.meta.env.PROD && 'serviceWorker' in navigator){
+  navigator.serviceWorker.register('./sw.js').catch(()=>window.kittyWarn('Sharing isn’t available. Reopen KittyKit online.'))
+}
+const input=document.querySelector<HTMLInputElement>('form input')!
+// Normalize shared captions and preserve automatic post handling after paste.
+input.addEventListener('paste',event=>{
+  const text=event.clipboardData?.getData('text/plain')
+  if(!text)return
+  const link=extractLink(text)
+  if(!link || !publicPost(link))return
+  event.preventDefault()
+  input.value=link
+  input.dispatchEvent(new Event('input'))
+  input.form?.requestSubmit()
+})
+async function readShare(){
+  try{
+    const data=shortcutInput() ?? await incoming()
+    if(data instanceof File)return window.openKittyFile(data)
+    if(typeof data==='string'){
+      input.value=extractLink(data)
+      input.focus()
+      if(!input.value)window.kittyWarn('Share a file or a direct link.')
+      else if(publicPost(input.value)||/^https:\/\/[^\s]+\.(mp4|mov|m4v|webm|mkv|mp3|m4a|ogg|wav|aac|flac|png|jpe?g|webp)(?:[?#]|$)/i.test(input.value))input.form?.requestSubmit()
+    }
+  }catch(error){window.kittyWarn((error as Error).message)}
+}
 void readShare()
-window.addEventListener('hashchange', readShare)
+window.addEventListener('hashchange',readShare)
+window.addEventListener('pagehide',()=>{input.value=''})

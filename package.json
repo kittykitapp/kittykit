@@ -13,7 +13,8 @@
     "phone": "node scripts/phone.mjs",
     "shortcut": "node scripts/shortcut.mjs",
     "start": "node --experimental-strip-types scripts/laptop.mjs",
-    "icons": "node scripts/icons.mjs"
+    "icons": "node scripts/icons.mjs",
+    "test:web": "npm run build && node scripts/check-web.mjs"
   },
   "dependencies": {
     "@ffmpeg/core": "^0.12.10",
@@ -26,6 +27,7 @@
     "qrcode": "^1.5.4",
     "sharp": "^0.35.6",
     "typescript": "~5.9.3",
-    "vite": "^8.4.4"
+    "vite": "^8.4.4",
+    "playwright": "^1.66.1"
   }
 }

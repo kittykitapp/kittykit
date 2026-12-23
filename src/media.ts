@@ -48,7 +48,7 @@ async function laptopSource(post: Post, signal: AbortSignal, progress: Progress,
     credentials: 'omit', cache: 'no-store', redirect: 'error',
   }).catch(() => {
     signal.throwIfAborted()
-    throw new MediaError('Check that your laptop is awake and KittyKat is running.')
+    throw new MediaError('Check that your laptop is awake and KittyKit is running.')
   })
   if (!response.ok) {
     const result = await response.json().catch(() => null)
@@ -86,7 +86,7 @@ export async function download(link: string, signal: AbortSignal, progress: Prog
     throw new MediaError('Use a public HTTP or HTTPS media link without login details.')
   }
 
-  let name = url.pathname.split('/').pop() || 'KittyKat'
+  let name = url.pathname.split('/').pop() || 'KittyKit'
   const post = publicPost(link)
   if (social(url.hostname)) {
     if (!post) throw new MediaError('Paste a full HTTPS link to a single public video.')
@@ -104,7 +104,7 @@ export async function download(link: string, signal: AbortSignal, progress: Prog
   })
 
   const size = Number(response.headers.get('content-length'))
-  const type = response.headers.get('content-type') ?? ''
+  const type = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
   if (!response.ok || !response.body || size > limit || /^(text\/|application\/(json|xhtml|xml|.*mpegurl))/i.test(type)) {
     await response.body?.cancel()
     if (!response.ok) throw new MediaError(`The source returned HTTP ${response.status}. Try a different link.`)
@@ -130,6 +130,10 @@ export async function download(link: string, signal: AbortSignal, progress: Prog
     throw new MediaError(received > limit ? tooLarge : 'Download interrupted. Check your connection and try again.')
   })
   try { name = decodeURIComponent(name) } catch { /* Keep the original path segment. */ }
+  const safeName=name.replace(/[\p{C}<>:"/\\|?*]/gu,'_').slice(0,140)
+  const extension=type.split('/')[1]?.replace(/[^a-z0-9]/gi,'')
+  name=/\.(mp[34]|m4[av]|web[mp]|png|jpe?g|apng|avif|gif|wav|ogg|opus|flac|mov|aac|mkv|heic|avi)$/i.test(safeName)
+    ?safeName:'KittyKit.'+(type==='application/octet-stream'?'bin':extension||'bin')
   return { file: new File([data], name, { type }) }
 }
 
@@ -193,7 +197,7 @@ export async function convert(
   // Aborting an individual ffmpeg message leaves the encoder running. End the
   // worker itself to stop it immediately and release the whole virtual disk.
   signal.addEventListener('abort', ffmpeg.terminate, { once: true })
-  let failure = 'Couldn’t load the local converter. Reopen KittyKat while online and try again.'
+  let failure = 'Couldn’t load the local converter. Reopen KittyKit while online and try again.'
   const loadTimeout = setTimeout(ffmpeg.terminate, 120_000)
   try {
     progress(-1, 'Loading converter')
@@ -240,7 +244,7 @@ export async function convert(
     // FFmpeg's -fs stops successfully at the cap. Never offer a partial file.
     if (bytes.length >= limit) throw new MediaError(tooLarge)
     const blob = new Blob([bytes.buffer], { type: format === 'mp3' ? 'audio/mpeg' : 'video/mp4' })
-    const base = source.file.name.replace(/\.[^.]+$/, '').replace(/[\p{C}<>:"/\\|?*]/gu, '_').trim().slice(0, 100) || 'KittyKat'
+    const base = source.file.name.replace(/\.[^.]+$/, '').replace(/[\p{C}<>:"/\\|?*]/gu, '_').trim().slice(0, 100) || 'KittyKit'
     progress(100, 'Ready to save')
     const name = base + (resolution ? '-' + resolution + 'p' : '') + '.' + format
     return { blob, name, resolution, format, hasAudio }

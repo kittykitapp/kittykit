@@ -12,7 +12,7 @@ if (!phone) throw Error('Start npm run phone before building the Shortcut.')
 const { origin, file: destination } = phone
 const prefix = origin + '/assets/share.html#url='
 const app = await fetch(origin + '/manifest.webmanifest', { redirect: 'error', signal: AbortSignal.timeout(15000) })
-if (!app.ok || (await app.json()).name !== 'KittyKat') throw Error('The current KittyKat tunnel is unavailable.')
+if (!app.ok || (await app.json()).name !== 'KittyKit') throw Error('The current KittyKit tunnel is unavailable.')
 
 const links = randomUUID().toUpperCase()
 const encode = randomUUID().toUpperCase()
@@ -29,7 +29,7 @@ const textField = (prefix, variable) => ({
   },
 })
 const workflow = {
-  WFWorkflowName: 'Send to KittyKat',
+  WFWorkflowName: 'Send to KittyKit',
   WFWorkflowTypes: ['ActionExtension'],
   WFWorkflowInputContentItemClasses: ['WFURLContentItem', 'WFStringContentItem', 'WFRichTextContentItem', 'WFSafariWebPageContentItem'],
   WFWorkflowHasShortcutInputVariables: true,
@@ -70,8 +70,8 @@ const workflow = {
 const folder = dirname(destination)
 await mkdir(folder, { recursive: true, mode: 0o700 })
 const temp = await mkdtemp(join(folder, 'sign-'))
-const input = join(temp, 'KittyKat.shortcut')
-const signed = join(temp, 'Send to KittyKat.shortcut')
+const input = join(temp, 'KittyKit.shortcut')
+const signed = join(temp, 'Send to KittyKit.shortcut')
 try {
   execFileSync('/usr/bin/plutil', ['-convert', 'xml1', '-o', input, '-'], { input: JSON.stringify(workflow) })
   console.log('Signing the Share Sheet Shortcut for ' + origin + ' with Apple.')

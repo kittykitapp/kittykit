@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 900" preserveAspectRatio="none">
+<defs><linearGradient id="fold" x2=".8" y2=".4"><stop stop-color="#ad7caa" stop-opacity=".29"/><stop offset=".36" stop-color="#fff" stop-opacity=".95"/><stop offset=".62" stop-color="#d69bc9" stop-opacity=".36"/><stop offset="1" stop-color="#fff" stop-opacity=".2"/></linearGradient></defs>
+<g fill="url(#fold)">
+<path d="M0 20Q110 26 349 0C94 47 130 132 0 207Z"/>
+<path d="M0 253C169 103 159 43 400 11C172 77 261 154 0 349Z"/>
+<path d="M0 396C215 232 185 169 395 107C177 189 287 297 0 477Z"/>
+<path d="M0 536C195 432 199 335 365 283C230 342 191 547 0 596Z"/>
+<path d="M0 672C229 542 195 495 400 416C218 530 225 681 0 729Z"/>
+<path d="M0 796C195 719 225 618 400 591C203 668 295 739 0 891Z"/>
+</g></svg>

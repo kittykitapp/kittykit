@@ -46,7 +46,7 @@ function fail(response, status, message, reason) {
 }
 
 async function readPost(request) {
-  if (request.headers.origin !== origin) throw new RequestError(403, 'Open KittyKat on this laptop.')
+  if (request.headers.origin !== origin) throw new RequestError(403, 'Open KittyKit on this laptop.')
   if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
     throw new RequestError(415, 'Send a JSON link.')
   }
@@ -206,7 +206,7 @@ async function download(post, choice, folder, signal, { quality, exact, preview 
         signal.throwIfAborted()
         if (age) {
           throw new RequestError(422, 'Instagram limits this video to viewers ' + age +
-            ' and older. KittyKat can’t verify your age when opening a link.', 'age_restricted')
+            ' and older. KittyKit can’t verify your age when opening a link.', 'age_restricted')
         }
         throw new RequestError(422, 'Instagram didn’t provide this video to signed-out viewers. Try another public link.')
       }
@@ -282,7 +282,7 @@ const server = createServer(async (request, response) => {
   response.setHeader('Cache-Control', 'no-store')
   response.setHeader('X-Content-Type-Options', 'nosniff')
   response.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
-  response.setHeader('X-Frame-Options', 'DENY')
+  response.setHeader('X-Frame-Options', request.url.split('?')[0] === '/analytics.html' ? 'SAMEORIGIN' : 'DENY')
   try {
     if (request.headers.host !== host) return fail(response, 403, 'Invalid host.')
     const route = request.url.split('?')[0]
@@ -308,7 +308,7 @@ const server = createServer(async (request, response) => {
       if (!file) return fail(response, 404, 'No signed Shortcut for this address.')
       response.writeHead(200, {
         'Content-Type': 'application/octet-stream', 'Content-Length': file.length,
-        'Content-Disposition': 'attachment; filename="Send to KittyKat.shortcut"',
+        'Content-Disposition': 'attachment; filename="Send to KittyKit.shortcut"',
       })
       return response.end(request.method === 'HEAD' ? undefined : file)
     }
@@ -327,7 +327,7 @@ const server = createServer(async (request, response) => {
 
 await ensureDownloader(executable)
 const version = execFileSync('python3', [executable, '--ignore-config', '--version'], { encoding: 'utf8' }).trim()
-server.listen(port, '127.0.0.1', () => console.log('KittyKat · yt-dlp ' + version + ' · ' + origin + '/'))
+server.listen(port, '127.0.0.1', () => console.log('KittyKit · yt-dlp ' + version + ' · ' + origin + '/'))
 for (const event of ['SIGINT','SIGTERM']) process.once(event, () => {
   for (const job of busy) job.abort()
   server.close()

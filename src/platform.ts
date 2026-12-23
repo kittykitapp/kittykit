@@ -18,7 +18,7 @@ export function shortcutInput(): string | undefined {
   let input = [...params.getAll('url'), ...params.getAll('text')].join(' ').trim()
   history.replaceState(null, '', page.pathname)
   if (!input || input === '\uFFFC') {
-    throw Error('This share arrived without a link. Choose Copy link in the video app, then tap Paste here.')
+    throw Error('This share arrived without a link. Choose Copy link in the video app, then paste it here.')
   }
   // URLSearchParams removes one encoding layer. A URL action can escape
   // existing percent signs again. Only ever return a validated public post.
@@ -30,7 +30,7 @@ export function shortcutInput(): string | undefined {
       try { return decodeURIComponent(chunk) } catch { return chunk }
     })
   }
-  throw Error('This share has no recognizable video link. Copy the link from Instagram, YouTube or TikTok and tap Paste.')
+  throw Error('This share has no recognizable video link. Copy the link from Instagram, YouTube or TikTok and paste it here.')
 }
 
 export async function incoming(): Promise<string | File | undefined> {
