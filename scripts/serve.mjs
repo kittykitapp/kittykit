@@ -2,15 +2,16 @@ import {createServer} from 'node:http'
 import sirv from 'sirv'
 import {counter} from './counter.mjs'
 
-const port = Number(process.env.PORT || 8790)
-const laptop = process.argv.includes('--laptop')
+const direct = process.argv.includes('--direct')
+const port = Number(process.env.PORT || (direct ? 8796 : 8790))
+const laptop = direct || process.argv.includes('--laptop')
 const host = laptop ? '127.0.0.1' : process.env.HOST || '127.0.0.1'
 // The local checkout can rebuild dist while this process is running.
 const assets = sirv('dist',{etag:true,dev:host === '127.0.0.1'})
 const preview = sirv('dist',{dev:true})
 const server = createServer()
 const count = counter(server)
-const local = laptop ? await (await import('./laptop.mjs')).localFetcher(server,port) : null
+const local = laptop ? await (await import('./laptop.mjs')).localFetcher(server,port,direct) : null
 function serve(req,res) {
   if (!local && req.url === '/api/local' && req.method === 'GET') {
     res.writeHead(200,{'Cache-Control':'no-store','Content-Type':'application/json'})

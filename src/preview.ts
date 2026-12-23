@@ -10,6 +10,8 @@ import type {Variants} from './device'
 import {elapsed, failureReason, finish, formatFields, mediaContext, pageView, track} from './analytics'
 import {publicPost} from './links'
 import {countLink} from './counter'
+import {presentPair, clearPair} from './pair'
+import {limit} from './source'
 
 const panel = document.getElementById('local')!
 const entry = document.getElementById('entry')!
@@ -126,6 +128,7 @@ const saveAsset=document.querySelector<HTMLButtonElement>('#saveAsset')!
 const offerStatus=document.getElementById('offerStatus')!
 
 function clearOffer(){
+  clearPair()
   offer.hidden=true
   edition.clear()
   openAsset.onclick=saveAsset.onclick=null
@@ -164,7 +167,7 @@ function present(listing:Listing,signal:AbortSignal,load:(save:boolean)=>void,re
   const update=()=>{
     const item=current()
     document.getElementById('assetDetails')!.textContent=[
-      listing.author,duration?clock(duration):'',choices.length===1?item?.label:'',
+      listing.author,duration?clock(duration):'',listing.pair ? listing.pair.height+'p' : '',choices.length===1?item?.label:'',
       item?.size?(item.estimated?'≈ ':'')+sizeLabel(item.size):'',
     ].filter(Boolean).join('  ·  ')
     offerStatus.textContent=''
@@ -199,6 +202,11 @@ function present(listing:Listing,signal:AbortSignal,load:(save:boolean)=>void,re
       record()
     }else load(true)
   }
+  if(listing.pair)presentPair(listing.pair,title,signal,file=>{
+    showFile(file)
+    if(file.size>limit)document.getElementById('format')!.hidden=true
+    record()
+  })
   offer.hidden=false
   track('metadata_ready')
   if(listing.post && choices.length)record()

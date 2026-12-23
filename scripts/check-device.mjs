@@ -1,6 +1,7 @@
 import {strict as assert} from 'node:assert'
 import {readFile} from 'node:fs/promises'
 import createCore from '@ffmpeg/core'
+import {describePair} from './post-options.mjs'
 
 // Generate independent picture and sound tracks. No account or third-party request.
 async function tracks() {
@@ -70,6 +71,48 @@ export async function checkDevice(browser,origin){
       {url,format:'mp4',preview:true,quality:720},
       {url,format:'mp4',exact:true,quality:360,videoOnly:true}
     ])
+    await page.click('#done')
+    await page.waitForURL(origin+'/')
+    const post={platform:'YouTube',id:'Abc12345678'}
+    const soundTrack={format_id:'140',ext:'m4a',vcodec:'none',acodec:'mp4a.40.2',filesize:sound.size,
+      protocol:'https',url:'https://source.googlevideo.com/videoplayback?track=a'}
+    const videoTrack={format_id:'135',ext:'mp4',vcodec:'avc1',acodec:'none',height:180,filesize:picture.size,
+      protocol:'https',url:'https://source.googlevideo.com/videoplayback?track=v'}
+    const pairFor=v=>describePair({id:post.id,title:'A sample',formats:[v,soundTrack]},post)
+    assert(!pairFor({...videoTrack,has_drm:true}))
+    assert(!pairFor({...videoTrack,filesize:1024**3}))
+    assert(!pairFor({...videoTrack,url:'https://googlevideo.com.example.org/videoplayback'}))
+    const pair=pairFor(videoTrack)
+    assert(pair && !pair.choices.length)
+    await page.route('**/api/inspect',r=>r.fulfill({json:pair}))
+    const showPair=async()=>{
+      await page.fill('form input',url)
+      await page.click('#go')
+      await page.waitForSelector('#pairDrop')
+      assert.equal(await page.locator('#videoTrack').getAttribute('href'),videoTrack.url)
+      assert.equal(await page.locator('#audioTrack').getAttribute('href'),soundTrack.url)
+      assert.equal(await page.isVisible('#openAsset'),false)
+      assert.equal(await page.isVisible('#saveAsset'),false)
+    }
+    const local=[
+      {name:'audio.mp4',mimeType:'video/mp4',buffer:Buffer.from(await sound.arrayBuffer())},
+      {name:'video.mp4',mimeType:'video/mp4',buffer:Buffer.from(await picture.arrayBuffer())},
+    ]
+    await showPair()
+    await page.setInputFiles('#pairFiles',[local[0]])
+    assert.match(await page.innerText('#offerStatus'),/both complete files/)
+    await page.setInputFiles('#pairFiles',local)
+    await page.click('#done')
+    await page.waitForURL(origin+'/')
+    assert.equal(await page.locator('#pair a[href]').count(),0)
+    assert.equal(await page.locator('#pairFiles').evaluate(input=>input.files.length),0)
+    await showPair()
+    await page.setInputFiles('#pairFiles',local)
+    await page.waitForSelector('#download[download="A sample.mp4"]')
+    await page.waitForFunction(()=>document.querySelector('video')?.videoHeight===180)
+    assert.equal(await page.locator('#pair a[href]').count(),0)
+    assert.equal(requests.length,2)
+    console.log('Passed metadata-only track links, wrong-file recovery, cancellation, cleanup and a local MP4 join.')
     assert.deepEqual(external,[])
     assert.deepEqual(errors,[])
     console.log('Passed local track merging, MP3, quality change, audio reuse, link normalization and counting.')

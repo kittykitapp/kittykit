@@ -1,7 +1,7 @@
 import type {Format} from './media'
 
 // Load the encoder only for the selected export or a file the browser can't play.
-export async function encode(file: File, target: Format | 'preview', signal: AbortSignal,
+export async function encode(file: File, target: Format | 'preview' | 'join', signal: AbortSignal,
   report: (label: string, percent?: number) => void, resolution?: number, audioFile?:File) {
   if (import.meta.env.MODE === 'design-kit') throw Error('Open the KittyKit app to convert video or audio.')
   const {convert, converterURL} = await import('./media')

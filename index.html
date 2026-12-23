@@ -52,6 +52,23 @@
         <button id="edition" class="menu" type="button" role="combobox" aria-label="Original format"></button>
         <button id="saveAsset" type="button">Download</button>
       </div>
+      <div id="pair" hidden>
+        <p>Right-click each track and choose <strong>Save Link As…</strong></p>
+        <div class="tracks">
+          <a id="videoTrack" rel="noopener noreferrer" target="_blank" referrerpolicy="no-referrer">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-3.5v11L16 14"/></svg>
+            <span>Video</span><small></small>
+          </a>
+          <a id="audioTrack" rel="noopener noreferrer" target="_blank" referrerpolicy="no-referrer">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l12-3v12M9 10l12-3"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/></svg>
+            <span>Audio</span><small></small>
+          </a>
+        </div>
+        <label id="pairDrop">
+          <input type="file" id="pairFiles" accept=".m4a,.mp4,video/mp4,audio/mp4" multiple aria-label="Choose the saved video and audio files">
+          <strong>Drop both files here</strong><span>or click to choose them</span>
+        </label>
+      </div>
       <div id="offerStatus" role="status"></div>
     </section>
     <div id="saves">

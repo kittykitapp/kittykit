@@ -546,3 +546,33 @@ body:has(.cinema.wide){overflow:hidden}
   .offer-actions:has(#edition:not([hidden])) #saveAsset,#openAsset:has(~ #saveAsset[hidden]){grid-column:1/-1}
 }
 @container(max-width:350px){.offer-actions:has(#edition:not([hidden])){grid-template-columns:1fr}}
+
+/* Optional direct track handoff. The normal player takes over after the join. */
+#offer:has(#pair:not([hidden])) .offer-actions{display:none}
+#pair{max-width:480px;margin:20px auto 0}
+#pair p{margin:0 auto 13px;font:var(--copy);text-wrap:balance}
+#pair strong{color:var(--ivory)}
+.tracks{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tracks a{
+  display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;
+  font:600 16px var(--ui);padding:12px 10px;text-decoration:none;
+  background:var(--lime);color:#211929;border-radius:15px;
+  box-shadow:inset 0 2px #ffffff88,0 4px #849719
+}
+.tracks #audioTrack{background:var(--pink);box-shadow:inset 0 2px #ffffff77,0 4px #aa1676}
+.tracks svg{width:20px;height:20px;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.3;fill:none}
+.tracks small{font:500 14px var(--ui);white-space:nowrap}
+.tracks a:is(:hover,:focus-visible){color:#211929;filter:brightness(1.1);translate:0 -1px}
+.tracks a:focus-visible{outline:2px solid white;outline-offset:4px}
+#pairDrop{
+  position:relative;display:grid;justify-items:center;background:#393040;
+  border:1.5px dashed #ac93b8;border-radius:17px;margin-top:22px;padding:16px 8px;
+  font:var(--copy);cursor:pointer;color:#ded0e7
+}
+#pairDrop strong{font-size:16px}
+#pairDrop input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+#pairDrop:is(:hover,:focus-within,.over){border-color:var(--pink);background:#49354d}
+#pairDrop:before{content:'+';display:grid;place-content:center;width:26px;height:26px;margin-bottom:6px;color:var(--ink);font:700 23px/1 var(--ui);background:var(--pink);border-radius:50%}
+#pairDrop.busy:before{content:'';mask:url(art/pad.svg) center/contain no-repeat;background:var(--lime)}
+@media(prefers-reduced-motion:no-preference){#pairDrop.busy:before{animation:chomp .38s infinite alternate}}
+@container(max-width:465px){.tracks small{width:100%}.tracks a{row-gap:3px}#pair p{font-size:14px}}

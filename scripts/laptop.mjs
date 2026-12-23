@@ -227,8 +227,9 @@ async function download(post, choice, folder, signal, { quality, exact, preview 
   }
 }
 
-async function source(request, response) {
+async function source(request, response, direct) {
   const data = await readPost(request)
+  if (direct && data.post.platform !== 'YouTube') throw new RequestError(422, 'This test supports public YouTube posts only.')
   if (busy.size >= 2) throw new RequestError(429, 'Two downloads are already running. Try again shortly.')
   const controller = new AbortController()
   busy.add(controller)
@@ -238,7 +239,8 @@ async function source(request, response) {
   try {
     const post = await expand(data.post, signal)
     if(request.url==='/api/inspect'){
-      const details=await inspectPost(executable,post,AbortSignal.any([signal,AbortSignal.timeout(25000)]),limit)
+      const details=await inspectPost(executable,post,AbortSignal.any([signal,AbortSignal.timeout(25000)]),limit,direct)
+      if(direct && !details)throw new RequestError(422,'No compatible files for direct saving.','no_pair')
       if(!details)throw new RequestError(422,post.platform+' didn’t share details for this post. Try opening it at the source.')
       response.writeHead(200,{'Content-Type':'application/json'})
       return response.end(JSON.stringify(details))
@@ -274,12 +276,12 @@ async function source(request, response) {
 }
 
 
-// Used only by the explicit loopback-only laptop command. The normal app
+// Used only by the explicit loopback-only laptop and direct commands. The normal app
 // never imports this module, installs a downloader, or exposes a source API.
-export async function localFetcher(server, port) {
+export async function localFetcher(server, port, direct = false) {
   await ensureDownloader(executable)
   const version = execFileSync('python3', [executable, '--ignore-config', '--version'], { encoding: 'utf8' }).trim()
-  console.log('KittyKit · on-device fetcher · yt-dlp ' + version)
+  console.log('KittyKit · ' + (direct ? 'metadata only' : 'on-device fetcher') + ' · yt-dlp ' + version)
   const hosts = new Set(['127.0.0.1:'+port,'localhost:'+port])
   for (const event of ['SIGINT','SIGTERM']) process.once(event, () => {
     for (const job of busy) job.abort()
@@ -298,6 +300,7 @@ export async function localFetcher(server, port) {
       res.writeHead(200,{'Content-Type':'application/json'})
       return res.end('{"local":true}')
     }
+    if (direct && req.url !== '/api/inspect') return fail(res,404,'This helper only checks metadata.')
     if(save){
       if(req.method!=='GET'||req.headers['sec-fetch-site']!=='same-origin')return fail(res,403,'Open KittyKit on this computer.')
       if(busy.size>=2)return fail(res,429,'Wait for a download to finish, then try again.')
@@ -312,7 +315,7 @@ export async function localFetcher(server, port) {
     }
     if (req.url === '/api/local' || req.method !== 'POST') return fail(res,405,'Unsupported method.')
     try {
-      await source(req,res)
+      await source(req,res,direct)
     } catch (error) {
       if (error instanceof RequestError) return fail(res,error.status,error.message,error.reason)
       fail(res,502,'The local download failed. Check your connection and try again.')

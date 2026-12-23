@@ -80,7 +80,7 @@ function encodeOptions(streams: Track[], format: Format, resolution?: number, se
 
 export async function convert(
   source: Inputs,
-  target: Format | 'preview',
+  target: Format | 'preview' | 'join',
   wasm: string,
   signal: AbortSignal,
   progress: Progress,
@@ -89,7 +89,13 @@ export async function convert(
   // Reuse the separate soundtrack for exports and additional video qualities.
   const {file,audioFile} = target === 'mp3' && source.audioFile ? {file:source.audioFile} : source
   if (!file.size) throw new MediaError('This file is empty. Try a different clip.')
-  if (file.size + (audioFile?.size ?? 0) > limit) throw new MediaError(tooLarge)
+  // Only the two user-picked desktop tracks qualify for the larger budget.
+  // WORKERFS reads them on demand and stream copying avoids a decoder.
+  const joining = target === 'join'
+  const budget = joining && import.meta.env.MODE !== 'standalone' ? 768 * 1024 * 1024 : limit
+  if (file.size + (audioFile?.size ?? 0) > budget) {
+    throw new MediaError(joining ? 'This pair is too large to join here.' : tooLarge)
+  }
 
   const ffmpeg = new FFmpeg()
   // Aborting an individual ffmpeg message leaves the encoder running. End the
@@ -120,9 +126,14 @@ export async function convert(
     }
     const streams = await tracks(ffmpeg, input, 'tracks.json')
     const picture = streams.find(track => track.codec_type === 'video' && !track.disposition?.attached_pic)
-    const format = target === 'preview' ? (picture ? 'mp4' : 'mp3') : target
+    const format = target === 'preview' ? (picture ? 'mp4' : 'mp3') : target === 'join' ? 'mp4' : target
     const audio = audioFile ? await tracks(ffmpeg, '/input/audio', 'audio.json') : undefined
-    const options = encodeOptions(streams, format, source.resolution, audio)
+    if (joining && (!picture || !['h264','av1'].includes(picture.codec_name) ||
+      !audio?.some(t => t.codec_type === 'audio' && t.codec_name === 'aac'))) {
+      throw new MediaError('Choose the original video and audio files from this page.')
+    }
+    const options = joining ? ['-map','0:v:0','-map','1:a:0','-c','copy']
+      : encodeOptions(streams, format, source.resolution, audio)
     const resolution = format === 'mp4' && picture?.width && picture.height
       ? source.resolution ?? Math.min(picture.width, picture.height) : undefined
     const hasAudio = (audio ?? streams).some(t => t.codec_type === 'audio')
@@ -142,7 +153,7 @@ export async function convert(
     const status = await ffmpeg.exec([
       ...readOptions, '-i', input, ...(audioFile ? ['-protocol_whitelist','file','-i','/input/audio'] : []),
       ...options, '-map_metadata', '-1',
-      '-abort_on', 'empty_output', '-fs', String(limit), output,
+      '-abort_on', 'empty_output', '-fs', String(budget), output,
     ])
     if (status !== 0) throw new MediaError(failure)
     progress(99, 'Finishing')
@@ -151,7 +162,7 @@ export async function convert(
       throw new MediaError(failure)
     }
     // FFmpeg's -fs stops successfully at the cap. Never offer a partial file.
-    if (bytes.length >= limit) throw new MediaError(tooLarge)
+    if (bytes.length >= budget) throw new MediaError(joining ? 'This pair is too large to join here.' : tooLarge)
     const blob = new Blob([bytes.buffer], { type: format === 'mp3' ? 'audio/mpeg' : 'video/mp4' })
     const base = source.file.name.replace(/\.[^.]+$/, '').replace(/[\p{C}<>:"/\\|?*]/gu, '_').trim().slice(0, 100) || 'KittyKit'
     progress(100, 'Ready to save')

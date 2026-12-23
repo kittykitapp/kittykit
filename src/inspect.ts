@@ -5,9 +5,11 @@ import {limit} from './source'
 import {lookupFor} from './discovery'
 
 export type Edition={key:string,label:string,size:number,estimated?:boolean}
+type SourceTrack={url:string,size:number}
+export type Pair={video:SourceTrack,audio:SourceTrack,height:number}
 export type Listing={
   publisher:string, title:string, author?:string, duration?:number, choices:Edition[],
-  play?:string, external?:string, downloadable:boolean, post?:boolean,
+  play?:string, external?:string, downloadable:boolean, post?:boolean, pair?:Pair,
 }
 
 export async function inspect(link:string,signal:AbortSignal):Promise<Listing>{
@@ -20,8 +22,24 @@ export async function inspect(link:string,signal:AbortSignal):Promise<Listing>{
       method:'POST',signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
       headers:{'Content-Type':'application/json'},body:JSON.stringify({url:helper.url,format:'mp4'}),
     })
-    if(!response.ok)throw Error('I couldn’t check this post. Try the original link.')
+    if(!response.ok){
+      if(response.status===422 && (await response.json().catch(()=>null))?.reason==='no_pair')
+        throw Error('No compatible pair here. Try a shorter public YouTube video.')
+      throw Error('I couldn’t check this post. Try the original link.')
+    }
     const data=await response.json()
+    if(data.pair && helper.platform==='YouTube'){
+      const {video,audio}=data.pair as Pair
+      for(const track of [video,audio]){
+        const u=new URL(track.url)
+        if(u.protocol!=='https:' || !u.hostname.endsWith('.googlevideo.com') || u.username || u.password ||
+          u.port || u.pathname!=='/videoplayback' || !Number.isSafeInteger(track.size) || track.size<1){
+          throw Error('I couldn’t verify those track links.')
+        }
+      }
+      return {publisher,title:data.title,author:data.author,duration:data.duration,choices:[],post:true,
+        downloadable:false,pair:data.pair}
+    }
     const choices:Edition[]=data.choices.filter((f:Edition)=>/^[a-f0-9-]{36}$/.test(f.key))
     return {publisher,title:data.title,duration:data.duration,choices,post:true,
       play:data.large?'Play on '+publisher:'Play',external:data.large?helper.url:undefined,

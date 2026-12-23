@@ -63,7 +63,28 @@ setInterval(()=>{
   for(const [key,item] of offers)if(item.expires<=Date.now())offers.delete(key)
 },60000).unref()
 
-export async function inspectPost(executable,post,signal,limit){
+// Opt-in desktop experiment. Return only a matched pair of temporary
+// publisher URLs. No downloader key, redirect service or media endpoint.
+export function describePair(info,post) {
+  if(post.platform!=='YouTube'||info.id!==post.id||info.is_live||info.has_drm||!Array.isArray(info.formats))return
+  const direct=info.formats.filter(f=>{
+    if(!f||f.has_drm||f.protocol!=='https'||!Number.isSafeInteger(f.filesize)||f.filesize<=0)return false
+    const url=URL.parse(f.url)
+    return url?.protocol==='https:' && url.hostname.endsWith('.googlevideo.com') && !url.port &&
+      !url.username && !url.password && url.pathname==='/videoplayback'
+  })
+  const audio=direct.find(f=>f.format_id==='140' && f.ext==='m4a' && f.vcodec==='none' && /^mp4a/.test(f.acodec))
+  if(!audio)return
+  const videos=direct.filter(f=>f.ext==='mp4' && f.acodec==='none' && /^(av01|avc1)/.test(f.vcodec) &&
+    Number.isSafeInteger(f.height) && f.height>0 && f.height<=1080 && f.filesize!==audio.filesize && f.filesize+audio.filesize<=768*1024*1024)
+  const video=videos.sort((a,b)=>b.height-a.height || a.filesize-b.filesize)[0]
+  if(!video)return
+  const track=f=>({url:f.url,size:f.filesize})
+  return {title:String(info.title||'YouTube').slice(0,240),author:String(info.uploader||'').slice(0,90),
+    duration:Math.round(info.duration||0),choices:[],pair:{video:track(video),audio:track(audio),height:video.height}}
+}
+
+export async function inspectPost(executable,post,signal,limit,direct=false){
   const job=start(executable,[...options(post),'--simulate','--dump-single-json','--',post.url],signal)
   const chunks=[]
   let total=0
@@ -75,7 +96,7 @@ export async function inspectPost(executable,post,signal,limit){
   if(!await job.exited)return
   signal.throwIfAborted()
   const info=JSON.parse(Buffer.concat(chunks).toString())
-  return describe(info,post,limit)
+  return direct ? describePair(info,post) : describe(info,post,limit)
 }
 
 export async function savePost(executable,key,response,signal){

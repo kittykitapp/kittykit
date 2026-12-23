@@ -6,9 +6,10 @@ KittyKit previews and converts files on your device. Use Node 22.13+ and run `np
 | --- | --- |
 | `npm run build && npm start` | Your browser reads files and pages that allow it. The local JavaScript process serves the app and counter. |
 | `npm run laptop` | The same UI also uses a local process for supported public posts. Requires Python 3 with the `python3` command. |
+| `npm run direct` | Desktop experiment on port 8796. The same local helper checks YouTube metadata only. Firefox saves each track directly from the source. |
 | `npm run standalone` | Open `output/KittyKit.html` directly in a desktop browser. After the build, the file runs without Node or a local server. |
 
-For either server command, open [KittyKit](http://localhost:8790/) or [the uncached review page](http://localhost:8790/preview/). The files in `dist/` also work on static HTTPS hosting without the counter or local helper.
+For the default and laptop servers, open [KittyKit](http://localhost:8790/) or [the uncached review page](http://localhost:8790/preview/). The files in `dist/` also work on static HTTPS hosting without the counter or local helper.
 
 The standalone file includes the artwork and FFmpeg.wasm. Tap **+** to open a local file and convert it offline. This edition counts links until reload and has no analytics, share target or yt-dlp process. Pasted URLs still use the network and depend on the source allowing browser access. For example, YouTube can return a title and creator without granting access to the video. The same 256 MiB conversion limit applies, and the standalone worker uses extra memory for the input.
 
@@ -44,6 +45,16 @@ For a recognized YouTube, Instagram or TikTok post, KittyKit strips extra share 
 When you start local playback, the helper can fetch complete signed-out tracks. It removes temporary files after transfer and retains quality-switch metadata in memory for up to three minutes. The browser combines tracks, plays the result and prepares exports. When changing quality it can reuse the original audio. The source must make media available. Private posts, login requirements, age restrictions, source limits and unsupported formats can prevent a download.
 
 This build keeps the helper on this computer. The previous phone tunnel and tunnel-specific signed Shortcut are outside the local flow. For direct phone sharing, see [Sharing](#sharing).
+
+## Direct track experiment
+
+Run `npm run direct` with Python 3 installed and open [the direct preview](http://127.0.0.1:8796/preview/) in desktop Firefox. This mode binds to loopback. For a supported public YouTube link, the local yt-dlp process looks up temporary track links. The helper disables its media routes. Temporary source URLs can contain IP or session information, so keep them private. KittyKit clears the links on leaving the preview. Browser history and download records are managed by Firefox.
+
+1. Paste a link you have permission to save. The page shows the two track sizes without fetching the media.
+2. Right-click each track and choose **Save Link As…**. Save both files under different names. A regular left-click may play a track.
+3. Drop both completed files onto the card or choose them together. KittyKit reads the selected tracks on this device and combines them without re-encoding. Preview the MP4 and choose **Download**.
+
+Only separate AV1 or H.264 video up to 1080p and AAC audio with known, distinct sizes are eligible. The combined input and MP4 output must each fit a 768 MiB memory budget. Large files still need sufficient free browser memory. The normal conversion limit remains 256 MiB. This manual handoff was tested on desktop Firefox with the helper on the same Mac. A remote resolver, an expired link or a different browser can give different results. This experiment does not enable automatic YouTube downloads from a standalone file or shared phone link.
 
 ## Live count
 

@@ -22,9 +22,10 @@ export function kindOf(file: File) {
   return 'file'
 }
 export function sizeLabel(bytes: number) {
-  if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(2)+' GB'
-  if (bytes < 1024) return bytes.toLocaleString() + ' B'
-  return bytes < 1048576 ? Math.ceil(bytes / 1024) + ' KB' : (bytes / 1048576).toFixed(1) + ' MB'
+  // Use decimal MB so the original, the two tracks and the result agree.
+  if (bytes >= 1e9) return (bytes / 1e9).toFixed(2)+' GB'
+  if (bytes < 1000) return bytes.toLocaleString() + ' B'
+  return bytes < 1e6 ? Math.ceil(bytes / 1000) + ' KB' : (bytes / 1e6).toFixed(1) + ' MB'
 }
 export function filename(url: URL, type: string, disposition: string) {
   const encoded = disposition.match(/filename\*\s*=\s*UTF-8''([^;]+)/i)?.[1]
