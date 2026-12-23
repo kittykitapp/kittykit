@@ -9,11 +9,12 @@ import { spawn, execFileSync } from 'node:child_process'
 import { pipeline } from 'node:stream/promises'
 import { publicPost } from '../src/links.ts'
 import { ensureDownloader } from './ytdlp.mjs'
+import { phoneAddress } from './phone-address.mjs'
 
 const port = 8790
 const host = '127.0.0.1:' + port
 const origin = 'http://' + host
-const root = resolve('dist-laptop')
+const root = resolve('dist')
 const executable = resolve('output/yt-dlp')
 const limit = 256 * 1024 * 1024
 const validQuality = quality => Number.isInteger(quality) && quality >= 144 && quality <= 4320
@@ -30,17 +31,18 @@ const assets = new Set((await readdir(root, { recursive: true }))
   .filter(name => Object.hasOwn(mime, extname(name))))
 
 class RequestError extends Error {
-  constructor(status, message) {
+  constructor(status, message, reason) {
     super(message)
     this.status = status
+    this.reason = reason
   }
 }
 
-function fail(response, status, message) {
+function fail(response, status, message, reason) {
   if (response.destroyed) return
   if (response.headersSent) return response.destroy()
   response.writeHead(status, { 'Content-Type': 'application/json' })
-  response.end(JSON.stringify({ message }))
+  response.end(JSON.stringify({ message, reason }))
 }
 
 async function readPost(request) {
@@ -138,6 +140,29 @@ async function previewQualities(folder, post, audioSize) {
   return Array.from(qualities).sort((a, b) => a - b)
 }
 
+// yt-dlp can report an empty response when Instagram shows a minimum-age
+// notice. Only report an age when the signed-out media error page confirms it.
+async function instagramMinimumAge(post, signal) {
+  const page = await fetch(post.url, {
+    redirect: 'error', credentials: 'omit', headers: { Accept: 'text/html' },
+    signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+  })
+  if (!page.ok || !page.headers.get('content-type')?.includes('text/html')) {
+    await page.body?.cancel()
+    return
+  }
+  let html = ''
+  const decoder = new TextDecoder()
+  for await (const chunk of page.body) {
+    html += decoder.decode(chunk, { stream: true })
+    if (html.length > 2 * 1024 * 1024) return
+  }
+  const error = html.match(/"failure_reason"\s*:\s*"MA"[^{}]{0,512}/)?.[0]
+  if (!error || !/"page_type"\s*:\s*"MEDIA"/.test(error)) return
+  const age = Number(error.match(/"restricted_age"\s*:\s*(\d{1,2})\b/)?.[1])
+  if (age > 0) return age
+}
+
 async function download(post, choice, folder, signal, { quality, exact, preview }) {
   const cached = exact && previews.get(post.url)
   if (cached) await writeFile(join(folder, 'variants.json'), cached.metadata, { signal })
@@ -176,6 +201,15 @@ async function download(post, choice, folder, signal, { quality, exact, preview 
     const names = (await readdir(folder)).filter(file => /^\d+\.(mp4|m4a|webm|mov)$/.test(file)).sort()
     const tracks = stdout.trim().split(/\r?\n/)
     if (code || !names.length || tracks.length !== names.length || names.length > 2) {
+      if (post.platform === 'Instagram' && /empty media response|restricted video/i.test(stderr)) {
+        const age = await instagramMinimumAge(post, signal).catch(() => undefined)
+        signal.throwIfAborted()
+        if (age) {
+          throw new RequestError(422, 'Instagram limits this video to viewers ' + age +
+            ' and older. KittyKat can’t verify your age when opening a link.', 'age_restricted')
+        }
+        throw new RequestError(422, 'Instagram didn’t provide this video to signed-out viewers. Try another public link.')
+      }
       const reason = /403|forbidden/i.test(stderr) ? ' refused this download.'
         : /login|log in|sign in|private|restricted/i.test(stderr) ? ' requires access that this public downloader does not have.'
         : ' did not return a downloadable recording.'
@@ -213,7 +247,7 @@ async function source(request, response) {
   let temp
   try {
     const post = await expand(data.post, signal)
-    temp = await mkdtemp(join(tmpdir(), 'riff-'))
+    temp = await mkdtemp(join(tmpdir(), 'kittykat-'))
     const choice = selection(data)
     let result
     try {
@@ -222,7 +256,7 @@ async function source(request, response) {
       if (!choice.includes(',') || error.status !== 422) throw error
       // Some YouTube posts only have one usable combined MP4.
       await rm(temp, { recursive: true })
-      temp = await mkdtemp(join(tmpdir(), 'riff-'))
+      temp = await mkdtemp(join(tmpdir(), 'kittykat-'))
       const fallback = data.exact ? exactVideo(compatible, data.quality) : combined
       result = await download(post, fallback, temp, signal, data)
     }
@@ -256,14 +290,36 @@ const server = createServer(async (request, response) => {
       if (request.method !== 'POST') return fail(response, 405, 'Use POST.')
       return await source(request, response)
     }
-    const asset = route === '/' ? 'index.html' : route.slice(1)
+    // Shortcuts use a fresh entry point outside the service worker's cache.
+    // During a tunnel change an installed Shortcut can still hit the old
+    // address. Advertise the active origin using only our own local config.
+    if (route === '/assets/share.html' || route === '/' || route === '/index.html') {
+      if (!['GET', 'HEAD'].includes(request.method)) return fail(response, 405, 'Use GET.')
+      const [page, phone] = await Promise.all([readFile(join(root, 'index.html'), 'utf8'), phoneAddress()])
+      const base = route === '/assets/share.html' ? '<base href="/">' : ''
+      const active = phone ? `<meta name="kittykat-phone" content="${phone.origin}">` : ''
+      response.writeHead(200, { 'Content-Type': mime['.html'] })
+      return response.end(request.method === 'HEAD' ? undefined : page.replace('<head>', '<head>' + base + active))
+    }
+    if (route === '/assets/KittyKat.shortcut') {
+      if (!['GET', 'HEAD'].includes(request.method)) return fail(response, 405, 'Use GET.')
+      const phone = await phoneAddress()
+      const file = phone && await readFile(phone.file).catch(() => null)
+      if (!file) return fail(response, 404, 'No signed Shortcut for this address.')
+      response.writeHead(200, {
+        'Content-Type': 'application/octet-stream', 'Content-Length': file.length,
+        'Content-Disposition': 'attachment; filename="Send to KittyKat.shortcut"',
+      })
+      return response.end(request.method === 'HEAD' ? undefined : file)
+    }
+    const asset = route.slice(1)
     if (!assets.has(asset) || !['GET','HEAD'].includes(request.method)) return fail(response, 404, 'Not found.')
     const file = join(root, asset)
     response.writeHead(200, { 'Content-Type': mime[extname(file)], 'Content-Length': (await stat(file)).size })
     if (request.method === 'HEAD') return response.end()
     await pipeline(createReadStream(file), response)
   } catch (error) {
-    if (error instanceof RequestError) return fail(response, error.status, error.message)
+    if (error instanceof RequestError) return fail(response, error.status, error.message, error.reason)
     if (!response.destroyed) console.error('Local source error', error.code || error.name)
     fail(response, 502, 'The local download failed. Check your connection and try again.')
   }

@@ -1,18 +1,16 @@
+# Local dependencies and build output
 node_modules/
 dist/
 dist-laptop/
-public/Riff.apk
-*.log
-.DS_Store
-*.local
-android/.gradle/
-android/.kotlin/
-android/**/build/
-android/local.properties
-android/.idea/
-.playwright-cli/
 output/
 
+# Local tools and credentials
+.playwright-cli/
 .wrangler/
 .dev.vars*
 .env*
+*.local
+*.log
+*.apk
+*.shortcut
+.DS_Store

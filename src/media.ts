@@ -1,7 +1,7 @@
 import { FFmpeg, FFFSType } from '@ffmpeg/ffmpeg'
 import coreURL from '@ffmpeg/core?url'
 import wasmURL from '@ffmpeg/core/wasm?url'
-import { mediaUrl, publicPost, social, type Post } from './links'
+import { publicPost, RestrictedPostError, social, type Post } from './links'
 
 export type Format = 'mp3' | 'mp4'
 type Progress = (percent: number, label: string) => void
@@ -45,13 +45,14 @@ async function laptopSource(post: Post, signal: AbortSignal, progress: Progress,
   const response = await fetch('./api/source', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ url: post.url, format: 'mp4', ...selection }), signal,
-    credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+    credentials: 'omit', cache: 'no-store', redirect: 'error',
   }).catch(() => {
     signal.throwIfAborted()
     throw new MediaError('Check that your laptop is awake and KittyKat is running.')
   })
   if (!response.ok) {
     const result = await response.json().catch(() => null)
+    if (result?.reason === 'age_restricted') throw new RestrictedPostError(result.message)
     throw new MediaError(result?.message || 'The laptop could not retrieve this video.')
   }
   progress(-1, 'Receiving video')
@@ -89,24 +90,9 @@ export async function download(link: string, signal: AbortSignal, progress: Prog
   const post = publicPost(link)
   if (social(url.hostname)) {
     if (!post) throw new MediaError('Paste a full HTTPS link to a single public video.')
-    if (import.meta.env.MODE === 'laptop') return laptopSource(post, signal, progress, quality, audioFile)
-    progress(-1, 'Checking ' + post.platform)
-    const result = await fetch('./api/resolve', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url: post.url }), signal, credentials: 'omit',
-      redirect: 'error', cache: 'no-store',
-    }).then(response => response.json()).catch(() => {
-      signal.throwIfAborted()
-      throw new MediaError('Couldn’t reach the video service. Check your connection and try again.')
-    })
-    const media = mediaUrl(post.platform, result.media)
-    if (!media || result.platform !== post.platform) {
-      throw new MediaError(result.message || 'This post did not return a downloadable file.')
-    }
-    url = new URL(media)
-    name = post.platform + '-' + result.id
+    return laptopSource(post, signal, progress, quality, audioFile)
   }
-  progress(-1, post ? 'Fetching ' + post.platform + ' video' : 'Connecting to source')
+  progress(-1, 'Connecting to source')
   const response = await fetch(url, {
     signal,
     credentials: 'omit',
@@ -114,7 +100,6 @@ export async function download(link: string, signal: AbortSignal, progress: Prog
     cache: 'no-store',
   }).catch(() => {
     signal.throwIfAborted()
-    if (post) throw new MediaError(post.platform + ' supplied a file link, but the browser could not read it. The link may have expired or the host may restrict downloads.')
     throw new MediaError('The browser couldn’t read this link. Check your connection or try a different link.')
   })
 

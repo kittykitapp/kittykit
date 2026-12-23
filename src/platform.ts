@@ -1,52 +1,49 @@
 import { publicPost } from './links'
 
-type Share = { type: 'file'; name: string; mime: string; file?: File }
-  | { type: 'link'; text: string; format?: 'mp3' | 'mp4' }
-export type NativeMessage = Share
-  | { type: 'progress'; percent: number; label: string; format: 'mp4' | 'mp3' }
-  | { type: 'success'; name: string; size: number; format: 'mp4' | 'mp3' }
-  | { type: 'error'; message: string }
-  | { type: 'cancelled' }
-
-interface Bridge {
-  postMessage: (body: string) => void
-  onmessage: (event: MessageEvent<string>) => void
-}
-
-export const native = (window as Window & { RiffNative?: Bridge }).RiffNative
-export const post = (action: string, data = {}) => native?.postMessage(JSON.stringify({ action, ...data }))
-
 export function extractLink(text: string) {
   const links = (text.match(/https?:\/\/[^\s<>"'\u200b-\u200f\ufeff]+/ig) ?? [])
     .map(url => url.replace(/[,.!;)\]？！。…]+$/, ''))
   return links.find(link => publicPost(link)) ?? links[0] ?? ''
 }
 
-export const phoneMode = import.meta.env.MODE === 'laptop' && location.protocol === 'https:'
+export const phoneMode = location.protocol === 'https:'
 
-// Chrome and its installed WebAPK use the same origin's cookies. A share
-// starts at /receive without the private URL and can reuse the pairing.
-export async function pairLaptop() {
-  const key = new URLSearchParams(location.hash.slice(1)).get('pair')
-  if (key) history.replaceState(null, '', location.pathname + location.search)
-  const response = await fetch('./api/pair', {
-    method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
-    headers: key ? { Authorization: 'Bearer ' + key } : {},
-  })
-  if (!response.ok) throw Error('Open the full private link in Chrome to connect to your laptop.')
+// The signed Shortcut uses a fragment, which stays out of HTTP requests.
+// Also accept ?url= and ?text= for people who built their own Shortcuts.
+export function shortcutInput(): string | undefined {
+  const page = new URL(location.href)
+  const hash = new URLSearchParams(page.hash.slice(1))
+  const params = [hash, page.searchParams].find(p => p.has('url') || p.has('text'))
+  if (!params) return
+  let input = [...params.getAll('url'), ...params.getAll('text')].join(' ').trim()
+  history.replaceState(null, '', page.pathname)
+  if (!input || input === '\uFFFC') {
+    throw Error('This share arrived without a link. Choose Copy link in the video app, then tap Paste here.')
+  }
+  // URLSearchParams removes one encoding layer. A URL action can escape
+  // existing percent signs again. Only ever return a validated public post.
+  for (let pass = 0; pass < 3 && input.length <= 16384; pass++) {
+    const link = publicPost(extractLink(input))
+    if (link) return link.url
+    if (!/%[\da-f]{2}/i.test(input)) break
+    input = input.replace(/(?:%[\da-f]{2})+/gi, chunk => {
+      try { return decodeURIComponent(chunk) } catch { return chunk }
+    })
+  }
+  throw Error('This share has no recognizable video link. Copy the link from Instagram, YouTube or TikTok and tap Paste.')
 }
 
-export async function incoming(): Promise<Share | undefined> {
+export async function incoming(): Promise<string | File | undefined> {
   const id = new URL(location.href).searchParams.get('share')
   if (id) history.replaceState(null, '', './')
   if (!('caches' in window)) {
     if (id) throw Error('Unable to read this share. Paste the link instead.')
     return
   }
-  const cache = await caches.open('riff-inbox')
+  const cache = await caches.open('kittykat-inbox')
   for (const req of await cache.keys()) {
     const item = await cache.match(req)
-    if (!item || Date.now() - Number(item.headers.get('X-Riff-Time')) > 15 * 60_000) {
+    if (!item || Date.now() - Number(item.headers.get('X-KittyKat-Time')) > 15 * 60_000) {
       await cache.delete(req)
     }
   }
@@ -56,14 +53,13 @@ export async function incoming(): Promise<Share | undefined> {
     const item = await cache.match(key)
     if (item) {
       await cache.delete(key)
-      const fileName = item.headers.get('X-Riff-File')
+      const fileName = item.headers.get('X-KittyKat-File')
       if (fileName) {
         const content = await item.blob()
         const name = decodeURIComponent(fileName)
-        const file = new File([content], name, { type: content.type })
-        return { type: 'file', file, name, mime: file.type }
+        return new File([content], name, { type: content.type })
       }
-      return { type: 'link', text: (await item.json()).join(' ') }
+      return (await item.json()).join(' ')
     }
   }
   throw Error('This share expired or couldn’t be read. Try sharing it again.')

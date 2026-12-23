@@ -2,6 +2,7 @@
 // tracking parameters and any extra text supplied by the share sheet.
 export type Platform = 'Instagram' | 'YouTube' | 'TikTok'
 export type Post = { platform: Platform; url: string; id: string; short?: boolean }
+export class RestrictedPostError extends Error {}
 
 export function social(host: string) {
   return /(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|instagram\.com|instagr\.am|tiktok\.com)$/i.test(host)
@@ -41,18 +42,4 @@ export function publicPost(input: string): Post | undefined {
     const short = pathname.match(/^\/([\w-]{4,32})\/?$/)
     if (short) return { platform: 'TikTok', url: source.origin + pathname, id: short[1], short: true }
   }
-}
-
-// Never direct the browser to an arbitrary URL found in a page or caption.
-export function mediaUrl(platform: Platform, raw: unknown): string | undefined {
-  if (typeof raw !== 'string' || raw.length > 16384) return
-  let url: URL
-  try { url = new URL(raw) } catch { return }
-  if (url.protocol !== 'https:' || url.username || url.password || url.port) return
-  const domains = {
-    Instagram: ['cdninstagram.com', 'fbcdn.net'],
-    TikTok: ['tiktok.com', 'tiktokcdn.com', 'tiktokcdn-us.com', 'tiktokv.com'],
-    YouTube: ['googlevideo.com'],
-  }
-  if (domains[platform].some(domain => url.hostname.endsWith('.' + domain))) return url.href
 }

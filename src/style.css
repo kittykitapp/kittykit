@@ -185,7 +185,10 @@ input::placeholder { opacity: 1; color: #dbc3db }
   overflow-wrap: anywhere;
 }
 #notice { padding-block: 14px 5px; color: #ffceac }
-#notice button, #cancel { color: var(--pink); margin-left: auto; min-height: 40px }
+#message { min-width: 0 }
+#retry, #cancel { flex: none; white-space: nowrap; color: var(--pink); margin-left: auto; min-height: 40px }
+#notice:has(#chooseVideo:not([hidden])) { flex-direction: column; align-items: stretch }
+#chooseVideo { color: var(--pink) }
 .spinner {
   width: 18px;
   height: 18px;
@@ -196,26 +199,6 @@ input::placeholder { opacity: 1; color: #dbc3db }
   animation: spin .9s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg) } }
-#connection {
-  position: absolute;
-  top: calc(100% + 23px);
-  width: 100%;
-  text-align: center;
-  color: #fff7ec;
-  font-size: 14px;
-  font-weight: 600;
-  text-shadow: 0 1px 4px #370632, 0 1px 5px #21072b;
-}
-.connected::before {
-  content: '';
-  display: inline-block;
-  background: #a0f5c8;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  margin: 0 9px 1px 0;
-  box-shadow: 0 0 0 2px #1a163c55;
-}
 main:has(#result:not([hidden])) { padding-block: 24px calc(78px + env(safe-area-inset-bottom)) }
 .converter:has(#result:not([hidden])) { width: min(810px, 100%) }
 .converter:has(#result:not([hidden])) h1 { font-size: 62px; margin-bottom: 22px }
@@ -255,7 +238,6 @@ body:has(#result:not([hidden]))::before { filter: brightness(.82) }
 video, audio { display: block; width: 100%; min-width: 0 }
 video { height: clamp(270px, 48svh, 450px); object-fit: contain }
 #playbackError { padding: 36px 20px; text-align: center; color: var(--muted) }
-#result:has(#preview[hidden]) { grid-template-columns: minmax(0, 1fr) }
 #choices { list-style: none }
 #choices li {
   display: flex;
@@ -360,7 +342,6 @@ dialog .primary { margin-top: 20px; width: 100% }
   #choices .primary { padding: 0 16px; min-height: 43px }
   #choices:has(li:nth-child(3)) .detail span { font-size: 12px }
   .pixel { width: 29px; height: 29px }
-  #connection { top: calc(100% + 18px) }
 }
 @media (max-width: 370px) {
   header { padding-inline: 14px }
@@ -394,3 +375,22 @@ dialog .primary { margin-top: 20px; width: 100% }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important }
 }
+
+#iosSetup { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line) }
+#iosSetup h3 { margin: 0; font-size: 17px }
+#iosSetup p { margin-top: 10px }
+#iosSetup .primary { width: 100%; font-size: 16px; margin: 14px 0 6px }
+#iosSetup details { font-size: 14px; color: #ebdcef; line-height: 1.5 }
+#iosSetup summary { color: var(--pink); cursor: pointer; font-weight: 660; padding: 15px 0 6px }
+#iosSetup ol { margin: 6px 0 12px; padding-left: 20px }
+#iosSetup li + li { margin-top: 8px }
+#shortcutPrefix {
+  border: 1px solid var(--line);
+  background: #1c0b26;
+  border-radius: 9px;
+  width: 100%;
+  padding-inline: 10px;
+  font-size: 16px;
+}
+#shortcutPrefix:focus { border-color: var(--pink) }
+#copyPrefix { margin-top: 10px; width: 100% }

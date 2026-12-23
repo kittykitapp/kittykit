@@ -17,7 +17,7 @@
   <body>
     <header>
       <div class="brand"><img src="./assets/kittykat.svg" width="48" height="39" alt=""><span>Kitty<span>Kat</span></span></div>
-      <button id="install" class="outline"><i data-lucide="download"></i>Install app</button>
+      <button id="install" class="outline"><i data-lucide="download"></i><span id="installLabel">Install app</span></button>
     </header>
 
     <main>
@@ -37,6 +37,8 @@
           </div>
           <div id="notice" role="alert" hidden>
             <span id="message"></span><button id="retry" hidden>Retry</button>
+            <button id="chooseVideo" class="outline" hidden>Choose a saved video</button>
+            <input type="file" id="savedVideo" accept="video/*" hidden>
           </div>
           <div id="result" hidden>
             <div id="preview">
@@ -48,7 +50,6 @@
           </div>
           <p class="sr-only" id="status" role="status"></p>
         </div>
-        <div id="connection" role="status" hidden></div>
       </section>
     </main>
 
@@ -78,6 +79,31 @@
       </div>
       <p id="instructions"></p>
       <button id="installWeb" class="primary" hidden>Install web app</button>
+      <template id="appleSetup">
+        <section id="iosSetup" aria-label="iPhone sharing">
+          <h3>Share a video to KittyKat</h3>
+          <p id="shortcutCheck" role="status">Checking for a Shortcut…</p>
+          <div id="signedShortcut" hidden>
+            <p>Open the download in Files and tap <strong>Add Shortcut</strong>. If you already have it, replace the old copy.</p>
+            <a class="primary" href="./assets/KittyKat.shortcut" download="Send to KittyKat.shortcut">
+              <i data-lucide="download"></i>Get iPhone Shortcut
+            </a>
+          </div>
+          <p>In a video app, tap <strong>Share → Send to KittyKat</strong>. Your browser opens with the link filled in.</p>
+          <details id="manualShortcut">
+            <summary>Set up manually</summary>
+            <ol>
+              <li>In Shortcuts, create <strong>Send to KittyKat</strong>. Turn on <strong>Show in Share Sheet</strong> for URLs and Text.</li>
+              <li>Add <strong>Get URLs from Input</strong> with <strong>Shortcut Input</strong>.</li>
+              <li>Add <strong>URL Encode</strong> with the <strong>URLs</strong> from that step.</li>
+              <li>Add a <strong>URL</strong> action. Paste the address below and insert <strong>URL Encoded Text</strong> immediately after the equals sign.</li>
+              <li>Add <strong>Open URLs</strong> and save.</li>
+            </ol>
+            <input id="shortcutPrefix" readonly aria-label="Shortcut address">
+            <button id="copyPrefix" class="outline">Copy address</button>
+          </details>
+        </section>
+      </template>
     </dialog>
   </body>
 </html>

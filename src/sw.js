@@ -1,4 +1,4 @@
-const version = 'riff-static-__VERSION__'
+const version = 'kittykat-static-__VERSION__'
 const assets = __FILES__
 const root = self.registration.scope
 const receive = new URL('receive', root).href
@@ -13,7 +13,9 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     for (const key of await caches.keys()) {
-      if (key.startsWith('riff-static-') && key !== version) await caches.delete(key)
+      // Retire caches left on devices by the original prototype.
+      const obsolete = key.startsWith('riff-static-') || key === 'riff-inbox'
+      if (obsolete || (key.startsWith('kittykat-static-') && key !== version)) await caches.delete(key)
     }
     await self.clients.claim()
   })())
@@ -28,9 +30,9 @@ async function acceptShare(request) {
     const file = fields.get('media')
     const body = file instanceof File ? file : JSON.stringify(
       ['url', 'text', 'title'].map(field => String(fields.get(field) || '').slice(0, 16384)))
-    const headers = { 'X-Riff-Time': String(Date.now()) }
-    if (file instanceof File) headers['X-Riff-File'] = encodeURIComponent(file.name || 'Shared media')
-    const cache = await caches.open('riff-inbox')
+    const headers = { 'X-KittyKat-Time': String(Date.now()) }
+    if (file instanceof File) headers['X-KittyKat-File'] = encodeURIComponent(file.name || 'Shared media')
+    const cache = await caches.open('kittykat-inbox')
     const id = crypto.randomUUID()
     await cache.put(new URL('inbox/' + id, root), new Response(body, { headers }))
     target.searchParams.set('share', id)

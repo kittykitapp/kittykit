@@ -1,11 +1,15 @@
 import '@fontsource/jersey-10/latin.css'
 import './style.css'
 import { createIcons, Link2, Clipboard, Download, X, ArrowRight } from 'lucide'
-import { publicPost, social } from './links'
+import { publicPost, RestrictedPostError, social } from './links'
 import { setupInstall } from './dialog'
-import { type NativeMessage, extractLink, incoming, native, pairLaptop, phoneMode, post } from './platform'
+import { extractLink, incoming, phoneMode, shortcutInput } from './platform'
 import type { Format, Output } from './media'
 
+if (location.pathname === '/assets/share.html' || location.hash.startsWith('#pair=')) {
+  const hash = location.hash.startsWith('#pair=') ? '' : location.hash
+  history.replaceState(null, '', '/' + location.search + hash)
+}
 createIcons({ icons: { Link2, Clipboard, Download, X, ArrowRight }, inTemplates: true, attrs: { 'aria-hidden': 'true' } })
 setupInstall()
 
@@ -16,22 +20,24 @@ const video = el<HTMLVideoElement>('video')
 const audio = el<HTMLAudioElement>('audio')
 const choices = el('choices')
 const result = el('result')
-const pairing = phoneMode ? pairLaptop().then(() => true, () => false) : Promise.resolve(true)
+const chooseVideo = el('chooseVideo')
+const savedVideo = el<HTMLInputElement>('savedVideo')
 let operation: AbortController | undefined
 let timer: number | undefined
-let shared: Extract<NativeMessage, { type: 'file' }> | undefined
+let shared: File | undefined
 let releaseCover: (() => void) | undefined
 
 function buttons() {
   el('paste').hidden = !!url.value
   el('clear').hidden = !url.value
-  el('submit').hidden = !url.value || !!operation || !result.hidden || !el('retry').hidden
+  el('submit').hidden = !url.value || !!operation || !result.hidden || !el('retry').hidden || !chooseVideo.hidden
 }
 
-function warn(message: string, retry = false) {
+function warn(message: string, retry = false, offerVideo = false) {
   el('message').textContent = message
   el('notice').hidden = false
   el('retry').hidden = !retry
+  chooseVideo.hidden = !offerVideo
   buttons()
 }
 
@@ -54,7 +60,7 @@ function reset() {
   result.hidden = true
   el('playbackError').hidden = true
   el('status').textContent = ''
-  el('progress').hidden = el('retry').hidden = el('notice').hidden = true
+  el('progress').hidden = el('retry').hidden = el('notice').hidden = chooseVideo.hidden = true
   buttons()
 }
 
@@ -96,8 +102,12 @@ function ready(option: ReturnType<typeof row>, file: Output) {
 function cover(src: string) {
   const frame = document.createElement('video')
   const deadline = setTimeout(dispose, 5000)
+  let frameCallback: number | undefined
+  let fallback: number | undefined
   function dispose() {
     clearTimeout(deadline)
+    clearTimeout(fallback)
+    if (frameCallback !== undefined) frame.cancelVideoFrameCallback(frameCallback)
     frame.onloadedmetadata = frame.onseeked = frame.onerror = null
     frame.removeAttribute('src')
     frame.load()
@@ -110,9 +120,15 @@ function cover(src: string) {
   frame.onerror = dispose
   frame.onloadedmetadata = () => {
     if (!Number.isFinite(frame.duration) || frame.duration <= 0) return dispose()
-    frame.currentTime = Math.min(1, frame.duration / 4)
+    frame.currentTime = Math.min(2, frame.duration / 4)
   }
   frame.onseeked = () => {
+    // WebKit can signal seeked before the new pixels are available. A paused
+    // or offscreen video may also never receive a presentation callback.
+    frameCallback = frame.requestVideoFrameCallback?.(drawCover)
+    fallback = window.setTimeout(drawCover, 300)
+  }
+  function drawCover() {
     try {
       if (!frame.videoWidth || !frame.videoHeight || !video.paused || video.currentTime > 0) return
       const canvas = document.createElement('canvas')
@@ -151,9 +167,6 @@ async function load(source: string | File) {
   buttons()
   progress(-1, 'Preparing preview')
   try {
-    if (typeof source === 'string' && publicPost(source) && !(await pairing)) {
-      throw Error('Open your private KittyKat link to reconnect to the laptop.')
-    }
     const { prepare } = await import('./prepare')
     await prepare(source, signal, {
       progress: (percent, label) => { if (!signal.aborted) progress(percent, label) },
@@ -172,7 +185,9 @@ async function load(source: string | File) {
       },
     })
   } catch (error) {
-    if (!signal.aborted) warn(error instanceof Error ? error.message : 'Couldn’t prepare this video.', true)
+    if (signal.aborted) return
+    if (error instanceof RestrictedPostError) warn(error.message, false, true)
+    else warn(error instanceof Error ? error.message : 'Couldn’t prepare this video.', true)
   } finally {
     if (operation === controller) {
       operation = undefined
@@ -195,17 +210,23 @@ function start() {
       warn('Paste a full link to a single public video.')
       return
     }
+    // Keep an existing Shortcut working while its previous tunnel is still
+    // online. Pass only the canonical post, never the full incoming fragment.
+    const active = document.querySelector<HTMLMetaElement>('meta[name="kittykat-phone"]')?.content
+    if (phoneMode && active && active !== location.origin && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(active)) {
+      const video = publicPost(link)
+      if (video) return location.replace(active + '/assets/share.html#url=' + encodeURIComponent(video.url))
+    }
     url.value = link
   }
   url.blur()
-  if (native) return nativeChoices()
-  void load(shared?.file ?? link)
+  void load(shared ?? link)
 }
 
-function receive(data: Extract<NativeMessage, {type: 'file' | 'link'}>) {
-  shared = data.type === 'file' ? data : undefined
+function receive(data: string | File) {
+  shared = typeof data === 'string' ? undefined : data
   url.readOnly = !!shared
-  url.value = data.type === 'file' ? data.name : extractLink(data.text)
+  url.value = typeof data === 'string' ? extractLink(data) : data.name
   // Unrecognized shared text must not trigger an arbitrary network request.
   if (shared || publicPost(url.value) || /^https:\/\/[^\s]+\.(mp4|mov|m4v|webm|mkv|mp3|m4a|ogg|wav|aac|flac)(?:[?#]|$)/i.test(url.value)) return start()
   reset()
@@ -224,93 +245,55 @@ url.onpaste = event => {
   const text = event.clipboardData?.getData('text') ?? ''
   if (extractLink(text)) {
     event.preventDefault()
-    receive({ type: 'link', text })
+    receive(text)
   }
 }
-el('clear').onclick = () => {
-  post('clear')
+function clearInput() {
   shared = undefined
   url.value = ''
   url.readOnly = false
   reset()
+}
+el('clear').onclick = () => {
+  clearInput()
   url.focus()
 }
 el('paste').onclick = async () => {
-  if (native) return post('paste')
   try {
-    receive({ type: 'link', text: await navigator.clipboard.readText() })
+    receive(await navigator.clipboard.readText())
   } catch {
     url.focus()
     warn('Paste the link directly into the field.')
   }
 }
-el('cancel').onclick = () => native ? post('cancel') : reset()
+el('cancel').onclick = reset
 el('retry').onclick = start
-
-// The optional Android wrapper owns its own converter and writes directly
-// to Downloads. Only send it a convert command on a deliberate Save tap.
-function nativeChoices() {
-  el('preview').hidden = true
-  result.hidden = false
-  for (const format of ['mp4', 'mp3'] as const) {
-    const option = row(format)
-    option.detail.textContent = format === 'mp4' ? 'Video' : 'Audio'
-    option.spinner.hidden = option.action.hidden = true
-    const button = document.createElement('button')
-    button.className = 'primary'
-    button.textContent = 'Save ' + format.toUpperCase()
-    button.onclick = () => post('convert', { file: !!shared, url: shared ? undefined : url.value, format })
-    option.item.append(button)
-  }
-  buttons()
+chooseVideo.onclick = () => savedVideo.click()
+savedVideo.onchange = () => {
+  const file = savedVideo.files?.[0]
+  savedVideo.value = ''
+  if (file) receive(file)
 }
 
-if (native) {
-  native.onmessage = event => {
-    const data: NativeMessage = JSON.parse(event.data)
-    switch (data.type) {
-      case 'link':
-      case 'file': receive(data); break
-      case 'progress':
-        result.hidden = true
-        progress(data.percent, data.label)
-        break
-      case 'success': {
-        reset()
-        const open = document.createElement('button')
-        open.textContent = 'Open file'
-        open.onclick = () => post('open')
-        warn('Saved ' + data.name)
-        el('message').append(' ', open)
-        break
-      }
-      case 'error': reset(); warn(data.message); break
-      case 'cancelled': reset(); break
+window.addEventListener('pagehide', clearInput)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {
+    warn('Offline mode is unavailable. Try reopening KittyKat while online.')
+  })
+}
+
+// Shortcuts can navigate a new tab or change the fragment of an open one.
+// Keep the installed Android multipart inbox independent of URL handoffs.
+async function readShare() {
+  const fromInbox = new URL(location.href).searchParams.has('share')
+  try {
+    const data = shortcutInput() ?? await incoming()
+    if (data !== undefined) receive(data)
+  } catch (error) {
+    if (fromInbox || (error instanceof Error && error.message.startsWith('This share'))) {
+      warn(error instanceof Error ? error.message : 'Couldn’t read this share. Try again.')
     }
   }
-  post('ready')
-} else {
-  window.addEventListener('pagehide', () => {
-    reset()
-    shared = undefined
-    url.readOnly = false
-    url.value = ''
-    buttons()
-  })
-  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').then(async () => {
-      if (!phoneMode) return
-      const connected = await pairing
-      const status = el('connection')
-      status.hidden = false
-      status.textContent = connected ? 'Connecting…' : 'Open your private KittyKat link to connect.'
-      if (!connected) return
-      await navigator.serviceWorker.ready
-      status.textContent = 'Laptop connected'
-      status.classList.add('connected')
-    }).catch(() => warn('Sharing is unavailable. Try reopening KittyKat while online.'))
-  }
-  incoming().then(data => { if (data) receive(data) }).catch(error => {
-    if (location.search || error.message.startsWith('This share')) warn(error.message)
-  })
 }
+void readShare()
+window.addEventListener('hashchange', readShare)

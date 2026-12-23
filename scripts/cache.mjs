@@ -3,9 +3,8 @@ import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import { join, relative } from 'node:path'
 
-const root = process.argv[2] === 'dist-laptop' ? 'dist-laptop/' : 'dist/'
-// Store the converter as opaque gzip data under the Workers 25 MiB file cap.
-// Only the browser, including an offline browser, needs to unpack it.
+const root = 'dist/'
+// Compress FFmpeg for download and offline caching. The browser expands it on demand.
 for (const name of await readdir(root + 'assets')) {
   if (!/^ffmpeg-core-.*\.wasm$/.test(name)) continue
   const path = root + 'assets/' + name
@@ -13,7 +12,7 @@ for (const name of await readdir(root + 'assets')) {
   await unlink(path)
 }
 const files = (await readdir(root, { recursive: true, withFileTypes: true }))
-  .filter(entry => entry.isFile() && entry.name !== 'sw.js' && entry.name !== '.assetsignore' && !entry.name.endsWith('.apk'))
+  .filter(entry => entry.isFile() && entry.name !== 'sw.js')
   .map(entry => relative(root, join(entry.parentPath, entry.name)).replaceAll('\\', '/')).sort()
 const template = await readFile('src/sw.js', 'utf8')
 const digest = createHash('sha256').update(template)

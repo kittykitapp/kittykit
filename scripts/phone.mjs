@@ -1,8 +1,7 @@
 // Optional HTTPS entrance to KittyKat. The existing laptop process stays bound
-// to loopback. Only public app assets and paired downloads cross the tunnel.
+// to loopback. Anyone with the tunnel address can use the web app.
 import { createServer, request as connect } from 'node:http'
 import { pipeline } from 'node:stream/promises'
-import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { once } from 'node:events'
@@ -10,15 +9,7 @@ import QRCode from 'qrcode'
 
 const laptop = 'http://127.0.0.1:8790'
 const dir = 'output/laptop'
-const secret = randomBytes(24).toString('base64url')
-const session = randomBytes(32).toString('base64url')
 let origin
-
-function same(a, b) {
-  const x = Buffer.from(a || '')
-  const y = Buffer.from(b)
-  return x.length === y.length && timingSafeEqual(x, y)
-}
 
 function reject(res, status, message) {
   if (res.destroyed) return
@@ -39,16 +30,8 @@ const gateway = createServer(async (req, res) => {
     const route = req.url.split('?')[0]
     let body
     const headers = {}
-    if (route === '/api/source' || route === '/api/pair') {
-      if (req.method !== 'POST' || req.headers.origin !== origin) return reject(res, 403, 'Open KittyKat in Chrome.')
-      const cookies = req.headers.cookie || ''
-      const authorized = same(cookies.match(/(?:^|;\s*)__Host-riff=([^;]+)/)?.[1], session)
-      if (route === '/api/pair' && same(req.headers.authorization, 'Bearer ' + secret)) {
-        res.setHeader('Set-Cookie', '__Host-riff=' + session + '; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000')
-      } else if (!authorized) {
-        return reject(res, 401, 'Open the full private link in Chrome to reconnect this device.')
-      }
-      if (route === '/api/pair') { res.writeHead(204); return res.end() }
+    if (route === '/api/source') {
+      if (req.method !== 'POST' || req.headers.origin !== origin) return reject(res, 403, 'Open KittyKat in your browser.')
       if (req.headers['content-type'] !== 'application/json') return reject(res, 415, 'Use JSON.')
       const chunks = []
       let length = 0
@@ -62,7 +45,7 @@ const gateway = createServer(async (req, res) => {
       headers['content-type'] = 'application/json'
       headers['content-length'] = String(length)
     } else if (!['GET','HEAD'].includes(req.method) ||
-      !/^\/(?:index\.html|manifest\.webmanifest|sw\.js|riff\.svg|valley\.webp|icon-[\w-]+\.png|(?:assets|licenses)\/[\w.-]+)?$/.test(route)) {
+      !/^\/(?:index\.html|manifest\.webmanifest|sw\.js|icon-[\w-]+\.png|(?:assets|licenses)\/[\w.-]+)?$/.test(route)) {
       return reject(res, 404, 'Unknown route.')
     }
     const upstream = connect(laptop + route, { method: req.method, headers })
@@ -72,6 +55,7 @@ const gateway = createServer(async (req, res) => {
     const [result] = await reply
     res.setHeader('Content-Type', result.headers['content-type'] || 'application/octet-stream')
     if (result.headers['content-length']) res.setHeader('Content-Length', result.headers['content-length'])
+    if (result.headers['content-disposition']) res.setHeader('Content-Disposition', result.headers['content-disposition'])
     res.writeHead(result.statusCode)
     await pipeline(result, res)
   } catch {
@@ -90,12 +74,12 @@ const tunnel = spawn('cloudflared', ['tunnel', '--no-autoupdate', '--url',
   'http://127.0.0.1:' + gateway.address().port], { stdio: ['ignore', 'pipe', 'pipe'] })
 
 async function announce() {
-  // Fragments stay in the browser. Exchange this for a host-only HttpOnly cookie.
-  const link = origin + '/#pair=' + secret
+  const link = origin + '/'
   const qr = await QRCode.toBuffer(link, { width: 480, margin: 4, errorCorrectionLevel: 'M' })
   await writeFile(dir + '/phone.png', qr, { mode: 0o600 })
   await writeFile(dir + '/phone-link.txt', link + '\n', { mode: 0o600 })
-  console.log('Open the QR in output/laptop/phone.png to pair Chrome on Android.')
+  console.log('Anyone with this address can request downloads while the tunnel is running.')
+  console.log('Scan output/laptop/phone.png to open KittyKat. On a Mac, run npm run shortcut to sign an iPhone Shortcut for this address.')
   if (process.stdout.isTTY) console.log(link)
 }
 
