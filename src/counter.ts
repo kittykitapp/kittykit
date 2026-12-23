@@ -1,0 +1,42 @@
+// The counter has no access to the source link, media bytes or file names.
+const study = import.meta.env.MODE === 'design-kit'
+const total = document.getElementById('total')!
+let live: EventSource | undefined
+let latest = -1
+function report(value: unknown) {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value < latest) return
+  latest = value
+  total.textContent = value.toLocaleString() + (value === 1 ? ' link eaten' : ' links eaten')
+  total.hidden = false
+}
+function stop() {
+  live?.close()
+  live = undefined
+}
+function listen() {
+  if (study) return
+  if (document.hidden || !navigator.onLine) return stop()
+  if (live || !('EventSource' in window)) return
+  live = new EventSource('/api/count')
+  live.onmessage = event => report(Number(event.data))
+  live.onerror = () => {
+    if (live?.readyState === EventSource.CLOSED) stop()
+  }
+}
+window.addEventListener('online',listen)
+window.addEventListener('offline',stop)
+window.addEventListener('pagehide',stop)
+window.addEventListener('pageshow',listen)
+document.addEventListener('visibilitychange',listen)
+if (study) {
+  total.title = 'Links opened in this preview'
+  report(0)
+} else listen()
+
+export function countLink() {
+  if (study) return report(latest + 1)
+  void fetch('/api/count',{
+    method:'POST', headers:{'X-KittyKit':'ready'}, credentials:'omit',
+    cache:'no-store', referrerPolicy:'no-referrer', keepalive:true,
+  }).then(async response=>{if (response.ok) report(await response.json())}).catch(()=>{})
+}

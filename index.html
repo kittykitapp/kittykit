@@ -9,7 +9,8 @@
 <link rel="icon" href="art/mark.svg"><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/kit.css"><link rel="stylesheet" href="/app.css"></head>
 <body>
 <section class="study plain" aria-label="KittyKit">
-<header><h1><img class="mini" src="art/mark.svg" alt=""><img src="art/wordmark.svg" alt="KittyKit"></h1><div class="social"><span id="total" title="Verified files opened in this browser"></span><button id="share">Share Kitty</button></div><button id="install">Add Shortcut</button></header>
+<header><h1><img class="mini" src="art/mark.svg" alt=""><img src="art/wordmark.svg" alt="KittyKit"></h1><div class="social"><span id="total" hidden title="Links opened across KittyKit"></span><button id="share"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 15V3m-4.5 4.5L12 3l4.5 4.5M6 10H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1"/></svg><span>Share Kitty</span></button></div><button id="install"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 12h8m-4-4v8"/></svg>Add Shortcut</button>
+</header>
 <div class="tool">
 
 <div class="stage"><button type="button" id="runner" aria-label="High five Kitty" tabindex="-1"></button><span id="shade"></span>
@@ -32,10 +33,31 @@
 <img class="paw left" src="art/peek.png" alt=""><img class="paw right" src="art/peek.png" alt="">
 </button>
 <span class="reaction" role="status"></span>
-</div><form novalidate><button type="button" id="file" title="Open a file from this device" aria-label="Open a file from this device">+</button><input type="text" inputmode="url" autocapitalize="off" aria-label="Link" autocomplete="off" spellcheck="false" required placeholder="Download anything" aria-describedby="feedback"><button aria-label="Open link">→</button></form>
+</div>
+<div id="entry">
+<form novalidate tabindex="-1"><button type="button" id="file" title="Open a file from this device" aria-label="Open a file from this device">+</button><input type="text" inputmode="url" autocapitalize="off" aria-label="Link" autocomplete="off" spellcheck="false" required placeholder="Paste any URL" aria-describedby="feedback"><button id="go" type="submit" aria-label="Open link"><svg aria-hidden="true" width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.35"><path d="M3.5 12h16M13 5l7 7-7 7"/></svg></button></form>
 <div id="feedback" role="status" aria-live="polite"></div><button hidden id="cancelFetch">Cancel</button>
-<input type="file" id="picker" hidden accept="image/*,audio/*,video/*">
-</div><footer><a class="privacy-note" href="#privacy"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L3 6v5q0 7 9 11 9-4 9-11V6Z"/><path d="m8 12 3 3 5-6"/></svg>Private on this device</a><nav><a href="#terms">Terms</a><a href="#privacy">Privacy</a><a href="#about">About</a></nav></footer>
+<input type="file" id="picker" hidden>
+</div>
+<section id="local" aria-label="Download" tabindex="-1" hidden>
+  <button id="done"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg><span>Paste Another Link</span></button>
+  <div id="frame">
+    <div id="media"></div>
+    <div id="saves">
+      <button id="fileInfo" aria-expanded="false" aria-controls="fileDetails" aria-label="File details"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.2"/></svg><span id="size"></span></button>
+      <section id="fileDetails" hidden aria-label="File details">
+        <button aria-label="Hide file details"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+        <h2 id="name" dir="auto"></h2><dl></dl>
+      </section>
+      <button class="menu" id="format" role="combobox" aria-label="Download format"></button>
+      <a id="download" download><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.15"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/><path class="check" d="m4 12 5 5L20 6"/></svg><span aria-live="polite">Download</span></a>
+      <div id="making" role="status" hidden><span></span><strong></strong></div>
+    </div>
+    <p role="status" id="converting"></p>
+  </div>
+</section>
+</div>
+<footer><a class="privacy-note" href="#privacy"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L3 6v5q0 7 9 11 9-4 9-11V6Z"/><path d="m8 12 3 3 5-6"/></svg>Private on This Device</a><nav><a href="#terms">Terms</a><a href="#privacy">Privacy</a><a href="#about">About</a></nav></footer>
 </section>
 <dialog aria-labelledby="noticeTitle"><h3 tabindex="-1" autofocus id="noticeTitle"></h3><p></p><button>Close</button></dialog>
 <dialog id="shortcut" aria-labelledby="setupTitle"><h3 tabindex="-1" autofocus id="setupTitle">Add Shortcut</h3><p></p><template id="appleSetup">
@@ -57,19 +79,14 @@
     <button id="finishSetup">Got it</button></dialog>
 <dialog id="shareBox" aria-labelledby="shareTitle"><h3 tabindex="-1" autofocus id="shareTitle">Share Kitty</h3><p>Copy this address to share KittyKit.</p><input readonly aria-label="KittyKit address" value="https://kittykit.app/"> <button>Close</button></dialog>
 <dialog id="choices" aria-labelledby="choiceTitle">
-<h3 tabindex="-1" autofocus id="choiceTitle"></h3><p></p><select aria-label="File" id="pickSource"></select>
+<h3 tabindex="-1" autofocus id="choiceTitle"></h3><p></p><button class="menu" role="combobox" aria-label="File" id="pickSource"></button>
 <button id="fetchSource">Open</button>
 <button id="skip">Cancel</button></dialog>
-<dialog id="local" aria-labelledby="name">
-<div id="top"><h3 tabindex="-1" autofocus id="name"></h3><button id="done">Close</button></div>
-<div id="media"></div>
-<div id="saves"><select id="format" aria-label="Download format"></select><a id="download" download>Download</a></div>
-<p role="status" id="converting"></p></dialog>
 <dialog id="privacy" aria-labelledby="privacyTitle"><h3 tabindex="-1" autofocus id="privacyTitle">Privacy</h3>
 <p>Your files and conversions stay on this device. Links go directly to the source site and its file hosts. They can see your network address.</p>
-<p>This browser keeps your count and briefly holds incoming shares.</p>
+<p>The shared counter gets one signal per successful link. It stores only the total. Your browser briefly holds incoming shares.</p>
 <div id="tracking" hidden><p>Optional Google Analytics uses cookies to measure actions such as previews and save taps. We exclude your links, file names and file contents. Google receives network and browser information.</p><button id="consent"></button></div>
-<button id="closePrivacy">Close</button> <button id="clear">Reset count</button></dialog>
+<button id="closePrivacy">Close</button></dialog>
 
 
 <script type="module" src="/src/main.ts"></script></body></html>

@@ -9,3 +9,7 @@ Web converter
 - FFmpeg.wasm wrapper 0.12.15, MIT. See ffmpeg-wasm.txt.
 - @ffmpeg/core 0.12.10 single-thread build, GPL-2.0-or-later.
   See ffmpeg-core.txt and https://github.com/ffmpegwasm/ffmpeg.wasm
+
+Document previews
+- PDF.js, Apache-2.0. See pdfjs.txt.
+- zip.js, BSD-3-Clause. See zipjs.txt.

@@ -1,0 +1,41 @@
+const types: Record<string, string> = {
+  png:'image/png', gif:'image/gif', jpg:'image/jpeg', jpeg:'image/jpeg', webp:'image/webp',
+  avif:'image/avif', bmp:'image/bmp', mp4:'video/mp4', webm:'video/webm', mov:'video/quicktime',
+  mkv:'video/x-matroska', m4v:'video/mp4', mp3:'audio/mpeg', m4a:'audio/mp4', ogg:'audio/ogg',
+  flac:'audio/flac', aac:'audio/aac', wav:'audio/wav', opus:'audio/ogg', pdf:'application/pdf',
+  zip:'application/zip', txt:'text/plain', csv:'text/csv', md:'text/markdown', json:'application/json',
+}
+export const extension = (name: string) => name.match(/\.([a-z\d_-]{1,16})$/i)?.[1].toLowerCase() || ''
+export function fileType(name: string, mime: string) {
+  if (mime === 'application/ogg') return 'audio/ogg'
+  if (!mime || mime === 'application/octet-stream') return types[extension(name)] || 'application/octet-stream'
+  return mime
+}
+export function kindOf(file: File) {
+  const type = fileType(file.name,file.type)
+  if (type === 'application/pdf') return 'pdf'
+  if (/^application\/(?:x-)?zip(?:-compressed)?$/.test(type)) return 'zip'
+  if (type.startsWith('text/') || type === 'application/json') return 'text'
+  if (/^image\/(png|gif|jpeg|avif|webp|bmp|apng|x-icon)$/.test(type)) return 'image'
+  if (type.startsWith('audio/')) return 'audio'
+  if (type.startsWith('video/')) return 'video'
+  return 'file'
+}
+export function sizeLabel(bytes: number) {
+  if (bytes < 1024) return bytes.toLocaleString() + ' B'
+  return bytes < 1048576 ? Math.ceil(bytes / 1024) + ' KB' : (bytes / 1048576).toFixed(1) + ' MB'
+}
+export function filename(url: URL, type: string, disposition: string) {
+  const encoded = disposition.match(/filename\*\s*=\s*UTF-8''([^;]+)/i)?.[1]
+  const plain = disposition.match(/filename\s*=\s*(?:"([^"]+)"|([^;]+))/i)
+  let name = encoded || plain?.[1] || plain?.[2] || url.pathname.split('/').pop() || ''
+  if (encoded || !plain) {
+    try { name = decodeURIComponent(name) } catch { /* Keep the original path segment. */ }
+  }
+  name = name.split(/[\\/]/).pop()!.replace(/[\p{C}<>:"|?*]/gu,'_').trim().replace(/^\.+|[. ]+$/g,'')
+  const ext = extension(name)
+  if (ext) return name.slice(0,-ext.length-1).slice(0,140) + '.' + ext
+  const inferred = Object.keys(types).find(key => types[key] === type) ||
+    ({'application/x-zip-compressed':'zip','application/octet-stream':'bin'} as Record<string,string>)[type]
+  return (name.slice(0,140) || 'KittyKit') + (inferred ? '.' + inferred : '')
+}

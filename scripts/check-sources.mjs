@@ -70,6 +70,7 @@ export async function checkSources(browser,origin,image) {
   }
   try {
     await page.goto(origin)
+    await page.waitForSelector('#total:not([hidden])')
     await page.context().addCookies([{url:root,name:'private',value:'never-send'}])
     // Viewing the picture and reading its bytes are separate capabilities.
     assert.deepEqual(await page.evaluate(async url=>{
@@ -79,25 +80,32 @@ export async function checkSources(browser,origin,image) {
       const opaque = await fetch(url,{mode:'no-cors',credentials:'omit'})
       return [img.naturalWidth,opaque.type,(await opaque.blob()).size]
     },root+'/blocked.png'),[192,'opaque',0])
+    // Compare the same public fixture with a standalone on-device JS process.
+    // No media relay is running. Only our test publisher serves these bytes.
+    const direct = await fetch(root+'/blocked.png',{credentials:'omit'})
+    assert.deepEqual(Buffer.from(await direct.arrayBuffer()),image)
+    console.log('Same public test file, browser opaque response 0 readable bytes, local Node process '+image.length+' bytes.')
     requests.length=0
     for(const path of ['/denied','/preview-only','/too-big','/encrypted.m3u8','/live.m3u8','/bad.m3u8']) {
       await open(path)
       await page.waitForSelector('#feedback.error')
-      assert.equal(await page.innerText('#total'),'0 links eaten')
+      assert.equal(await page.innerText('#total'),'1 link eaten')
     }
     await open('/page')
     await page.waitForSelector('#media img')
     assert.equal(await page.innerText('#name'),'one.png')
     assert.equal(await page.evaluate(()=>window.bad),undefined)
-    assert.equal(await page.innerText('#total'),'1 link eaten')
+    assert.equal(await page.innerText('#total'),'2 links eaten')
     await close()
     await open('/two')
     await page.click('#skip')
     await page.waitForSelector('form:not([aria-busy])')
-    assert.equal(await page.innerText('#total'),'1 link eaten')
+    assert.equal(await page.innerText('#total'),'2 links eaten')
     assert.equal(await page.innerText('#feedback'),'')
     await open('/two')
-    await page.selectOption('#pickSource','1')
+    await page.click('#pickSource')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
     await page.click('#fetchSource')
     await page.waitForSelector('#media img')
     assert.equal(await page.innerText('#name'),'two.png')
@@ -106,7 +114,8 @@ export async function checkSources(browser,origin,image) {
       await open(path)
       await page.waitForSelector('#media video')
       await page.waitForFunction(()=>document.querySelector('video')?.duration > 1.8)
-      await page.selectOption('#format','mp4')
+      await page.click('#format')
+      await page.click('#formatOptions [data-value="mp4"]')
       await page.waitForSelector('#download[href][download$=".mp4"]')
       const bytes = await page.evaluate(async()=>Array.from(new Uint8Array(await (await fetch(document.getElementById('download').href)).arrayBuffer())))
       assert.equal(Buffer.from(bytes).subarray(4,8).toString(),'ftyp')
@@ -118,7 +127,7 @@ export async function checkSources(browser,origin,image) {
       await page.waitForSelector('#media video')
       await close()
     }
-    assert.equal(await page.innerText('#total'),'8 links eaten')
+    assert.equal(await page.innerText('#total'),'9 links eaten')
     assert(requests.every(([url,cookie,referrer])=>!cookie&&!referrer&&!['/key','/track','/other','/segment.ts'].includes(url)))
     const external=[]
     await page.route('https://**/*',route=>{

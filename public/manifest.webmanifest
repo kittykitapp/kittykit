@@ -1,7 +1,7 @@
 {
   "name": "KittyKit",
   "short_name": "KittyKit",
-  "description": "Convert video and audio into MP4 or MP3 on your device.",
+  "description": "Preview, convert and download files on your device.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
@@ -21,7 +21,7 @@
       "text": "text",
       "url": "url",
       "files": [
-        { "name": "media", "accept": ["video/*", "audio/*", "image/*"] }
+        { "name": "media", "accept": ["video/*", "audio/*", "image/*", "text/*", "application/*", "*/*"] }
       ]
     }
   }

@@ -106,7 +106,7 @@ export function discover(html: string, source: URL, jsonOnly = false): Candidate
   if (!files.list().length) {
     for (const item of root.querySelectorAll('a[href], link[rel="enclosure"][href]')) {
       const href = item.getAttribute('href')!
-      if (/\.(mp[34]|m4[av]|web[mp]|m3u8|wav|flac|ogg|mov|mkv|aac|jpe?g|avif|png|gif)(?:[?#]|$)/i.test(href)) {
+      if (/\.(mp[34]|m4[av]|web[mp]|m3u8|wav|flac|ogg|mov|mkv|aac|jpe?g|avif|png|gif|pdf|zip|epub|docx?|xlsx?|pptx?|txt|csv)(?:[?#]|$)/i.test(href)) {
         files.add(href, base)
       }
     }

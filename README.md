@@ -1,14 +1,16 @@
 # KittyKit
 
-KittyKit previews and converts files in the browser. It runs on static hosting without a media server, proxy, laptop API or third-party downloader. Install dependencies with `npm ci`, build with `npm run build`, and preview `dist/` with `npm start`. Use HTTPS for hosting or localhost for development.
+KittyKit previews and converts files in the browser. It runs without a hosted media service. Use Node 22.13+ and run `npm ci`, `npm run build`, then `npm start`. The local JavaScript process serves the built app and its shared counter on [localhost](http://127.0.0.1:8790/). Use [the review URL](http://localhost:8790/preview/) to see the latest local build on refresh without installing an offline worker. The files in `dist/` also work on static HTTPS hosting without the counter.
 
 ![KittyKit desktop](docs/desktop.png)
 
-[Phone layout](docs/mobile.png) · [Download dialog](docs/preview.png)
+[Phone layout](docs/mobile.png) · [Download page](docs/preview.png) · [Vertical video](docs/portrait.png) · [Details](docs/details.png) · [ZIP reader](docs/zip.png) · [On-device app recommendation](docs/on-device.md)
 
 ## Files and links
 
-Paste a link or tap **+** to pick a local file. In the preview, choose a format and tap **Download**. The original is available immediately for browser-supported files. Selecting a different format starts the conversion on this device. Selecting another option or closing the preview stops the current conversion. Images use Canvas. JPEG uses a white background for transparent pixels and image exports flatten animations. Audio and video use the bundled FFmpeg.wasm worker. Smaller MP4 sizes depend on source resolution.
+Paste a link or tap **+** to pick a local file. The separate `#/download` page holds file data in memory. Tap the file size to see the selected download’s filename, format, byte count and available media or document details. Videos keep their aspect ratio and have play, seek, mute and fullscreen controls. **Paste Another Link** releases the preview and focuses the empty field. Reloading returns home. Choose an available format and tap **Download**. The original is available immediately for browser-supported files. Selecting a different format starts the conversion on this device. Selecting another option or closing the preview stops the current conversion. Images use Canvas. JPEG uses a white background for transparent pixels and image exports flatten animations. Audio and video use the bundled FFmpeg.wasm worker. Smaller MP4 sizes depend on source resolution.
+
+PDF.js reads the local file in ranges and renders one page at a time for PDFs up to 256 MiB. The reader supports page jumps, 2× zoom and expansion. ZIP previews search the first 10,000 entries and render 40 at a time, without extracting them. ZIP directory reads above 16 MiB are rejected. Long paths are shortened in the index. Text previews show the first 96 KiB as inert text. Other files and documents that cannot be previewed retain their original download. Local processing does not establish that a file is safe to open.
 
 ### What the browser can read
 
@@ -19,12 +21,21 @@ Paste a link or tap **+** to pick a local file. In the preview, choose a format 
 - A public watch page may play normally while [browser rules](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS) prevent a different site from reading it. KittyKit tries recognized post URLs without a hostname ban. It does not promise full downloads from YouTube, Instagram, TikTok or Spotify. A local service worker or WebAssembly module still uses browser networking.
 
 - **Share Kitty** sends only `https://kittykit.app/`. The public domain needs to serve this build before that link will work for recipients.
-- The counter measures verified links in the current browser. It cannot measure unique people or confirm saves.
-- Limit inputs and exports to 256 MiB. Available memory varies by device. Keep the app open until exports finish. Close the preview to stop pending work and release object URLs. Save only content you have permission to use.
+- URL downloads and conversions have a 256 MiB limit. Large local files can still be selected and saved. Available memory varies by device. Keep the app open until exports finish. Go back to stop pending work and release object URLs. Save only content you have permission to use.
+
+## Live count
+
+Browsers connected to the same running KittyKit instance see its total change via server-sent events. After a link opens, the app sends one empty POST to the same-origin `/api/count` route. File picks and conversion choices do not count. No visitor reset or general database API exists. A standalone static build can process files without a counter. Independent offline devices cannot share a live number.
+
+The JavaScript process stores one SQLite row in `~/Library/Application Support/KittyKit/total.sqlite` on macOS or `$XDG_STATE_HOME/kittykit/total.sqlite` elsewhere (default `~/.local/state/kittykit/total.sqlite`). Override with `KITTYKIT_COUNTER_DB` outside any public directory. The endpoint accepts at most 20 increments per remote address in a 60-second window. Rate limits use short-lived process memory. This is an approximate activity count. Repeated client requests can inflate it and offline events are not replayed.
+
+For a reverse proxy, set `KITTYKIT_ORIGIN` to the exact public origin, enable streaming on `/api/count`, and use a single process with persistent storage. Only set `KITTYKIT_TRUST_PROXY=1` when direct access is blocked and the proxy overwrites `X-Real-IP`. No hosting or Firebase account is needed for local use.
 
 ## Sharing
 
-Install from Android Chrome, launch once online, then share a file or compatible link from another app. The service worker reads one shared file through the local multipart inbox. On iPhone and iPad, **Add Shortcut** includes manual instructions for sending links with Apple Shortcuts via a URL fragment. The fragment stays out of HTTP requests. On desktop, use the browser install prompt or the instructions shown for that browser.
+Install from Android Chrome and launch once online. Compatible apps can use the [PWA share target](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/share_target). On iPhone and iPad, **Add Shortcut** includes instructions for sharing links with [Apple Shortcuts](https://support.apple.com/en-gb/guide/shortcuts/apd163eb9f95/ios). On desktop, use the browser install prompt or the instructions shown for that browser.
+
+The app takes a shared file first. For links it checks the URL, text and title fields in that order. It opens the download page while fetching, including for links without extensions. Only the page name enters app history. An Android share is read once from a temporary on-device inbox. The iPhone Shortcut sends the URL in a fragment so it stays out of HTTP requests to KittyKit. A post URL is different from sharing the actual file. When a publisher blocks access, the page explains why no download is available.
 
 ## Browser tests
 

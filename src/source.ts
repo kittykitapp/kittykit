@@ -16,7 +16,7 @@ export async function request(url: URL, signal: AbortSignal, redirect: RequestRe
     throw Error('I didn’t get a complete file.')
   }
   const type = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
-  return {url: new URL(response.url), body: response.body, size: Number(response.headers.get('content-length')), type}
+  return {url: new URL(response.url), body: response.body, disposition: response.headers.get('content-disposition') || '', size: Number(response.headers.get('content-length')), type}
 }
 
 export type Source = Awaited<ReturnType<typeof request>>

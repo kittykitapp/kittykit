@@ -1,29 +1,7 @@
+import {countLink} from './counter'
 import {appleMobile,setupAppleSharing} from './dialog'
 const $ = selector => document.querySelector(selector)
 const dialog = $('dialog')
-const key = 'kittykit.verified.v1'
-const counters = {links:0, files:0, installs:0}
-try {
-  const saved = JSON.parse(localStorage.getItem(key))
-  for (const name in counters) {
-    if (Number.isSafeInteger(saved?.[name]) && saved[name]>=0) counters[name] = saved[name]
-  }
-} catch { /* In-memory counts work when storage is disabled. */ }
-function report(){
-  $('#total').textContent=counters.links.toLocaleString()+' link'+(counters.links===1?'':'s')+' eaten'
-}
-function count(name){
-  if(name) counters[name]++
-  try { localStorage.setItem(key, JSON.stringify(counters)) } catch {}
-  report()
-}
-report()
-$('#clear').onclick = () => {
-  for (const name in counters) counters[name] = 0
-  try { localStorage.removeItem(key) } catch {}
-  report()
-  $('#clear').textContent='Count reset'
-}
 function show(title, body){
   $('dialog h3').textContent = title
   $('dialog p').textContent = body
@@ -33,17 +11,11 @@ $('dialog button').onclick = () => dialog.close()
 const picker = $('#picker')
 
 $('#file').onclick = () => {
-  count('files')
   picker.click()
 }
 picker.onchange = () => {
   const file=picker.files[0]
   if(!file) return
-  const kind=file.type.split('/')[0]
-  if(!['audio','video','image'].includes(kind)){
-    picker.value=''
-    return show('No preview','Choose a photo, song or clip.')
-  }
   window.openKittyFile(file)
 }
 const pages = {
@@ -53,14 +25,13 @@ const pages = {
 document.querySelectorAll('a[href^="#"]').forEach(a => a.onclick = event => {
   event.preventDefault()
   if(a.hash==='#privacy'){
-    $('#clear').textContent='Reset count'
     $('#privacy').showModal()
   }
   else show(...pages[a.hash.slice(1)])
 })
 // Count only after a file has been verified, never on form submission.
 function verified(){
-  count('links')
+  countLink()
   window.kittyEvent?.('link_ready')
 }
 
@@ -99,6 +70,7 @@ window.addEventListener('beforeinstallprompt',event=>{
   promptEvent=event
 })
 function instructions(){
+  if(location.protocol==='file:')return 'Open the KittyKit web app to add a shortcut. This file is the standalone design preview.'
   const ua=navigator.userAgent
   const platform=navigator.userAgentData?.platform||navigator.platform
   const ios=/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(platform)&&navigator.maxTouchPoints>1)
@@ -190,7 +162,7 @@ function swipe(side,x,y){
   motion($('.tail'),[{rotate:'0deg'},{rotate:'9deg'},{rotate:'0deg'}],500)
 }
 cat.onclick = event=>{
-  if(event.detail && event.clientY>=form.getBoundingClientRect().top-22)return
+  if(!$('#entry').hidden && event.detail && event.clientY>=form.getBoundingClientRect().top-22)return
   say(['Prrr… ♥','Mrrp!','More please ♡'][pets++%3])
   motion($('.lids'),[{transform:'translateY(-160px)'},{transform:'translateY(0)'},{transform:'translateY(0)'},{transform:'translateY(-160px)'}],670)
 }
@@ -201,10 +173,14 @@ function followText(){
   const style=getComputedStyle(field)
   measure.font=style.fontSize+' '+style.fontFamily
   const width=measure.measureText(field.value.slice(0,field.selectionStart)).width
-  const position=Math.max(0,Math.min(r.width,width-field.scrollLeft))
+  const inset=parseFloat(style.paddingLeft)
+  const position=Math.max(inset,Math.min(r.width-inset,width+inset-field.scrollLeft))
+  form.style.setProperty('--caret-x',(field.offsetLeft+position)+'px')
+  form.classList.toggle('inserting',field.selectionStart===field.selectionEnd)
   look(r.left+position,r.top+r.height/2,position/r.width*2-1)
 }
-for(const name of ['input','focus','keyup','scroll','selectionchange','click']){
+window.addEventListener('resize',followText)
+for(const name of ['input','focus','keyup','scroll','selectionchange','select','click']){
   field.addEventListener(name,()=>requestAnimationFrame(followText))
 }
 field.oninput=()=>{
@@ -224,13 +200,13 @@ field.onpaste = event=>{
   motion(icon,[{transform:'none',offset:.4},{transform:`translate(${box.left+box.width*.21-x}px,${box.top+box.height*.87-y}px) rotate(-40deg)`,opacity:0,offset:.8},{opacity:0,offset:.81},{opacity:1,transform:'none'}],880)
 }
 for(const img of document.querySelectorAll('.study img')) img.draggable=false
-let stopAnimation=false, feeding=false, trip=0, dismissal, bonus=false
+let stopAnimation=false, feeding=false, trip=0, bonus=false
 const form=$('form'), feedback=$('#feedback')
 form.addEventListener('click',event=>{
   if(!event.target.closest('button,input'))field.focus()
 })
 $('.tool').addEventListener('click',event=>{
-  if(event.target.closest('button:not(.perch),input,form'))return
+  if($('#entry').hidden || event.target.closest('button:not(.perch),input,form'))return
   const rect=form.getBoundingClientRect()
   if(event.clientY>=rect.top-22 && event.clientY<=rect.bottom+28)field.focus()
 },true)
@@ -241,7 +217,6 @@ const lines=[
   ['That heart is mine.', 'Got it! Right between the paws.']
 ]
 function clearFeedback(){
-  clearTimeout(dismissal)
   field.removeAttribute('aria-invalid')
   feedback.className=''
   feedback.textContent=''
@@ -368,7 +343,7 @@ form.onsubmit=async e=>{
   const value=field.value.trim()
   if(!value)return warn('Psst… paste a link first.')
   if(!/^https?:\/\//i.test(value)){
-    return warn(/^[a-z][\w+.-]*:/i.test(value)?'I can only open http or https links.':'I’m missing the first bit. Start with https://')
+    return warn(/^[a-z][\w+.-]*:/i.test(value)?'I can only open http or https links.':'Paste the full link, starting with https://')
   }
   let url
   try{url=new URL(value)}catch{return warn('Lost the end of that one. Paste it again?')}
@@ -404,12 +379,11 @@ form.onsubmit=async e=>{
     }
     const result=await run
     task.signal.throwIfAborted()
-    if(result){
-      window.openKittyFile(result)
-    }
+    window.openKittyFile(result.file,result.preview)
+    verified()
     field.value=''
-    feedback.textContent=bonus?'High five! Eight points ♡':back
-    dismissal=setTimeout(clearFeedback,3200)
+    clearFeedback()
+    say(bonus?'High five! Eight points ♡':back)
   }catch(error){
     if(!task.signal.aborted && error.name!=='AbortError') failure=error.message
     else clearFeedback()
@@ -425,5 +399,4 @@ form.onsubmit=async e=>{
 }
 
 $('#closePrivacy').onclick=()=>$('#privacy').close()
-window.kittyReady=verified
 window.kittyWarn=warn

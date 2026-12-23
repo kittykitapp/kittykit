@@ -4,21 +4,23 @@ import {lookupFor} from './discovery'
 import {incoming, extractLink, shortcutInput} from './platform'
 import {setupAnalytics, track} from './analytics'
 import {encode} from './prepare'
-import {showFile} from './preview'
+import {kindOf} from './files'
+import {openSharedLink,showFile} from './preview'
+import type {Output} from './media'
 
 declare global {
   interface Window {
-    openKittyAsset:(link:string,signal:AbortSignal,status:(s:string)=>void)=>Promise<File|void>
-    openKittyFile:(file:File)=>void
-    kittyReady:()=>void
+    openKittyAsset:(link:string,signal:AbortSignal,status:(s:string)=>void)=>Promise<{file:File, preview?:Output}>
+    openKittyFile:(file:File,preview?:Output)=>void
     kittyWarn:(message:string)=>void
     kittyEvent:(name:string)=>void
   }
 }
-window.openKittyFile=file=>showFile(file)
+window.openKittyFile=showFile
 async function validate(file:File,signal:AbortSignal){
-  const kind=file.type.split('/')[0]
-  if(!file.size||!['image','audio','video'].includes(kind)||file.type==='image/svg+xml')throw Error('I need a direct link to a photo, song or clip.')
+  const kind=kindOf(file)
+  if(!file.size)throw Error('That file is empty.')
+  if(!['image','audio','video'].includes(kind))return
   const player=document.createElement(kind==='image'?'img':kind==='audio'?'audio':'video')
   signal.throwIfAborted()
   const url=URL.createObjectURL(file)
@@ -49,13 +51,10 @@ window.openKittyAsset=async(link,signal,progress)=>{
       progress('Checking the media tracks…')
       const out=await encode(file,'preview',request,progress)
       request.throwIfAborted()
-      showFile(file,out)
-      window.kittyReady()
-      return
+      return {file,preview:out}
     }
     request.throwIfAborted()
-    window.kittyReady()
-    return file
+    return {file}
   }catch(error){
     if(timeout.aborted)throw Error('That source took too long. Try again.')
     throw error
@@ -63,7 +62,8 @@ window.openKittyAsset=async(link,signal,progress)=>{
 }
 window.kittyEvent=track
 setupAnalytics()
-if(import.meta.env.PROD && 'serviceWorker' in navigator){
+const localPreview = ['localhost','127.0.0.1'].includes(location.hostname) && location.pathname.startsWith('/preview/')
+if(import.meta.env.PROD && !localPreview && import.meta.env.MODE !== 'design-kit' && 'serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').catch(()=>window.kittyWarn('Sharing isn’t available. Reopen KittyKit online.'))
 }
 const input=document.querySelector<HTMLInputElement>('form input')!
@@ -85,17 +85,15 @@ input.addEventListener('paste',event=>{
   input.form?.requestSubmit()
 })
 async function readShare(){
+  if(location.hash==='#/download')return
   try{
     const data=shortcutInput() ?? await incoming()
     if(data instanceof File)return window.openKittyFile(data)
-    if(typeof data==='string'){
-      input.value=extractLink(data)
-      input.focus()
-      if(!input.value)window.kittyWarn('Share a file or a direct link.')
-      else if(isPost(input.value)||/^https:\/\/[^\s]+\.(m3u8|mp4|mov|m4v|webm|mkv|mp3|m4a|ogg|wav|aac|flac|png|jpe?g|webp)(?:[?#]|$)/i.test(input.value))input.form?.requestSubmit()
-    }
+    if(typeof data==='string')await openSharedLink(data)
   }catch(error){window.kittyWarn((error as Error).message)}
 }
-void readShare()
-window.addEventListener('hashchange',readShare)
+if (import.meta.env.MODE !== 'design-kit') {
+  void readShare()
+  window.addEventListener('hashchange',readShare)
+}
 window.addEventListener('pagehide',()=>{input.value=''})

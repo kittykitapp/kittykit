@@ -1,0 +1,161 @@
+import {extension, kindOf, sizeLabel} from './files'
+
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
+  const el = document.createElement(tag)
+  el.textContent = text
+  return el
+}
+
+export function details(view: HTMLElement, file: File, message = 'No preview available. Download to open it on your device.') {
+  const label = extension(file.name).toUpperCase() || file.type || 'File'
+  const note = element('div')
+  note.className = 'details'
+  note.append(element('strong',label),element('span',message))
+  view.replaceChildren(note)
+}
+
+function reader(signal: AbortSignal) {
+  const body = element('div')
+  body.className = 'document'
+  const bar = element('div')
+  bar.className = 'reader-bar'
+  const expand = element('button','Expand')
+  expand.className = 'expand'
+  expand.setAttribute('aria-expanded','false')
+  const content = element('div')
+  content.className = 'reading'
+  content.tabIndex = 0
+  const toggle = () => {
+    const expanded = body.classList.toggle('expanded')
+    expand.textContent = expanded ? 'Collapse' : 'Expand'
+    expand.setAttribute('aria-expanded',String(expanded))
+    window.scrollTo(0,0)
+  }
+  expand.onclick = toggle
+  window.addEventListener('keydown',event => {
+    if (event.defaultPrevented || event.key !== 'Escape' || !body.classList.contains('expanded')) return
+    if (event.target instanceof HTMLInputElement && event.target.type === 'search' && event.target.value) return
+    toggle()
+    expand.focus({preventScroll:true})
+  },{signal})
+  bar.append(expand)
+  body.append(bar, content)
+  return {body, bar, content}
+}
+
+export function pager() {
+  const group = element('div')
+  group.className = 'pages'
+  const previous = element('button')
+  const next = element('button')
+  previous.setAttribute('aria-label','Previous page')
+  next.setAttribute('aria-label','Next page')
+  const label = element('span')
+  label.setAttribute('role','status')
+  group.append(previous,label,next)
+  return {group,previous,label,next}
+}
+
+type Reader = ReturnType<typeof reader>
+const pageSize = 40
+const maxEntries = 10_000
+const maxDirectoryRead = 16*1024*1024
+
+async function archive({body,bar,content}: Reader, file: File, signal: AbortSignal) {
+  const {BlobReader, ZipReader} = await import('@zip.js/zip.js')
+  signal.throwIfAborted()
+  class DirectoryReader extends BlobReader {
+    readUint8Array(index: number, length: number) {
+      signal.throwIfAborted()
+      if (length > maxDirectoryRead) throw new Error('Archive directory too large')
+      return super.readUint8Array(index,length)
+    }
+  }
+  const zip = new ZipReader(new DirectoryReader(file),{useWebWorkers:false})
+  const items: {name:string, size:string}[] = []
+  let truncated = false
+  try {
+    // Keep only display metadata. Never extract, execute or preview entries.
+    for await (const item of zip.getEntriesGenerator()) {
+      signal.throwIfAborted()
+      if (items.length === maxEntries) {
+        truncated = true
+        break
+      }
+      const name = item.filename.length > 512 ? item.filename.slice(0,256)+'…'+item.filename.slice(-255) : item.filename
+      items.push({name, size:item.directory ? 'Folder' : sizeLabel(item.uncompressedSize)})
+      if (items.length % 250 === 0) await new Promise(resolve => setTimeout(resolve,0))
+    }
+  } finally { await zip.close() }
+  signal.throwIfAborted()
+  body.dataset.entries = items.length.toLocaleString()+(truncated ? '+' : '')
+  const search = element('input')
+  search.type = 'search'
+  search.placeholder = 'Find a file'
+  search.setAttribute('aria-label','Find a file')
+  search.autocomplete = 'off'
+  search.spellcheck = false
+  const {group,previous,label,next} = pager()
+  const list = element('ul')
+  const empty = element('p','No matching files')
+  group.classList.add('archive-pages')
+  if (items.length > 8) {
+    bar.prepend(search)
+    bar.after(group)
+  } else bar.prepend(group)
+  if (truncated) content.append(element('small','Searching the first 10,000 entries only'))
+  content.append(list,empty)
+  let matches = items
+  let start = 0
+  function show(offset: number) {
+    start = offset
+    const end = Math.min(start+pageSize,matches.length)
+    const total = matches.length.toLocaleString()
+    label.textContent = !items.length ? 'Empty archive' : matches.length > pageSize
+      ? (start+1).toLocaleString()+'–'+end.toLocaleString()+' of '+total
+      : total+(matches.length === 1 ? ' item' : ' items')
+    previous.hidden = next.hidden = matches.length <= pageSize
+    previous.disabled = start === 0
+    next.disabled = end === matches.length
+    list.replaceChildren()
+    empty.hidden = !items.length || matches.length > 0
+    for (const item of matches.slice(start,end)) {
+      const row = element('li')
+      row.append(element('bdi',item.name),element('span',item.size))
+      list.append(row)
+    }
+    content.scrollTop = 0
+  }
+  previous.onclick = () => show(start-pageSize)
+  next.onclick = () => show(start+pageSize)
+  search.oninput = () => {
+    const query = search.value.toLowerCase().trim()
+    matches = query ? items.filter(item => item.name.toLowerCase().includes(query)) : items
+    show(0)
+  }
+  show(0)
+}
+
+export async function documentPreview(view: HTMLElement, file: File, signal: AbortSignal) {
+  const kind = kindOf(file)
+  if (kind === 'file') return details(view,file)
+  const controls = reader(signal)
+  const {body,bar,content} = controls
+  if (kind === 'text') {
+    const text = await file.slice(0,96*1024).text()
+    signal.throwIfAborted()
+    if (text.includes('\0')) return details(view,file)
+    bar.prepend(element('span',file.size > 96*1024 ? 'First 96 KB' : 'Text preview'))
+    content.append(element('pre',text))
+  } else if (kind === 'zip') {
+    await archive(controls,file,signal)
+  } else if (kind === 'pdf') {
+    // PDF.js reserves address space for the document even with on-demand reads.
+    if (file.size > 256*1024*1024) return details(view,file,'Too large to preview here. Download the PDF to read it on your device.')
+    const {renderPDF} = await import('./pdf')
+    signal.throwIfAborted()
+    body.dataset.pages = (await renderPDF(bar,content,pager(),file,signal)).toLocaleString()
+  } else return details(view,file)
+  signal.throwIfAborted()
+  view.replaceChildren(body)
+}

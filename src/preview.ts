@@ -1,31 +1,55 @@
+import {fileType, kindOf} from './files'
+import {clearInfo, refreshInfo, setInfo} from './info'
+import {details, documentPreview} from './documents'
+import {Menu} from './menu'
+import {videoPlayer} from './player'
 import {encode, imageCopy} from './prepare'
 import type {Output} from './media'
 import {track} from './analytics'
+import {publicPost} from './links'
+import {countLink} from './counter'
 
-const panel = document.querySelector<HTMLDialogElement>('#local')!
+const panel = document.getElementById('local')!
+const entry = document.getElementById('entry')!
+const route = '#/download'
 const media = document.getElementById('media')!
-const format = document.querySelector<HTMLSelectElement>('#format')!
+const format = new Menu('format')
 const download = document.querySelector<HTMLAnchorElement>('#download')!
+const downloadLabel = download.querySelector('span')!
+let startedTimer = 0
+function clearStarted() {
+  clearTimeout(startedTimer)
+  download.classList.remove('started')
+  downloadLabel.textContent = 'Download'
+}
 const status = document.getElementById('converting')!
+const making = document.getElementById('making')!
 const picker = document.querySelector<HTMLInputElement>('#picker')!
 const urls: string[] = []
 let job = new AbortController()
+let viewing = new AbortController()
 let exportURL = ''
 
 function stopExport() {
+  clearStarted()
+  making.hidden = true
+  clearInfo()
   job.abort()
   job = new AbortController()
   download.removeAttribute('href')
+  download.removeAttribute('download')
+  download.setAttribute('aria-disabled', 'true')
   status.textContent = ''
   if (exportURL) URL.revokeObjectURL(exportURL)
   exportURL = ''
 }
 function reset() {
+  viewing.abort()
+  viewing = new AbortController()
   stopExport()
   media.querySelector('video,audio')?.removeAttribute('src')
   media.replaceChildren()
-  format.onchange = null
-  format.replaceChildren()
+  format.clear()
   for (const url of urls.splice(0)) URL.revokeObjectURL(url)
   picker.value = ''
 }
@@ -34,70 +58,171 @@ function local(blob: Blob) {
   urls.push(url)
   return url
 }
-function ready(href: string, name: string) {
-  download.download = name
+function ready(href: string, fileName: string, blob: Blob) {
+  making.hidden = true
+  setInfo(href,fileName,blob)
+  download.removeAttribute('aria-disabled')
+  download.download = fileName
   download.href = href
   status.textContent = ''
 }
-panel.onclose = reset
-document.getElementById('done')!.onclick = () => panel.close()
-download.onclick = () => { if (download.hasAttribute('href')) track('save_tap') }
-window.addEventListener('pagehide', () => { panel.close(); reset() })
+// Only the view name enters history. The private file and source URL stay out of it.
+function showEntry() {
+  if (panel.hidden) return
+  panel.hidden = true
+  entry.hidden = false
+  document.title = 'KittyKit'
+  reset()
+  entry.querySelector('form')!.focus({preventScroll:true})
+  window.scrollTo(0, 0)
+}
+function syncView() {
+  if (location.hash !== route) showEntry()
+  // A refresh or a forward navigation can't recover a released file.
+  else if (panel.hidden) history.replaceState(null, '', location.pathname)
+}
+syncView()
+window.addEventListener('popstate', syncView)
+window.addEventListener('pageshow', syncView)
+document.getElementById('done')!.onclick = () => {
+  // Focus during the tap so a phone can open the keyboard immediately.
+  showEntry()
+  const input = entry.querySelector('input')!
+  input.value = ''
+  input.focus({preventScroll:true})
+  history.back()
+}
+download.onclick = () => {
+  if (!download.hasAttribute('href')) return
+  track('save_tap')
+  clearTimeout(startedTimer)
+  download.classList.add('started')
+  downloadLabel.textContent = 'Started'
+  startedTimer = window.setTimeout(clearStarted,2000)
+}
+window.addEventListener('pagehide', showEntry)
+
+function openPanel() {
+  if (location.hash !== route) history.pushState(null, '', route)
+  entry.hidden = true
+  panel.hidden = false
+  document.title = 'Download · KittyKit'
+  panel.focus({preventScroll:true})
+  window.scrollTo(0, 0)
+}
+
+// Show a shared link immediately. The pending view owns the request, so
+// changing the share or leaving the page cancels it before it can update UI.
+export async function openSharedLink(link: string) {
+  const url = new URL(link)
+  if (!['https:','http:'].includes(url.protocol) || url.username || url.password) {
+    throw Error('Share a public link without login details.')
+  }
+  const publisher = publicPost(link)?.platform || url.hostname.replace(/^www\./,'')
+  reset()
+  const {signal} = job
+  const card = document.createElement('div')
+  card.className = 'shared'
+  card.setAttribute('role','status')
+  const title = document.createElement('strong')
+  title.textContent = 'Opening '+publisher+'…'
+  const message = document.createElement('span')
+  message.textContent = 'Looking for your file…'
+  card.append(title,message)
+  media.replaceChildren(card)
+  openPanel()
+  track('link_submit')
+  try {
+    const result = await window.openKittyAsset(url.href,signal,text=>{
+      if (!signal.aborted) message.textContent = text
+    })
+    signal.throwIfAborted()
+    showFile(result.file,result.preview)
+    countLink()
+    track('link_ready')
+  } catch (error) {
+    if (signal.aborted) return
+    if (error instanceof DOMException && error.name === 'AbortError') return history.back()
+    card.classList.add('unavailable')
+    title.textContent = 'Couldn’t open '+publisher
+    message.textContent = error instanceof Error ? error.message : 'Try sharing the file or a direct link.'
+    if (publisher === 'Instagram') message.append(' Try sharing the file itself or a direct download link.')
+    track('open_error')
+  }
+}
 
 export function showFile(file: File, preview?: Output) {
   reset()
   const original = local(file)
   const source = preview ? local(preview.blob) : original
-  const name = document.getElementById('name')!
-  name.textContent = name.title = file.name
-  const type = preview?.blob.type ?? file.type
+  const type = preview?.blob.type ?? fileType(file.name,file.type)
+  ready(original, file.name, file)
+  const hasFormats = !!preview || ['image','video','audio'].includes(kindOf(file))
+  document.getElementById('format')!.hidden = !hasFormats || (import.meta.env.MODE === 'design-kit' && kindOf(file) !== 'image')
+  if (hasFormats) {
+    showMedia(file, source, type, original, preview)
+  } else {
+    const {signal} = job
+    const loading = document.createElement('span')
+    loading.textContent = 'Opening preview…'
+    media.replaceChildren(loading)
+    documentPreview(media, file, signal).then(refreshInfo).catch(() => {
+      if (!signal.aborted) details(media,file)
+    })
+  }
+  openPanel()
+  track('preview_open')
+}
+
+function showMedia(file: File, source: string, type: string, original: string, preview?: Output) {
   const player = document.createElement(type.startsWith('image/') ? 'img' : type.startsWith('audio/') ? 'audio' : 'video')
-  const size = file.size < 1048576 ? Math.max(1, Math.ceil(file.size / 1024)) + ' KB' : (file.size / 1048576).toFixed(1) + ' MB'
-  format.add(new Option('Original · ' + size, 'original'))
-  ready(original, file.name)
+  format.add('original', 'Original')
   if (player instanceof HTMLImageElement) {
     player.alt = file.name
     for (const kind of ['png','jpeg','webp']) {
-      if (file.type !== 'image/' + kind) format.add(new Option(kind.toUpperCase(), kind))
+      if (file.type !== 'image/' + kind) format.add(kind, kind.toUpperCase())
     }
   } else {
     player.controls = true
     if (player instanceof HTMLVideoElement) {
       player.playsInline = true
-      format.add(new Option('MP4', 'mp4'))
+      format.add('mp4', 'MP4')
       player.onloadedmetadata = () => {
         if (!media.contains(player)) return
         const height = preview?.resolution || Math.min(player.videoWidth, player.videoHeight)
-        if (format.querySelector('[data-resize]')) return
         for (const res of [1080,720,480,360,240,144]) {
           if (res >= height) continue
-          const option = new Option('MP4 · ' + res + 'p', String(res))
-          option.dataset.resize = ''
-          format.add(option)
+          format.add(String(res), 'MP4 · ' + res + 'p')
         }
       }
     }
-    if (preview?.hasAudio !== false) format.add(new Option('MP3', 'mp3'))
+    if (preview?.hasAudio !== false) format.add('mp3', 'MP3')
     if (preview) {
-      format.value = preview.format
-      ready(source, preview.name)
+      format.select(preview.format)
+      ready(source, preview.name, preview.blob)
     }
   }
-  format.onchange = async () => {
+  format.onChange = async key => {
     stopExport()
     const {signal} = job
-    const key = format.value
-    if (key === 'original') return ready(original, file.name)
-    if (preview && key === preview.format) return ready(source, preview.name)
-    const report = (text: string) => { if (!signal.aborted) status.textContent = text }
-    report('Preparing your download…')
+    if (key === 'original') return ready(original, file.name, file)
+    if (preview && key === preview.format) return ready(source, preview.name, preview.blob)
+    const report = (_stage: string, percent = -1) => {
+      if (signal.aborted) return
+      making.hidden = false
+      making.classList.toggle('measuring',percent < 0)
+      making.style.setProperty('--progress',Math.max(0,percent)+'%')
+      making.querySelector('span')!.textContent = 'Creating '+(Number(key) ? key+'p MP4' : key.toUpperCase())+(percent < 0 ? '…' : '')
+      making.querySelector('strong')!.textContent = percent < 0 ? '' : percent+'%'
+    }
+    report('Preparing')
     try {
       const out = player instanceof HTMLImageElement
         ? await imageCopy(player, file.name, key, signal)
         : await encode(file, key === 'mp3' ? 'mp3' : 'mp4', signal, report, Number(key) || undefined)
       signal.throwIfAborted()
       exportURL = URL.createObjectURL(out.blob)
-      ready(exportURL, out.name)
+      ready(exportURL, out.name, out.blob)
       if (player instanceof HTMLMediaElement && player.error) {
         // Keep this preview usable when the next format selection releases its download URL.
         player.src = local(out.blob)
@@ -105,17 +230,21 @@ export function showFile(file: File, preview?: Output) {
       track('export_ready')
     } catch (error) {
       if (signal.aborted) return
-      format.value = 'original'
-      ready(original, file.name)
-      report(error instanceof Error ? error.message : 'Choose another format.')
+      format.select('original')
+      ready(original, file.name, file)
+      status.textContent = error instanceof Error ? error.message : 'Choose another format.'
       track('export_error')
     }
   }
   player.onerror = () => {
-    if (media.contains(player)) status.textContent = 'This browser can’t preview the original. Choose another format.'
+    if (!media.contains(player)) return
+    if (player instanceof HTMLImageElement) {
+      document.getElementById('format')!.hidden = true
+      details(media,file)
+    } else status.textContent = 'This browser can’t preview the original. Choose another format.'
   }
+  player.addEventListener(player instanceof HTMLImageElement ? 'load' : 'loadedmetadata',refreshInfo)
+  const surface = player instanceof HTMLVideoElement ? videoPlayer(player,panel.parentElement!,viewing.signal) : player
+  media.replaceChildren(surface)
   player.src = source
-  media.replaceChildren(player)
-  if (!panel.open) panel.showModal()
-  track('preview_open')
 }

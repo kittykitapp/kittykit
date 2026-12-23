@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- The text insertion point is at (10,16). -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5 5Q10 5 10 9Q10 5 15 5M10 9V24M5 28Q10 28 10 24Q10 28 15 28" stroke="#191321" stroke-width="4.4"/>
+    <path d="M5 5Q10 5 10 9Q10 5 15 5M10 9V24M5 28Q10 28 10 24Q10 28 15 28" stroke="#d5ff29" stroke-width="2.2"/>
+  </g>
+  <g transform="rotate(21 23 9)" fill="#ff48b9" stroke="#21162f" stroke-width="1.2">
+    <ellipse cx="17.5" cy="7" rx="1.95" ry="2.45"/>
+    <ellipse cx="21.5" cy="4.1" rx="2" ry="2.6"/>
+    <ellipse cx="25.8" cy="4.8" rx="2" ry="2.55"/>
+    <ellipse cx="29" cy="8.6" rx="1.85" ry="2.35"/>
+    <path d="M18 12c3-6 7-6 9 .6 1 4-2 3-5 2-3-.6-6 .9-4-2.6Z"/>
+  </g>
+</svg>
