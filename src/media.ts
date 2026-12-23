@@ -1,7 +1,7 @@
 import { FFmpeg, FFFSType } from '@ffmpeg/ffmpeg'
 import coreURL from '@ffmpeg/core?url'
 import wasmURL from '@ffmpeg/core/wasm?url'
-import {social} from './links'
+import {limit, tooLarge} from './source'
 
 export type Format = 'mp3' | 'mp4'
 type Progress = (percent: number, label: string) => void
@@ -20,11 +20,9 @@ type Track = {
 
 // The browser can read local files in slices, but the output and any downloaded
 // input may each need several copies in memory while the worker is running.
-const limit = 256 * 1024 * 1024
 const input = '/input/source'
 const readOptions = ['-v', 'error', '-protocol_whitelist', 'file']
 const invalidMedia = 'Couldn’t read this media. Try another video link.'
-const tooLarge = 'This exceeds the browser’s 256 MiB limit. Try a shorter clip.'
 
 class MediaError extends Error {}
 
@@ -36,64 +34,6 @@ export async function converterURL(signal: AbortSignal) {
   const wasm = await new Response(bytes, { headers: { 'Content-Type': 'application/wasm' } }).blob()
   signal.throwIfAborted()
   return URL.createObjectURL(wasm)
-}
-
-export async function download(link: string, signal: AbortSignal, progress: Progress): Promise<Inputs> {
-  let url: URL
-  try {
-    url = new URL(link)
-  } catch {
-    throw new MediaError('Enter a complete link to a video or audio file.')
-  }
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
-    throw new MediaError('Use a public HTTP or HTTPS media link without login details.')
-  }
-
-  let name = url.pathname.split('/').pop() || 'KittyKit'
-  if (social(url.hostname)) throw new MediaError('This is a post page. The site does not expose a direct file here.')
-  progress(-1, 'Connecting to source')
-  const response = await fetch(url, {
-    signal,
-    credentials: 'omit',
-    referrerPolicy: 'no-referrer',
-    cache: 'no-store',
-  }).catch(() => {
-    signal.throwIfAborted()
-    throw new MediaError('Your browser couldn’t read this file. The site may block access or be offline.')
-  })
-
-  const size = Number(response.headers.get('content-length'))
-  const type = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
-  if (!response.ok || !response.body || size > limit || /^(text\/|application\/(json|xhtml|xml|.*mpegurl))/i.test(type)) {
-    await response.body?.cancel()
-    if (!response.ok) throw new MediaError(`The source returned HTTP ${response.status}. Try a different link.`)
-    if (size > limit) throw new MediaError(tooLarge)
-    throw new MediaError('This link doesn’t point to a media file. Paste a direct download link.')
-  }
-
-  // Also enforce the limit for chunked transfers and incorrect Content-Length.
-  let received = 0
-  let last = -2
-  const stream = response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      received += chunk.byteLength
-      if (received > limit) throw new MediaError(tooLarge)
-      const percent = size > 0 ? Math.min(30, Math.floor(received / size * 30)) : -1
-      if (percent !== last) progress(percent, 'Downloading media')
-      last = percent
-      controller.enqueue(chunk)
-    },
-  }))
-  const data = await new Response(stream).blob().catch(() => {
-    signal.throwIfAborted()
-    throw new MediaError(received > limit ? tooLarge : 'Download interrupted. Check your connection and try again.')
-  })
-  try { name = decodeURIComponent(name) } catch { /* Keep the original path segment. */ }
-  const safeName=name.replace(/[\p{C}<>:"/\\|?*]/gu,'_').slice(0,140)
-  const extension=type.split('/')[1]?.replace(/[^a-z0-9]/gi,'')
-  name=/\.(mp[34]|m4[av]|web[mp]|png|jpe?g|apng|avif|gif|wav|ogg|opus|flac|mov|aac|mkv|heic|avi)$/i.test(safeName)
-    ?safeName:'KittyKit.'+(type==='application/octet-stream'?'bin':extension||'bin')
-  return { file: new File([data], name, { type }) }
 }
 
 async function tracks(ffmpeg: FFmpeg, path: string, reportName: string): Promise<Track[]> {

@@ -8,8 +8,8 @@
 <link rel="preload" href="art/pounce.png" as="image">
 <link rel="icon" href="art/mark.svg"><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/kit.css"><link rel="stylesheet" href="/app.css"></head>
 <body>
-<section class="study plain" aria-label="Home screen study">
-<header><h1><img class="mini" src="art/mark.svg" alt=""><img src="art/wordmark.svg" alt="KittyKit"></h1><div class="social"><span id="total" title="Verified files opened in this browser"></span><button id="share"><svg viewBox="0 0 24 24" width="17" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M5 11H3v10h18V11h-2"/></svg>Share Kitty</button></div><button id="install"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8m-4-4h8"/></svg>Add Shortcut</button></header>
+<section class="study plain" aria-label="KittyKit">
+<header><h1><img class="mini" src="art/mark.svg" alt=""><img src="art/wordmark.svg" alt="KittyKit"></h1><div class="social"><span id="total" title="Verified files opened in this browser"></span><button id="share">Share Kitty</button></div><button id="install">Add Shortcut</button></header>
 <div class="tool">
 
 <div class="stage"><button type="button" id="runner" aria-label="High five Kitty" tabindex="-1"></button><span id="shade"></span>
@@ -35,15 +35,13 @@
 </div><form novalidate><button type="button" id="file" title="Open a file from this device" aria-label="Open a file from this device">+</button><input type="text" inputmode="url" autocapitalize="off" aria-label="Link" autocomplete="off" spellcheck="false" required placeholder="Download anything" aria-describedby="feedback"><button aria-label="Open link">→</button></form>
 <div id="feedback" role="status" aria-live="polite"></div><button hidden id="cancelFetch">Cancel</button>
 <input type="file" id="picker" hidden accept="image/*,audio/*,video/*">
-</div><footer><a class="privacy-note" href="#privacy"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L3 6v5q0 7 9 11 9-4 9-11V6Z"/><path d="m8 12 3 3 5-6"/></svg>Private on this device</a><nav><a href="#terms">Terms</a><b>✦</b><a href="#privacy">Privacy</a><b>✦</b><a href="#about">About</a></nav></footer>
+</div><footer><a class="privacy-note" href="#privacy"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L3 6v5q0 7 9 11 9-4 9-11V6Z"/><path d="m8 12 3 3 5-6"/></svg>Private on this device</a><nav><a href="#terms">Terms</a><a href="#privacy">Privacy</a><a href="#about">About</a></nav></footer>
 </section>
-<dialog><h3></h3><p></p><button>Close</button></dialog>
-<dialog id="shortcut"><img src="art/mark.svg" width="52" alt=""><h3>Add Shortcut</h3><p></p><small></small><template id="appleSetup">
+<dialog aria-labelledby="noticeTitle"><h3 tabindex="-1" autofocus id="noticeTitle"></h3><p></p><button>Close</button></dialog>
+<dialog id="shortcut" aria-labelledby="setupTitle"><h3 tabindex="-1" autofocus id="setupTitle">Add Shortcut</h3><p></p><template id="appleSetup">
         <section id="iosSetup" aria-label="iPhone sharing">
-          <h3>Share links to KittyKit</h3>
-          <p>After setup, tap <strong>Share → Send to KittyKit</strong>. Your browser opens with the link filled in.</p>
           <details id="manualShortcut">
-            <summary>Create an iPhone Shortcut</summary>
+            <summary>Set up sharing to KittyKit</summary>
             <ol>
               <li>In Shortcuts, create <strong>Send to KittyKit</strong>. Turn on <strong>Show in Share Sheet</strong> for URLs and Text.</li>
               <li>Add <strong>Get URLs from Input</strong> with <strong>Shortcut Input</strong>.</li>
@@ -57,14 +55,21 @@
         </section>
       </template>
     <button id="finishSetup">Got it</button></dialog>
-<dialog id="shareBox"><h3>Share Kitty</h3><p>Copy this address to share KittyKit.</p><input readonly aria-label="KittyKit address" value="https://kittykit.app/"> <button>Close</button></dialog>
-<dialog id="local" aria-labelledby="fileTitle">
-<div id="top"><h3 id="fileTitle">Preview</h3><button id="done">Close</button></div>
-<div id="media"></div><p id="name"></p>
-<div id="saves"></div><p role="status" id="converting"></p></dialog>
-<dialog id="privacy"><h3>Privacy</h3><p>Chosen files and conversions stay on this device. Direct links contact the source website. No conversion server receives your links or files. A source may prevent browser access.</p><p>The counter stores totals locally. Incoming shares may temporarily wait in browser storage.</p>
+<dialog id="shareBox" aria-labelledby="shareTitle"><h3 tabindex="-1" autofocus id="shareTitle">Share Kitty</h3><p>Copy this address to share KittyKit.</p><input readonly aria-label="KittyKit address" value="https://kittykit.app/"> <button>Close</button></dialog>
+<dialog id="choices" aria-labelledby="choiceTitle">
+<h3 tabindex="-1" autofocus id="choiceTitle"></h3><p></p><select aria-label="File" id="pickSource"></select>
+<button id="fetchSource">Open</button>
+<button id="skip">Cancel</button></dialog>
+<dialog id="local" aria-labelledby="name">
+<div id="top"><h3 tabindex="-1" autofocus id="name"></h3><button id="done">Close</button></div>
+<div id="media"></div>
+<div id="saves"><select id="format" aria-label="Download format"></select><a id="download" download>Download</a></div>
+<p role="status" id="converting"></p></dialog>
+<dialog id="privacy" aria-labelledby="privacyTitle"><h3 tabindex="-1" autofocus id="privacyTitle">Privacy</h3>
+<p>Your files and conversions stay on this device. Links go directly to the source site and its file hosts. They can see your network address.</p>
+<p>This browser keeps your count and briefly holds incoming shares.</p>
 <div id="tracking" hidden><p>Optional Google Analytics uses cookies to measure actions such as previews and save taps. We exclude your links, file names and file contents. Google receives network and browser information.</p><button id="consent"></button></div>
-<button id="clear">Reset counts</button> <button id="closePrivacy">Close</button></dialog>
+<button id="closePrivacy">Close</button> <button id="clear">Reset count</button></dialog>
 
 
 <script type="module" src="/src/main.ts"></script></body></html>

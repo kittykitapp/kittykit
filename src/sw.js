@@ -48,7 +48,7 @@ self.addEventListener('fetch', event => {
     event.respondWith(acceptShare(request))
     return
   }
-  if (request.method !== 'GET') return
+  if (request.method !== 'GET' || request.cache === 'no-store') return
   const url = new URL(request.url)
   url.search = ''
   const asset = url.href === index ? root : url.href

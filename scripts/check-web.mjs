@@ -3,6 +3,7 @@ import {strict as assert} from 'node:assert'
 import {preview} from 'vite'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
+import {checkSources} from './check-sources.mjs'
 
 const host=await preview({preview:{host:'127.0.0.1',port:0}})
 const origin='http://127.0.0.1:'+host.httpServer.address().port
@@ -49,9 +50,10 @@ try{
   await input.press('Enter')
   await page.waitForSelector('#media img')
   assert.equal(await page.innerText('#total'),'1 link eaten')
-  await page.click('text=Make JPEG')
+  await page.selectOption('#format','jpeg')
+  await page.waitForSelector('#download[href][download$=".jpeg"]')
   const saved=page.waitForEvent('download')
-  await page.click('#saves a[download$=".jpeg"]')
+  await page.click('#download')
   assert.equal((await saved).suggestedFilename(),'allowed.jpeg')
   await page.click('#done')
   await page.context().setOffline(true)
@@ -78,9 +80,10 @@ try{
     return result
   })
   await page.setInputFiles('#picker',{name:'sample.webm',mimeType:'video/webm',buffer:Buffer.from(bytes)})
-  for(const ext of ['mp4','mp3'])await page.waitForSelector('#saves a[download$=".'+ext+'"]')
-  await page.click('text=Make 144p')
-  await page.waitForSelector('#saves a[download$="144p.mp4"]')
+  for(const [format,suffix] of [['mp4','.mp4'],['mp3','.mp3'],['144','144p.mp4']]){
+    await page.selectOption('#format',format)
+    await page.waitForSelector('#download[href][download$="'+suffix+'"]')
+  }
   await page.click('#done')
   await page.evaluate(async()=>{
     const f=document.createElement('form')
@@ -102,15 +105,17 @@ try{
   const ios=await browser.newPage({...devices['iPhone 13'],serviceWorkers:'block',reducedMotion:'reduce'})
   const requests=[]
   ios.on('request',req=>{if(req.method()!=='GET'||req.url().includes('instagram.com'))requests.push(req.url())})
+  await ios.route('https://www.instagram.com/**', route=>route.abort('failed'))
   await ios.goto(origin+'/?setup=ios')
   await ios.waitForSelector('#shortcut[open]')
   assert.equal(await ios.inputValue('#shortcutPrefix'),origin+'/#url=')
   await ios.click('#finishSetup')
   await ios.goto(origin+'/#url='+encodeURIComponent('https://www.instagram.com/reel/abcdefghi/?tracking=secret'))
   await ios.waitForSelector('#feedback.error')
-  assert.deepEqual(requests,[])
+  assert.deepEqual(requests,['https://www.instagram.com/reel/abcdefghi/'])
   assert.equal(await ios.innerText('#total'),'0 links eaten')
   await ios.close()
+  await checkSources(browser,origin,image)
   assert.deepEqual(errors,[])
   console.log('Passed UI, CORS allowed/blocked, invalid media, share URL, JPEG, offline MP4/MP3 and 144p export, Android share target and iOS setup checks.')
 }finally{

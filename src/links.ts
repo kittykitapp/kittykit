@@ -1,12 +1,6 @@
-// Identify social pages without fetching them. Strip fragments,
-// tracking parameters and any extra text supplied by the share sheet.
+// Normalize recognized post links before the browser contacts the publisher.
 export type Platform = 'Instagram' | 'YouTube' | 'TikTok'
 export type Post = { platform: Platform; url: string; id: string; short?: boolean }
-
-
-export function social(host: string) {
-  return /(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|instagram\.com|instagr\.am|tiktok\.com)$/i.test(host)
-}
 
 export function publicPost(input: string): Post | undefined {
   let source: URL

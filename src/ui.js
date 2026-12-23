@@ -22,7 +22,7 @@ $('#clear').onclick = () => {
   for (const name in counters) counters[name] = 0
   try { localStorage.removeItem(key) } catch {}
   report()
-
+  $('#clear').textContent='Count reset'
 }
 function show(title, body){
   $('dialog h3').textContent = title
@@ -48,11 +48,14 @@ picker.onchange = () => {
 }
 const pages = {
   terms:['Terms','Only save content you have permission to use. Keep the original until you’ve checked your copy.'],
-  about:['About KittyKit','A small tool for opening a link or file, previewing it and saving a copy on your device. Open a direct media link or tap + to choose a file.']
+  about:['About KittyKit','Paste a link or tap + to open a file. Preview it, choose a format and download your copy. Everything runs in this browser.']
 }
 document.querySelectorAll('a[href^="#"]').forEach(a => a.onclick = event => {
   event.preventDefault()
-  if(a.hash==='#privacy')$('#privacy').showModal()
+  if(a.hash==='#privacy'){
+    $('#clear').textContent='Reset count'
+    $('#privacy').showModal()
+  }
   else show(...pages[a.hash.slice(1)])
 })
 // Count only after a file has been verified, never on form submission.
@@ -104,7 +107,7 @@ function instructions(){
   const os=/Mac/.test(platform)?'Mac':/Win/.test(platform)?'Windows':'Linux'
   if(os==='Mac' && /Safari/.test(ua)&& !/Chrome|Edg/.test(ua))return 'In Safari on Mac, choose File → Add to Dock, then click Add. This requires macOS Sonoma or later.'
   if(/Edg\//.test(ua))return 'In Edge on '+os+', open … → Apps and choose Install this site as an app, then confirm.'
-  return 'In Chrome on '+os+', open ⋮ → Cast, save, and share → Create shortcut. Name it KittyKit and select Create. You can also drag the site address to your desktop.'
+  return 'In Chrome on '+os+', open ⋮ → Cast, save, and share → Create shortcut. Name it KittyKit and select Create.'
 }
 install.onclick=async()=>{
   if(promptEvent){
@@ -117,9 +120,7 @@ install.onclick=async()=>{
     }catch(error){if(error.name==='AbortError')return}
   }
   $('#shortcut p').textContent=instructions()
-  $('#shortcut small').textContent='Availability depends on your browser and version.'
   $('#shortcut').showModal()
-  void checkShortcut?.()
 }
 $('#finishSetup').onclick=()=>$('#shortcut').close()
 const page=new URL(location.href)
@@ -127,6 +128,7 @@ if(appleMobile && page.searchParams.get('setup')==='ios'){
   page.searchParams.delete('setup')
   history.replaceState(null,'',page)
   install.click()
+  checkShortcut?.()
 }
 
 const cat = $('.perch')
@@ -409,7 +411,7 @@ form.onsubmit=async e=>{
     feedback.textContent=bonus?'High five! Eight points ♡':back
     dismissal=setTimeout(clearFeedback,3200)
   }catch(error){
-    if(!task.signal.aborted) failure=error.message
+    if(!task.signal.aborted && error.name!=='AbortError') failure=error.message
     else clearFeedback()
   }finally{
     cancel.hidden=true

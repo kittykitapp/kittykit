@@ -1,35 +1,36 @@
-import { convert, converterURL, type Output } from './media'
+import type {Format} from './media'
 
-type Progress = (percent: number, label: string) => void
-interface View {
-  progress: Progress
-  preview: (file: Output, others: string[]) => void
-  preparing: (key: string, label: string) => void
-  complete: (key: string, file: Output) => void
-  failed: (key: string, message: string) => void
-}
-
-// Reuse the local source and WASM URL, running only one encoder at a time.
-export async function prepare(file: File, signal: AbortSignal, view: View) {
+// Load the encoder only for the selected export or a file the browser can't play.
+export async function encode(file: File, target: Format | 'preview', signal: AbortSignal,
+  report: (label: string) => void, resolution?: number) {
+  const {convert, converterURL} = await import('./media')
   signal.throwIfAborted()
   const wasm = await converterURL(signal)
   try {
-    const first = await convert({file}, 'preview', wasm, signal, view.progress)
-    signal.throwIfAborted()
-    const audio = first.format === 'mp4' && first.hasAudio
-    view.preview(first, audio ? ['mp3'] : [])
-    if (!audio) return
-    try {
-      const output = await convert({file}, 'mp3', wasm, signal, (pct, label) => {
-        if (!signal.aborted) view.preparing('mp3', pct > 0 && pct < 100 ? pct + '%' : label)
-      })
-      signal.throwIfAborted()
-      view.complete('mp3', output)
-    } catch (error) {
-      signal.throwIfAborted()
-      view.failed('mp3', error instanceof Error ? error.message : 'Couldn’t prepare the soundtrack.')
-    }
+    return await convert({file, resolution}, target, wasm, signal, (pct, label) => {
+      if (!signal.aborted) report(label + (pct > 0 ? ' ' + pct + '%' : '…'))
+    })
   } finally {
     if (wasm.startsWith('blob:')) URL.revokeObjectURL(wasm)
   }
+}
+
+export async function imageCopy(img: HTMLImageElement, name: string, format: string, signal: AbortSignal) {
+  await img.decode()
+  signal.throwIfAborted()
+  if (img.naturalWidth * img.naturalHeight > 32_000_000) throw Error('This image is too large to convert here.')
+  const canvas = document.createElement('canvas')
+  canvas.width = img.naturalWidth
+  canvas.height = img.naturalHeight
+  const ctx = canvas.getContext('2d')!
+  if (format === 'jpeg') {
+    ctx.fillStyle = 'white'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+  }
+  ctx.drawImage(img, 0, 0)
+  const type = 'image/' + format
+  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, type, .93))
+  signal.throwIfAborted()
+  if (!blob || blob.type !== type) throw Error('This browser can’t make that format. Choose another one.')
+  return {blob, name: name.replace(/\.[^.]+$/, '') + '.' + format}
 }
