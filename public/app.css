@@ -548,7 +548,6 @@ body:has(.cinema.wide){overflow:hidden}
 @container(max-width:350px){.offer-actions:has(#edition:not([hidden])){grid-template-columns:1fr}}
 
 /* Optional direct track handoff. The normal player takes over after the join. */
-#offer:has(#pair:not([hidden])) .offer-actions{display:none}
 #pair{max-width:480px;margin:20px auto 0}
 #pair p{margin:0 auto 13px;font:var(--copy);text-wrap:balance}
 #pair strong{color:var(--ivory)}
@@ -576,3 +575,22 @@ body:has(.cinema.wide){overflow:hidden}
 #pairDrop.busy:before{content:'';mask:url(art/pad.svg) center/contain no-repeat;background:var(--lime)}
 @media(prefers-reduced-motion:no-preference){#pairDrop.busy:before{animation:chomp .38s infinite alternate}}
 @container(max-width:465px){.tracks small{width:100%}.tracks a{row-gap:3px}#pair p{font-size:14px}}
+
+/* Only play the selected tracks after a preview gesture. */
+#media .post-play{
+  display:grid;place-items:center;position:relative;isolation:isolate;width:100%;aspect-ratio:16/8;
+  color:var(--ink);background:linear-gradient(140deg,#654267,#191823);
+  border-radius:15px;overflow:hidden;text-decoration:none
+}
+.post-play img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;filter:brightness(.76)}
+.post-play span{display:flex;align-items:center;gap:9px;background:var(--pink);padding:13px 20px;
+  font:600 16px var(--ui);border-radius:24px;box-shadow:inset 0 2px #ffffff66,0 4px #a91772,0 7px 20px #16091d70}
+.post-play span:before{content:'';border:7px solid transparent;border-right:0;border-left:11px solid currentColor}
+.post-play:is(:hover,:focus-visible) span{background:#ff80d3;translate:0 -2px}
+.post-play:focus-visible{outline:3px solid white;outline-offset:-4px}
+#media:has(.post-play)+#offer{padding-top:15px}
+#offer:has(#saveAsset[aria-expanded]) .offer-actions{display:flex;flex-wrap:wrap;gap:14px}
+#offer:has(#saveAsset[aria-expanded]) :is(#edition,#saveAsset){width:auto;min-width:126px}
+#saveAsset[aria-expanded=true]{box-shadow:inset 0 2px 4px #526b1466;transform:translateY(2px)}
+.tracks:has(#videoTrack[hidden]){grid-template-columns:1fr}
+#offer button:disabled{opacity:.68;cursor:progress}

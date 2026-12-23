@@ -229,7 +229,6 @@ async function download(post, choice, folder, signal, { quality, exact, preview 
 
 async function source(request, response, direct) {
   const data = await readPost(request)
-  if (direct && data.post.platform !== 'YouTube') throw new RequestError(422, 'This test supports public YouTube posts only.')
   if (busy.size >= 2) throw new RequestError(429, 'Two downloads are already running. Try again shortly.')
   const controller = new AbortController()
   busy.add(controller)
@@ -239,6 +238,10 @@ async function source(request, response, direct) {
   try {
     const post = await expand(data.post, signal)
     if(request.url==='/api/inspect'){
+      if(direct && post.platform!=='YouTube'){
+        response.writeHead(200,{'Content-Type':'application/json'})
+        return response.end(JSON.stringify({official:true,external:post.url}))
+      }
       const details=await inspectPost(executable,post,AbortSignal.any([signal,AbortSignal.timeout(25000)]),limit,direct)
       if(direct && !details)throw new RequestError(422,'No compatible files for direct saving.','no_pair')
       if(!details)throw new RequestError(422,post.platform+' didn’t share details for this post. Try opening it at the source.')

@@ -11,6 +11,7 @@ import {elapsed, failureReason, finish, formatFields, mediaContext, pageView, tr
 import {publicPost} from './links'
 import {countLink} from './counter'
 import {presentPair, clearPair} from './pair'
+import {postPreview} from './post-preview'
 import {limit} from './source'
 
 const panel = document.getElementById('local')!
@@ -167,7 +168,7 @@ function present(listing:Listing,signal:AbortSignal,load:(save:boolean)=>void,re
   const update=()=>{
     const item=current()
     document.getElementById('assetDetails')!.textContent=[
-      listing.author,duration?clock(duration):'',listing.pair ? listing.pair.height+'p' : '',choices.length===1?item?.label:'',
+      listing.author,duration?clock(duration):'',choices.length===1?item?.label:'',
       item?.size?(item.estimated?'≈ ':'')+sizeLabel(item.size):'',
     ].filter(Boolean).join('  ·  ')
     offerStatus.textContent=''
@@ -176,6 +177,7 @@ function present(listing:Listing,signal:AbortSignal,load:(save:boolean)=>void,re
   document.getElementById('edition')!.hidden=choices.length<2
   edition.onChange=()=>{update();track('format_select',{output_format:current()?.label.startsWith('M4A')?'m4a':'mp4'})}
   update()
+  openAsset.hidden=!!listing.pair
   openAsset.textContent=play||'Preview'
   openAsset.onclick=()=>{
     track('preview_tap')
@@ -202,7 +204,17 @@ function present(listing:Listing,signal:AbortSignal,load:(save:boolean)=>void,re
       record()
     }else load(true)
   }
-  if(listing.pair)presentPair(listing.pair,title,signal,file=>{
+  if(listing.note)offerStatus.textContent=listing.note
+  if(listing.source && listing.pair){
+    const source=listing.source
+    postPreview(media,source,listing.pair,signal,()=>{
+      if(!listing.pair || signal.aborted)return
+      clearOffer()
+      present({...listing,pair:undefined,external:source.url,play:'Open on '+publisher,
+        note:'Your browser couldn’t open these tracks. No file was saved.'},signal,load,record)
+    })
+  }
+  if(listing.pair)presentPair(listing.pair,title,signal,edition,file=>{
     showFile(file)
     if(file.size>limit)document.getElementById('format')!.hidden=true
     record()

@@ -26,6 +26,7 @@ export async function checkDevice(browser,origin){
   const errors=[],requests=[],external=[]
   page.on('pageerror',e=>errors.push(e.message))
   await page.route('https://**/*',route=>{
+    if(route.request().url()==='https://i.ytimg.com/vi/Abc12345678/hqdefault.jpg')return route.abort()
     external.push(route.request().url())
     return route.abort()
   })
@@ -88,17 +89,40 @@ export async function checkDevice(browser,origin){
     const showPair=async()=>{
       await page.fill('form input',url)
       await page.click('#go')
+      await page.waitForSelector('#saveAsset')
+      assert.equal(await page.isVisible('#pairDrop'),false)
+      assert.equal(await page.isVisible('.post-play'),true)
+      await page.click('#edition')
+      await page.click('#editionOptions [data-value=m4a]')
+      await page.click('#saveAsset')
+      assert.equal(await page.isVisible('#audioTrack'),true)
+      assert.equal(await page.isVisible('#videoTrack'),false)
+      assert.equal(await page.isVisible('#pairDrop'),false)
+      await page.click('#edition')
+      await page.click('#editionOptions [data-value=mp4]')
+      await page.click('#saveAsset')
       await page.waitForSelector('#pairDrop')
       assert.equal(await page.locator('#videoTrack').getAttribute('href'),videoTrack.url)
       assert.equal(await page.locator('#audioTrack').getAttribute('href'),soundTrack.url)
       assert.equal(await page.isVisible('#openAsset'),false)
-      assert.equal(await page.isVisible('#saveAsset'),false)
+      assert.equal(await page.isVisible('#saveAsset'),true)
     }
     const local=[
       {name:'audio.mp4',mimeType:'video/mp4',buffer:Buffer.from(await sound.arrayBuffer())},
       {name:'video.mp4',mimeType:'video/mp4',buffer:Buffer.from(await picture.arrayBuffer())},
     ]
+    let streams=0
+    await page.route('https://source.googlevideo.com/**',route=>{
+      const audio=route.request().url()===soundTrack.url
+      streams++
+      return route.fulfill({contentType:audio?'audio/mp4':'video/mp4',body:local[audio?0:1].buffer})
+    })
     await showPair()
+    assert.equal(streams,0)
+    await page.click('.post-play')
+    await page.waitForFunction(()=>document.querySelector('#media video')?.currentTime>0.05)
+    assert(streams>=2)
+    assert.equal(await page.locator('#media iframe').count(),0)
     await page.setInputFiles('#pairFiles',[local[0]])
     assert.match(await page.innerText('#offerStatus'),/both complete files/)
     await page.setInputFiles('#pairFiles',local)
@@ -110,6 +134,15 @@ export async function checkDevice(browser,origin){
     await page.setInputFiles('#pairFiles',local)
     await page.waitForSelector('#download[download="A sample.mp4"]')
     await page.waitForFunction(()=>document.querySelector('video')?.videoHeight===180)
+    assert.equal(await page.locator('#pair a[href]').count(),0)
+    await page.click('#done')
+    await page.waitForURL(origin+'/')
+    await showPair()
+    await page.click('#edition')
+    await page.click('#editionOptions [data-value=mp3]')
+    await page.click('#saveAsset')
+    await page.setInputFiles('#pairFiles',[local[0]])
+    await page.waitForSelector('#download[download="A sample.mp3"]')
     assert.equal(await page.locator('#pair a[href]').count(),0)
     assert.equal(requests.length,2)
     console.log('Passed metadata-only track links, wrong-file recovery, cancellation, cleanup and a local MP4 join.')

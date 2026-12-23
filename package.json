@@ -26,6 +26,7 @@
     "sirv": "^3.0.2"
   },
   "devDependencies": {
+    "@4thel00z/ytdown": "0.6.0",
     "playwright": "^1.66.1",
     "qrcode": "^1.5.4",
     "sharp": "^0.35.6",

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import { join, relative } from 'node:path'
 
-const root = 'dist/'
+const root = process.argv[2]==='trial' ? 'output/edge/site/' : 'dist/'
 // Compress FFmpeg for download and offline caching. The browser expands it on demand.
 for (const name of await readdir(root + 'assets')) {
   if (!/^ffmpeg-core-.*\.wasm$/.test(name)) continue

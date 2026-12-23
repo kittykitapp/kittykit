@@ -60,8 +60,13 @@ window.openKittyAsset=async(link,signal,progress)=>{
     throw error
   }
 }
-setupAnalytics()
-const portable = import.meta.env.MODE === 'standalone' || import.meta.env.MODE === 'design-kit'
+if(import.meta.env.MODE==='trial'){
+  document.querySelector('#privacy p')!.append(' The preview counter lasts for this tab.')
+  if(import.meta.env.VITE_SAMPLE_RESOLVER==='enabled'){
+    document.querySelector('#privacy p')!.append(' The Airrack test checks one fixed video through Cloudflare.')
+  }
+}else setupAnalytics()
+const portable = import.meta.env.MODE==='trial' || import.meta.env.MODE === 'standalone' || import.meta.env.MODE === 'design-kit'
 const localPreview = ['localhost','127.0.0.1'].includes(location.hostname) && location.pathname.startsWith('/preview/')
 if(import.meta.env.PROD && !localPreview && !portable && 'serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').catch(()=>window.kittyWarn('Sharing isn’t available. Reopen KittyKit online.'))
