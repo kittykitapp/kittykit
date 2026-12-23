@@ -1,6 +1,6 @@
 import {track} from './analytics'
 // The counter has no access to the source link, media bytes or file names.
-const study = import.meta.env.MODE === 'design-kit'
+const study = import.meta.env.MODE === 'design-kit' || import.meta.env.MODE === 'standalone'
 const total = document.getElementById('total')!
 let live: EventSource | undefined
 let latest = -1
@@ -32,7 +32,7 @@ window.addEventListener('pagehide',stop)
 window.addEventListener('pageshow',listen)
 document.addEventListener('visibilitychange',listen)
 if (study) {
-  total.title = 'Links opened in this preview'
+  total.title = 'Links opened in this tab'
   report(0)
 } else listen()
 

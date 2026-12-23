@@ -76,7 +76,7 @@ window.addEventListener('beforeinstallprompt',event=>{
   promptEvent=event
 })
 function instructions(){
-  if(location.protocol==='file:')return 'Open the KittyKit web app to add a shortcut. This file is the standalone design preview.'
+  if(location.protocol==='file:')return 'Bookmark this file to open KittyKit again. On Mac, press ⌘D. On Windows or Linux, press Ctrl+D.'
   const ua=navigator.userAgent
   const platform=navigator.userAgentData?.platform||navigator.platform
   const ios=/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(platform)&&navigator.maxTouchPoints>1)

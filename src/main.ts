@@ -61,8 +61,9 @@ window.openKittyAsset=async(link,signal,progress)=>{
   }
 }
 setupAnalytics()
+const portable = import.meta.env.MODE === 'standalone' || import.meta.env.MODE === 'design-kit'
 const localPreview = ['localhost','127.0.0.1'].includes(location.hostname) && location.pathname.startsWith('/preview/')
-if(import.meta.env.PROD && !localPreview && import.meta.env.MODE !== 'design-kit' && 'serviceWorker' in navigator){
+if(import.meta.env.PROD && !localPreview && !portable && 'serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').catch(()=>window.kittyWarn('Sharing isn’t available. Reopen KittyKit online.'))
 }
 async function readShare(){
@@ -81,7 +82,7 @@ async function readShare(){
     await openLink(data.link)
   }catch(error){window.kittyWarn((error as Error).message)}
 }
-if (import.meta.env.MODE !== 'design-kit') {
+if (!portable) {
   void readShare()
   window.addEventListener('hashchange',readShare)
 }

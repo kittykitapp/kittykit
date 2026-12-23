@@ -6,8 +6,11 @@ KittyKit previews and converts files on your device. Use Node 22.13+ and run `np
 | --- | --- |
 | `npm run build && npm start` | Your browser reads files and pages that allow it. The local JavaScript process serves the app and counter. |
 | `npm run laptop` | The same UI also uses a local process for supported public posts. Requires Python 3 with the `python3` command. |
+| `npm run standalone` | Open `output/KittyKit.html` directly in a desktop browser. After the build, the file runs without Node or a local server. |
 
-Open [KittyKit](http://localhost:8790/) or [the uncached review page](http://localhost:8790/preview/). The files in `dist/` also work on static HTTPS hosting without the counter or local helper.
+For either server command, open [KittyKit](http://localhost:8790/) or [the uncached review page](http://localhost:8790/preview/). The files in `dist/` also work on static HTTPS hosting without the counter or local helper.
+
+The standalone file includes the artwork and FFmpeg.wasm. Tap **+** to open a local file and convert it offline. This edition counts links until reload and has no analytics, share target or yt-dlp process. Pasted URLs still use the network and depend on the source allowing browser access. For example, YouTube can return a title and creator without granting access to the video. The same 256 MiB conversion limit applies, and the standalone worker uses extra memory for the input.
 
 ![KittyKit desktop](docs/desktop.png)
 
@@ -57,6 +60,8 @@ Install from Android Chrome and launch once online. Compatible apps can use the 
 The app takes a shared file first. For links it checks the URL, text and title fields in that order. It opens the download page while checking details, including for links without extensions. Only the page name enters app history. An Android share is read once from a temporary on-device inbox. The iPhone Shortcut sends the URL in a fragment so it stays out of HTTP requests to KittyKit. A post URL is different from sharing the actual file. When a publisher blocks access, the page explains why no download is available.
 
 ## Browser tests
+
+To test the standalone file, run `npx playwright install chromium firefox webkit`, `npm run standalone` and `node scripts/check-standalone.mjs chromium firefox webkit`. The test opens the HTML from disk with networking disabled, checks saved JPEG, MP3 and 144p MP4 files and fails on external requests.
 
 Run `npx playwright install chromium` and `npm run test:web`. The suite serves identical public bytes with and without cross-origin permission. It uses generated two-part video streams, simulated provider responses and an inert page with tracking traps to test discovery, selection, cancellation and rejection. It also checks offline conversion, a JPEG download, the iOS setup screen and an Android-style POST. Generated picture and sound tracks cover local retrieval, merging, audio reuse, quality selection and export. The analytics check intercepts the tag request and verifies consent, fields and opt-out. No third-party site or physical phone is required.
 

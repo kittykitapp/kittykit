@@ -27,7 +27,7 @@ const invalidMedia = 'Couldn’t read this media. Try another video link.'
 class MediaError extends Error {}
 
 export async function converterURL(signal: AbortSignal) {
-  if (!import.meta.env.PROD) return wasmURL
+  if (!import.meta.env.PROD || import.meta.env.MODE === 'standalone') return wasmURL
   const compressed = await fetch(wasmURL + '.bin', { signal })
   if (!compressed.ok || !compressed.body) throw Error('Converter unavailable')
   const bytes = compressed.body.pipeThrough(new DecompressionStream('gzip'))
@@ -95,7 +95,9 @@ export async function convert(
   // Aborting an individual ffmpeg message leaves the encoder running. End the
   // worker itself to stop it immediately and release the whole virtual disk.
   signal.addEventListener('abort', ffmpeg.terminate, { once: true })
-  let failure = 'Couldn’t load the local converter. Reopen KittyKit while online and try again.'
+  let failure = import.meta.env.MODE === 'standalone'
+    ? 'Couldn’t load the built-in converter. Reopen KittyKit in a current browser and try again.'
+    : 'Couldn’t load the local converter. Reopen KittyKit while online and try again.'
   const loadTimeout = setTimeout(ffmpeg.terminate, 120_000)
   try {
     progress(-1, 'Loading converter')
@@ -106,7 +108,16 @@ export async function convert(
     const blobs = [{ name: 'source', data: file }]
     if (audioFile) blobs.push({name:'audio',data:audioFile})
     await ffmpeg.createDir('/input')
-    await ffmpeg.mount(FFFSType.WORKERFS, { blobs }, '/input')
+    if (import.meta.env.MODE === 'standalone') {
+      // WORKERFS uses FileReaderSync, which can fail across file:// origins.
+      for (const { name, data } of blobs) {
+        const buffer = await data.arrayBuffer()
+        signal.throwIfAborted()
+        await ffmpeg.writeFile('/input/' + name, new Uint8Array(buffer))
+      }
+    } else {
+      await ffmpeg.mount(FFFSType.WORKERFS, { blobs }, '/input')
+    }
     const streams = await tracks(ffmpeg, input, 'tracks.json')
     const picture = streams.find(track => track.codec_type === 'video' && !track.disposition?.attached_pic)
     const format = target === 'preview' ? (picture ? 'mp4' : 'mp3') : target
