@@ -1,0 +1,20 @@
+KittyKat includes code and assets from the following projects.
+
+Web and Android
+- DM Sans and Jersey 10, SIL OFL 1.1. See dm-sans.txt and jersey-10.txt.
+- Lucide and Feather icons, ISC and MIT. See lucide.txt.
+
+Web converter
+- FFmpeg.wasm wrapper 0.12.15, MIT. See ffmpeg-wasm.txt.
+- @ffmpeg/core 0.12.10 single-thread build, GPL-2.0-or-later.
+  See ffmpeg-core.txt and https://github.com/ffmpegwasm/ffmpeg.wasm
+
+Android converter
+- youtubedl-android 0.18.1 and the bundled FFmpeg build.
+  See youtubedl-android.txt and https://github.com/yausername/youtubedl-android/tree/0.18.1
+- yt-dlp 2026.12.12. See yt-dlp.txt and https://github.com/yt-dlp/yt-dlp/tree/2026.12.12
+  For additional licenses for embedded packages, see the third-party license
+  section of the upstream release.
+- AndroidX WebKit and OkHttp, Apache License 2.0.
+  https://android.googlesource.com/platform/frameworks/support/
+  https://github.com/square/okhttp

@@ -1,0 +1,33 @@
+{
+  "name": "riff-local",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build && node scripts/cache.mjs",
+    "build:laptop": "npm run typecheck && vite build --mode laptop --outDir dist-laptop && node scripts/cache.mjs dist-laptop",
+    "laptop": "npm run build:laptop && node --experimental-strip-types scripts/laptop.mjs",
+    "preview": "vite preview --host 127.0.0.1",
+    "android": "npm run build && node scripts/android.mjs",
+    "worker": "npm run build && wrangler dev --local --ip 127.0.0.1 --port 8787",
+    "worker:check": "npm run build && wrangler deploy --dry-run",
+    "worker:deploy": "npm run build && wrangler deploy",
+    "phone": "node scripts/phone.mjs"
+  },
+  "dependencies": {
+    "@ffmpeg/core": "^0.12.10",
+    "@ffmpeg/ffmpeg": "^0.12.15",
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource/jersey-10": "^5.3.1",
+    "lucide": "^1.94.0"
+  },
+  "devDependencies": {
+    "qrcode": "^1.5.4",
+    "sharp": "^0.35.6",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.4",
+    "wrangler": "^4.177.0"
+  }
+}

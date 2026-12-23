@@ -1,0 +1,29 @@
+{
+  "name": "KittyKat",
+  "short_name": "KittyKat",
+  "description": "Convert video and audio into MP4 or MP3 on your device.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#210739",
+  "theme_color": "#210739",
+  "icons": [
+    { "src": "icon-kittykat-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-kittykat-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-kittykat-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "share_target": {
+    "action": "./receive",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        { "name": "media", "accept": ["video/*", "audio/*"] }
+      ]
+    }
+  }
+}

@@ -1,0 +1,55 @@
+const version = 'riff-static-__VERSION__'
+const assets = __FILES__
+const root = self.registration.scope
+const receive = new URL('receive', root).href
+const index = new URL('index.html', root).href
+const cached = new Set(assets.map(path => new URL(path, root).href))
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(version).then(cache =>
+    cache.addAll([...cached].map(url => new Request(url, { cache: 'reload' })))))
+})
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) {
+      if (key.startsWith('riff-static-') && key !== version) await caches.delete(key)
+    }
+    await self.clients.claim()
+  })())
+})
+
+// Only a random token goes in the navigation. The app reads the share once
+// and prepares the preview. Shared files stay on the device.
+async function acceptShare(request) {
+  const target = new URL(root)
+  try {
+    const fields = await request.formData()
+    const file = fields.get('media')
+    const body = file instanceof File ? file : JSON.stringify(
+      ['url', 'text', 'title'].map(field => String(fields.get(field) || '').slice(0, 16384)))
+    const headers = { 'X-Riff-Time': String(Date.now()) }
+    if (file instanceof File) headers['X-Riff-File'] = encodeURIComponent(file.name || 'Shared media')
+    const cache = await caches.open('riff-inbox')
+    const id = crypto.randomUUID()
+    await cache.put(new URL('inbox/' + id, root), new Response(body, { headers }))
+    target.searchParams.set('share', id)
+  } catch {
+    target.searchParams.set('share', 'failed')
+  }
+  return Response.redirect(target.href, 303)
+}
+
+self.addEventListener('fetch', event => {
+  const { request } = event
+  if (request.method === 'POST' && request.url === receive) {
+    event.respondWith(acceptShare(request))
+    return
+  }
+  if (request.method !== 'GET') return
+  const url = new URL(request.url)
+  url.search = ''
+  const asset = url.href === index ? root : url.href
+  if (!cached.has(asset)) return
+  event.respondWith(caches.open(version).then(async cache => (await cache.match(asset)) || fetch(request)))
+})
