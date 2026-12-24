@@ -8,7 +8,8 @@ import {encode, imageCopy} from './prepare'
 import type {Output} from './media'
 import type {Variants} from './device'
 import {elapsed, failureReason, finish, formatFields, mediaContext, pageView, track} from './analytics'
-import {publicPost} from './links'
+import {publicPost,type Post} from './links'
+import {inBrowser,sites} from './routes'
 import {countLink} from './counter'
 import {presentPair, clearPair} from './pair'
 import {postPreview} from './post-preview'
@@ -28,6 +29,9 @@ function clearStarted() {
   downloadLabel.textContent = 'Download'
 }
 const status = document.getElementById('converting')!
+const credit = document.createElement('p')
+credit.id='sourceCredit'
+status.before(credit)
 const making = document.getElementById('making')!
 const picker = document.querySelector<HTMLInputElement>('#picker')!
 const urls: string[] = []
@@ -50,6 +54,7 @@ function stopExport() {
   exportURL = ''
 }
 function reset() {
+  credit.textContent=''
   clearOffer()
   viewing.abort()
   viewing = new AbortController()
@@ -132,6 +137,8 @@ function clearOffer(){
   clearPair()
   offer.hidden=true
   edition.clear()
+  offer.classList.remove('source-offer')
+  saveAsset.textContent='Download'
   openAsset.onclick=saveAsset.onclick=null
   offerStatus.textContent=''
   for(const id of ['assetTitle','publisher','assetDetails'])document.getElementById(id)!.textContent=''
@@ -224,13 +231,28 @@ function present(listing:Listing,signal:AbortSignal,load:(save:boolean)=>void,re
   if(listing.post && choices.length)record()
 }
 
+function sourceOffer(post:Post,find:()=>void){
+  const names=inBrowser(post).map(site=>sites[site].label)
+  offer.classList.add('source-offer')
+  document.getElementById('publisher')!.textContent=post.platform+' · '+post.id
+  document.getElementById('assetTitle')!.textContent='Preview this post?'
+  document.getElementById('assetDetails')!.textContent='KittyKit will share the public post link with '+(names.length===1?'Cloudflare and ':'')+names.join(' and ')+
+    (names.length>1?', one at a time.':'.')+' Only continue if you have permission to save it.'
+  document.getElementById('edition')!.hidden=openAsset.hidden=true
+  saveAsset.hidden=false
+  saveAsset.textContent='Find & Preview'
+  saveAsset.onclick=find
+  offer.hidden=false
+}
+
 // Only metadata is requested until the person chooses an action.
 export async function openLink(link:string,chase?:()=>void|(()=>void)){
   const url=new URL(link)
   if (!['https:','http:'].includes(url.protocol) || url.username || url.password) {
     throw Error('Share a public link without login details.')
   }
-  const publisher=publicPost(link)?.platform || url.hostname.replace(/^www\./,'')
+  const post=publicPost(link)
+  const publisher=post?.platform || url.hostname.replace(/^www\./,'')
   reset()
   const {signal}=job
   const card=document.createElement('div')
@@ -290,6 +312,29 @@ export async function openLink(link:string,chase?:()=>void|(()=>void)){
       else void media.querySelector<HTMLMediaElement>('video,audio')?.play().catch(()=>{})
     }catch(error){fail(error)}
     finally{stop()}
+  }
+  if(import.meta.env.MODE==='trial' && import.meta.env.VITE_SOURCE_ROUTER==='enabled' && post && inBrowser(post).length){
+    openPanel()
+    sourceOffer(post,async()=>{
+      if(signal.aborted||offer.hidden)return
+      clearOffer()
+      const stop=pending('Finding your file…','Checking sources…')
+      signal.addEventListener('abort',stop,{once:true})
+      const deadline=AbortSignal.timeout(150000)
+      try{
+        const {routePost}=await import('./source-router')
+        const result=await routePost(post,AbortSignal.any([signal,deadline]),text=>{
+          if(!signal.aborted)message.textContent=text
+        })
+        signal.throwIfAborted()
+        showFile(result.file)
+        credit.textContent=post.platform+' · Found via '+result.source
+        record()
+      }catch(error){
+        fail(deadline.aborted?Error('This is taking too long. Try again later.'):error)
+      }finally{stop()}
+    })
+    return
   }
   const stop=pending('Checking '+publisher+'…','Looking up file details…')
   openPanel()

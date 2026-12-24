@@ -11,8 +11,10 @@
     "preview": "npm start",
     "start": "node scripts/serve.mjs",
     "direct": "npm run build && node --experimental-strip-types scripts/serve.mjs --direct",
+    "router": "npm run typecheck && node trial/build.mjs --router && node --experimental-strip-types trial/serve.mjs",
     "laptop": "npm run build && node --experimental-strip-types scripts/serve.mjs --laptop",
     "icons": "node scripts/icons.mjs",
+    "test:router": "npm run typecheck && node trial/build.mjs --router && node --experimental-strip-types trial/check.mjs",
     "test:web": "npm run build && node scripts/check-count.mjs && node scripts/check-web.mjs && node scripts/check-analytics.mjs"
   },
   "dependencies": {

@@ -2,7 +2,9 @@ import './ui.js'
 import {incoming, shortcutInput} from './platform'
 import {begin,setupAnalytics,track} from './analytics'
 import {encode} from './prepare'
-import {kindOf} from './files'
+import {validate} from './validate'
+import {publicPost} from './links'
+import {inBrowser} from './routes'
 import {openLink,showFile} from './preview'
 import type {Output} from './media'
 import {onDevice,type Variants} from './device'
@@ -15,25 +17,6 @@ declare global {
   }
 }
 window.openKittyFile=showFile
-async function validate(file:File,signal:AbortSignal){
-  const kind=kindOf(file)
-  if(!file.size)throw Error('That file is empty.')
-  if(!['image','audio','video'].includes(kind))return
-  const player=document.createElement(kind==='image'?'img':kind==='audio'?'audio':'video')
-  signal.throwIfAborted()
-  const url=URL.createObjectURL(file)
-  try{
-    await new Promise<void>((resolve,reject)=>{
-      const fail=()=>reject(Error('That file won’t open. Try another link.'))
-      const ready=()=>{ signal.removeEventListener('abort', fail); resolve() }
-      signal.addEventListener('abort',fail,{once:true})
-      player.onerror=()=>{signal.removeEventListener('abort',fail);fail()}
-      if(player instanceof HTMLImageElement)player.onload=ready
-      else player.onloadedmetadata=ready
-      player.src=url
-    })
-  }finally{player.removeAttribute('src');URL.revokeObjectURL(url)}
-}
 window.openKittyAsset=async(link,signal,progress)=>{
   const {download}=await import('./retrieve')
   const timeout=AbortSignal.timeout(180000)
@@ -62,6 +45,11 @@ window.openKittyAsset=async(link,signal,progress)=>{
 }
 if(import.meta.env.MODE==='trial'){
   document.querySelector('#privacy p')!.append(' The preview counter lasts for this tab.')
+  if(import.meta.env.VITE_SOURCE_ROUTER==='enabled'){
+    document.querySelector('#privacy p')!.append(' Find & Preview sends the public post path to KittyKit on Cloudflare and up to two named sites. Your browser requests the file from the media host. These services may log requests. Only use public posts you have permission to save.')
+    const footer=document.querySelector('.privacy-note')!
+    footer.lastChild!.textContent='Local File Processing'
+  }
   if(import.meta.env.VITE_SAMPLE_RESOLVER==='enabled'){
     document.querySelector('#privacy p')!.append(' The Airrack test checks one fixed video through Cloudflare.')
   }
@@ -90,4 +78,18 @@ async function readShare(){
 if (!portable) {
   void readShare()
   window.addEventListener('hashchange',readShare)
+}
+
+// Source trial links can reach the consent screen, never a fetch or a save.
+if(import.meta.env.MODE==='trial' && import.meta.env.VITE_SOURCE_ROUTER==='enabled'){
+  function readPostFragment(){
+    if(!location.hash.startsWith('#url='))return
+    const raw=new URLSearchParams(location.hash.slice(1)).get('url')
+    history.replaceState(null,'',location.pathname)
+    const post=raw && publicPost(raw)
+    if(post && inBrowser(post).length)void openLink(post.url)
+    else window.kittyWarn('Try a full public post link.')
+  }
+  readPostFragment()
+  window.addEventListener('hashchange',readPostFragment)
 }
