@@ -53,6 +53,10 @@ if(import.meta.env.MODE==='trial'){
   if(import.meta.env.VITE_SAMPLE_RESOLVER==='enabled'){
     document.querySelector('#privacy p')!.append(' The Airrack test checks one fixed video through Cloudflare.')
   }
+  if(import.meta.env.VITE_HANDOFF_MODE){
+    document.querySelector('.privacy-note')!.lastChild!.textContent='Local File Processing'
+    document.querySelector('#privacy p')!.append(' The file handoff test contacts the named site only after you choose to connect. That site can see your IP address. A compatible site also receives the public link you approved.')
+  }
 }else setupAnalytics()
 const portable = import.meta.env.MODE==='trial' || import.meta.env.MODE === 'standalone' || import.meta.env.MODE === 'design-kit'
 const localPreview = ['localhost','127.0.0.1'].includes(location.hostname) && location.pathname.startsWith('/preview/')
@@ -78,6 +82,16 @@ async function readShare(){
 if (!portable) {
   void readShare()
   window.addEventListener('hashchange',readShare)
+}
+
+if(import.meta.env.MODE==='trial' && import.meta.env.VITE_HANDOFF_MODE==='demo'){
+  const readDemo=()=>{
+    if(location.hash!=='#handoff')return
+    history.replaceState(null,'',location.pathname)
+    void openLink(new URL('/watch/kitty',import.meta.env.VITE_HANDOFF_FRAME).href)
+  }
+  readDemo()
+  window.addEventListener('hashchange',readDemo)
 }
 
 // Source trial links can reach the consent screen, never a fetch or a save.

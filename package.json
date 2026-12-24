@@ -14,6 +14,7 @@
     "router": "npm run typecheck && node trial/build.mjs --router && node --experimental-strip-types trial/serve.mjs",
     "laptop": "npm run build && node --experimental-strip-types scripts/serve.mjs --laptop",
     "icons": "node scripts/icons.mjs",
+    "test:handoff": "npm run typecheck && node trial/bridge/demo.mjs && node trial/bridge/check-operator.mjs && node trial/build.mjs --handoff && node trial/bridge/check.mjs",
     "test:router": "npm run typecheck && node trial/build.mjs --router && node --experimental-strip-types trial/check.mjs",
     "test:web": "npm run build && node scripts/check-count.mjs && node scripts/check-web.mjs && node scripts/check-analytics.mjs"
   },

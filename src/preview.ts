@@ -138,10 +138,48 @@ function clearOffer(){
   offer.hidden=true
   edition.clear()
   offer.classList.remove('source-offer')
+  saveAsset.disabled=false
   saveAsset.textContent='Download'
   openAsset.onclick=saveAsset.onclick=null
   offerStatus.textContent=''
   for(const id of ['assetTitle','publisher','assetDetails'])document.getElementById(id)!.textContent=''
+}
+
+function handoffOffer(link:string,signal:AbortSignal,record:()=>void){
+  const demo=import.meta.env.VITE_HANDOFF_MODE==='demo'
+  const host=new URL(import.meta.env.VITE_HANDOFF_FRAME).host
+  const action=demo?'Preview Clip':'Connect'
+  openPanel()
+  offer.classList.add('source-offer')
+  document.getElementById('publisher')!.textContent=demo?'KittyKit demo':host
+  document.getElementById('assetTitle')!.textContent=demo?'Catch Kitty in motion':'Share this link with '+host+'?'
+  document.getElementById('assetDetails')!.textContent=demo?
+    'A second KittyKit site will send a short, silent video straight to this tab.':
+    'Kitty will check the connection first. Only compatible sites receive your public YouTube link.'
+  document.getElementById('edition')!.hidden=openAsset.hidden=true
+  saveAsset.hidden=false
+  saveAsset.textContent=action
+  offer.hidden=false
+  saveAsset.onclick=async()=>{
+    if(signal.aborted||saveAsset.disabled)return
+    saveAsset.disabled=true
+    saveAsset.textContent='Connecting…'
+    offerStatus.textContent=''
+    try{
+      const {receive,provider}=await import('../trial/bridge/client')
+      const file=await receive(link,signal,text=>{saveAsset.textContent=text})
+      signal.throwIfAborted()
+      showFile(file)
+      credit.textContent=demo?'KittyKit demo · Received from a second site':'Received from '+provider
+      if(!demo)record()
+    }catch(error){
+      if(signal.aborted)return
+      saveAsset.disabled=false
+      saveAsset.textContent='Try Again'
+      offerStatus.textContent=error instanceof Error && !(error instanceof DOMException) && !(error instanceof TypeError)
+        ?error.message:'I couldn’t open that video. Try again.'
+    }
+  }
 }
 
 // A native download streams to the browser's download manager. This hidden
@@ -312,6 +350,13 @@ export async function openLink(link:string,chase?:()=>void|(()=>void)){
       else void media.querySelector<HTMLMediaElement>('video,audio')?.play().catch(()=>{})
     }catch(error){fail(error)}
     finally{stop()}
+  }
+  if(import.meta.env.MODE==='trial' && import.meta.env.VITE_HANDOFF_MODE){
+    const demo=import.meta.env.VITE_HANDOFF_MODE==='demo'
+    if(demo && url.href===new URL('/watch/kitty',import.meta.env.VITE_HANDOFF_FRAME).href){
+      return handoffOffer(url.href,signal,record)
+    }
+    if(!demo && post?.platform==='YouTube')return handoffOffer(post.url,signal,record)
   }
   if(import.meta.env.MODE==='trial' && import.meta.env.VITE_SOURCE_ROUTER==='enabled' && post && inBrowser(post).length){
     openPanel()
