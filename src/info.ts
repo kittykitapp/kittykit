@@ -7,6 +7,8 @@ const name = document.getElementById('name')!
 const rows = details.querySelector('dl')!
 const size = document.getElementById('size')!
 const media = document.getElementById('media')!
+let sourceLabel=''
+export function sourceInfo(label:string){sourceLabel=label}
 let selected: {url:string, type:string, bytes:number} | undefined
 let probe: HTMLMediaElement | undefined
 
@@ -35,6 +37,7 @@ function fill() {
   rows.replaceChildren()
   const {url,type,bytes} = selected
   const ext = extension(name.textContent || '').toUpperCase()
+  if(sourceLabel)row('Source',sourceLabel)
   row('Format',ext || type || 'File')
   if (ext && type && type !== 'application/octet-stream') row('MIME type',type)
   row('Size',bytes.toLocaleString()+' bytes')

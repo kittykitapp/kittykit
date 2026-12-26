@@ -46,7 +46,7 @@ function photo(item: unknown, platform:string): URL|undefined{
     const address=new URL(item.url)
     if(address.username || address.password || address.protocol!=='https:' || address.port || address.hash)return
     if(platform==='LinkedIn' && address.hostname==='media.licdn.com' && address.pathname.startsWith('/dms/image/') && address.searchParams.get('t'))return address
-    if(address.hostname!=='ffxbot-ffx-video-downloader.hf.space' || address.pathname!=='/img' || !address.searchParams.get('sig'))return
+    if(![origin,'https://ffxbot-ffx-video-downloader.hf.space'].includes(address.origin) || address.pathname!=='/img' || !address.searchParams.get('sig'))return
     const source=new URL(address.searchParams.get('u') || '')
     if(source.protocol!=='https:' || source.port || source.username || source.password)return
     if(platform==='Bluesky' && source.hostname==='cdn.bsky.app' && source.pathname.startsWith('/img/feed_fullsize/'))return address
@@ -77,6 +77,8 @@ export async function resolveFFX(post:SocialPost, signal:AbortSignal) {
   const url=post.platform==='Instagram' ? instagramPermalink(post) : post.url
   if(!url)throw Error(missing)
   const data=await lookupPost({...post,url},signal)
+  const photos=photosFor(post,data)
+  if(videoEdition && photos.length)return {urls:photos,photos:true}
   if(data?.ok!==true || data.type!=='video' || !Array.isArray(data.links))throw Error(missing)
   let video:URL|undefined
   let mp3:URL|undefined
@@ -110,7 +112,7 @@ export async function fetchPost(post:SocialPost, signal:AbortSignal, report:Repo
   throw Error(missing)
 }
 
-function choosePhoto(photos:URL[],post:SocialPost,signal:AbortSignal){
+export function choosePhoto(photos:URL[],post:SocialPost,signal:AbortSignal){
   if(photos.length===1)return photos[0]
   return choose(photos.map((url,index)=>({url,label:'Photo '+(index+1)})),new URL(post.url),signal)
 }

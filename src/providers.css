@@ -98,3 +98,59 @@
   #analyticsChoice div button:hover{filter:brightness(1.09);transform:translateY(-1px)}
 }
 #analyticsChoice div button:active{transform:translateY(1px)}
+
+/* A loop on the same peeking cat keeps her paws planted on the rim. */
+.videoMode .tool:has(.adFreeFile[aria-busy=true]) .perch::after{
+  content:'';position:absolute;pointer-events:none;inset:auto 0 0;height:24px;
+  background:radial-gradient(circle at center,#ffbce7 0 3px,#ff62bb 4px 8px,#b62c85 9px 10px,#392035 11px,transparent 12px)
+}
+.videoMode #frame{animation:none}
+.videoMode .cinema .still{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.videoMode .transferInfo{position:absolute;top:4px;right:4px;z-index:1;color:#fff9fa}
+.videoMode .transferInfo summary{list-style:none;display:grid;place-items:center;cursor:pointer;
+ width:44px;height:44px;font:600 20px var(--ui);color:#ffa4df;border-radius:50%;text-shadow:0 2px 6px #170f1c}
+.videoMode .transferInfo summary::-webkit-details-marker{display:none}
+.videoMode .transferInfo summary:hover{background:#413747}
+.videoMode .transferInfo span{position:absolute;right:4px;top:43px;max-width:65vw;width:max-content;
+ border:1px solid #686079;border-radius:14px;padding:10px 16px;background:#34303f;box-shadow:0 5px 16px #13111980}
+.videoMode #media .adFreeFile{position:relative;padding:26px clamp(12px,5vw,34px) 28px;max-height:none}
+.videoMode .adFreeFile:has(canvas)::before{display:none}
+.videoMode .adFreeFile canvas{display:block;width:auto;max-width:100%;max-height:min(31svh,320px);border-radius:12px;margin:0 auto 18px}
+.videoMode .adFreeFile strong{overflow-wrap:anywhere;text-wrap:balance;line-height:1.25}
+.videoMode .adFreeFile [role=status]{color:#f6edf9;font:500 16px/1.45 var(--ui);font-variant-numeric:tabular-nums;text-wrap:pretty}
+.videoMode .adFreeFile.unavailable [role=status]{max-width:36ch}
+.videoMode .adFreeFile progress{height:8px;width:min(290px,94%);background:#483955}
+.videoMode .adFreeFile progress:indeterminate{background:#483955 linear-gradient(90deg,transparent,var(--pink),transparent) no-repeat;background-size:54% 100%}
+.videoMode .adFreeFile progress:indeterminate::-webkit-progress-bar{background:transparent}
+.videoMode .adFreeFile progress:indeterminate::-moz-progress-bar{background:transparent}
+.videoMode #feedback.error{line-height:1.35;text-wrap:balance}
+.videoMode #fileDetails dd{overflow-wrap:anywhere}
+.videoMode #media:has(audio){background:linear-gradient(130deg,#382c42,#241f2d);border-radius:16px;padding:24px 14px}
+.videoMode #media audio{display:block;border-radius:30px;color-scheme:dark}
+.videoMode #media:has(audio):before{content:'Audio preview';margin:0 auto 16px;color:var(--ivory);font:var(--title)}
+.videoMode .adFreeFile button:not(.secondary){box-shadow:inset 0 2px #efff92,0 4px #829c1e}
+.videoMode .adFreeFile button{border-radius:15px;min-height:46px}
+.videoMode #go:focus-visible,.videoMode #download:focus-visible{outline:3px solid #ff96d5;outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){
+  .videoMode .tool:has(.adFreeFile[aria-busy=true]) .perch{animation:watchToy 2.8s ease-in-out infinite}
+  .videoMode .tool:has(.adFreeFile[aria-busy=true]) .perch::after{animation:toy 2.8s ease-in-out infinite}
+  .videoMode .tool:has(.adFreeFile[aria-busy=true]) .pupils{animation:followToy 2.8s ease-in-out infinite}
+  .videoMode .tool:has(.adFreeFile[aria-busy=true]) .paw{animation:batToy 2.8s ease-in-out infinite}
+  .videoMode .tool:has(.adFreeFile[aria-busy=true]) .paw.right{animation-delay:-1.4s}
+  .videoMode .adFreeFile progress:indeterminate{animation:finding 1.5s ease-in-out infinite alternate}
+  .videoMode .adFreeFile canvas,.videoMode #media>:is(img,.cinema,.document,.unavailable){animation:revealFile .22s ease-out}
+  @keyframes watchToy{0%,100%{rotate:-1.6deg}25%,75%{rotate:0deg}50%{rotate:1.6deg}}
+  @keyframes toy{0%,100%{transform:translateX(-23%)}25%,75%{transform:translate(-3%,-9px)}50%{transform:translateX(17%)}}
+  @keyframes followToy{0%,100%{transform:translate(-46px,18px)}50%{transform:translate(46px,18px)}}
+  @keyframes batToy{0%,100%{transform:translate(0,5px)}12%,78%{transform:none}91%{transform:translate(0,-6px)}}
+  @keyframes finding{from{background-position:-80% 0}to{background-position:180% 0}}
+  @keyframes revealFile{from{transform:translateY(4px)}}
+  .videoMode :is(#go,#install,#download,#format,#fileInfo,.adFreeFile button,.bright,#consent){
+    transition:filter .16s,translate .16s cubic-bezier(.2,.8,.3,1),box-shadow .16s
+  }
+  @media(hover:hover){
+    .videoMode :is(#go,#install,#download,#format,#fileInfo,.adFreeFile button,.bright,#consent):enabled:hover,
+    .videoMode :is(#download,.bright):hover{translate:0 -2px;filter:brightness(1.05)}
+  }
+  .videoMode :is(#go,#install,#download,#format,#fileInfo,.adFreeFile button,.bright,#consent):active{translate:0 2px}
+}

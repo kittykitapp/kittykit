@@ -14,7 +14,7 @@ export const stamps = {
   nine:['Nine Lives','Open 9 links'],
 } as const
 export type Stamp = keyof typeof stamps
-type Day={date:string,opened:Partial<Record<Platform,number>>,mp4:number,mp3:number}
+type Day={date:string,opened:Partial<Record<Platform,number>>,mp4:number,mp3:number,other:number}
 type Activity={days:Day[],earned:Stamp[],sites:Platform[]}
 const key='kittykit.activity.v1'
 let memory:Activity={days:[],earned:[],sites:[]}
@@ -38,7 +38,7 @@ export function activity():Activity{
         const n=count(row.opened?.[site])
         if(n)opened[site]=n
       }
-      days.push({date:row.date,opened,mp4:count(row.mp4),mp3:count(row.mp3)})
+      days.push({date:row.date,opened,mp4:count(row.mp4),mp3:count(row.mp3),other:count(row.other)})
     }
     memory={days,
       earned:(Object.keys(stamps) as Stamp[]).filter(id=>Array.isArray(data?.earned)&&data.earned.includes(id)),
@@ -46,7 +46,7 @@ export function activity():Activity{
   }catch{/* Local storage may be unavailable. */}
   return memory
 }
-export function record(action:'open'|'mp4'|'mp3'|'sound'|'paw',site:Platform='web',total=0){
+export function record(action:'open'|'mp4'|'mp3'|'other'|'sound'|'paw',site:Platform='web',total=0){
   const a=activity()
   const earned:Stamp[]=[]
   function unlock(id:Stamp){
@@ -60,7 +60,7 @@ export function record(action:'open'|'mp4'|'mp3'|'sound'|'paw',site:Platform='we
     const date=dayKey()
     let today=a.days.find(day=>day.date===date)
     if(!today){
-      today={date,opened:{},mp4:0,mp3:0}
+      today={date,opened:{},mp4:0,mp3:0,other:0}
       a.days.push(today)
     }
     if(action==='open'){

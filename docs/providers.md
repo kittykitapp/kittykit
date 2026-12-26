@@ -1,6 +1,6 @@
 # Video sources in KittyKit
 
-The default app accepts a public HTTPS video link. The empty **Stats** view offers a Wikimedia sample. The [registry](../src/video-routes.json) contains two sample posts per fully checked social platform. Beta routes appear without a sample button. Only named services implemented in [video-sources.ts](../src/video-sources.ts) and allowed for a matching platform can receive a post. Shared storage links take a separate, publisher-only path.
+The default app accepts a public HTTPS post or direct file link. See the [source review](source-review.md) for policies and direct file support. The empty **Stats** view offers a Wikimedia sample. The [registry](../src/video-routes.json) contains two sample posts per fully checked social platform. Beta routes appear without a sample button. Only named services implemented in [video-sources.ts](../src/video-sources.ts) and allowed for a matching platform can receive a post. Shared storage links take a separate, publisher-only path.
 
 ## Coverage
 

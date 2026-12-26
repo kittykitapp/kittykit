@@ -8,6 +8,7 @@
 #kittyStats button[aria-pressed=true]{background:#463c51;color:#fff}
 #kittyStats .statsNav{display:flex;padding:4px;border-radius:16px;background:#181620}
 #kittyStats .statsNav button{flex:1;white-space:nowrap}
+#kittyStats .statsNav:has([data-panel=traffic]) button{padding-inline:4px;font-size:clamp(12px,3.4vw,14px)}
 #kittyStats .statsNav button[aria-pressed=true]{color:var(--lime)}
 .statsContent{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 1px 4px;color:var(--quiet);font:14px/1.35 var(--ui);font-variant-numeric:tabular-nums}
 .statsRow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:18px;min-height:40px}

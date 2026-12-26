@@ -57,7 +57,8 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || request.cache === 'no-store') return
   const url = new URL(request.url)
   url.search = ''
-  const asset = url.href === index ? root : url.href
+  const clean = url.href.replace(/\.html$/, '')
+  const asset = url.href === index ? root : request.mode === 'navigate' && cached.has(clean) ? clean : url.href
   if (!cached.has(asset)) return
   if (local && asset === root && request.mode === 'navigate') {
     // A local rebuild can change the router while an older worker still

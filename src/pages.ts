@@ -1,0 +1,191 @@
+import {singleFile} from './build'
+import {pageView,track} from './analytics'
+import routes from './video-routes.json'
+import css from './pages.css?inline'
+
+// The source names come from the router. These are public reference pages,
+// never a request URL with a post ID, a token or a storage key.
+const policies:Record<string,string>={
+  YouTube:'policies.google.com/privacy',Instagram:'privacycenter.instagram.com/policy/',
+  TikTok:'www.tiktok.com/legal/page/us/privacy-policy/en',Dailymotion:'legal.dailymotion.com/en/privacy-policy/',
+  Twitch:'www.twitch.tv/p/en/legal/privacy-notice/',Pinterest:'policy.pinterest.com/en/privacy-policy',
+  Reddit:'www.redditinc.com/policies/privacy-policy',X:'x.com/en/privacy',PeerTube:'peertube.fr/about/instance',
+  Bluesky:'bsky.social/about/support/privacy-policy',LinkedIn:'www.linkedin.com/legal/privacy-policy',
+  Mastodon:'mastodon.social/privacy-policy','Wikimedia Commons':'foundation.wikimedia.org/wiki/Policy:Privacy_policy',
+}
+const termsLinks:Record<string,string>={
+  YouTube:'www.youtube.com/t/terms',Instagram:'help.instagram.com/581066165581870',
+  TikTok:'www.tiktok.com/legal/page/us/terms-of-service/en',Dailymotion:'legal.dailymotion.com/en/terms-of-use/',
+  Twitch:'www.twitch.tv/p/en/legal/terms-of-service/',Pinterest:'policy.pinterest.com/en/terms-of-service',
+  PeerTube:'framasoft.org/fr/cgu/',Reddit:'www.redditinc.com/policies/user-agreement',X:'x.com/en/tos',Bluesky:'bsky.social/about/support/tos',
+  LinkedIn:'www.linkedin.com/legal/user-agreement',Mastodon:'mastodon.social/terms-of-service',
+  'Wikimedia Commons':'foundation.wikimedia.org/wiki/Policy:Terms_of_Use',
+}
+const services:Record<string,string>={
+  FFX:'github.com/devyasinx/free-video-downloader-api',WebDownloader:'save.brianrianrehan.com/legal',
+  BTCH:'github.com/hostinger-bot/btch-downloader',IrengCloud:'apiku.irengcloud.com/',
+  'IG Linker':'dowdstagram.com/',ClipDrop:'clipdrop-ten-sage.vercel.app/privacy.html',
+  TikWM:'www.tikwm.com/privacy.html','Jawad Tech':'jawad-tech.vercel.app/',
+  'Video Downloader API':'huggingface.co/spaces/asdffdgdf/video-downloader-api/blob/main/README.md',
+  Void:'ivoid.web.id/openapi.json',FxTwitter:'docs.fxembed.com/guide/faq/',
+  VXTwitter:'github.com/dylanpdx/BetterTwitFix/blob/main/api.md','Video Redes':'github.com/corbaz/video-redes',
+  PeerTube:policies.PeerTube,MakerTube:'makertube.net/about/instance','InfoSec Video':'video.infosec.exchange/about/instance',
+  Bluesky:policies.Bluesky,FxBluesky:'api.fxbsky.app/2/openapi.json',Slingshot:'slingshot.microcosm.blue/openapi',
+  'Bluesky PDS':'docs.bsky.app/docs/api/com-atproto-repo-get-record',
+  Mastodon:policies.Mastodon,'Mastodon batch':policies.Mastodon,
+  Wikimedia:policies['Wikimedia Commons'],'Commons REST':policies['Wikimedia Commons'],
+}
+const out=(name:string,path:string)=>`<a href="https://${path}" target="_blank" rel="noopener noreferrer">${name}</a>`
+const pages={about:'About',privacy:'Privacy',terms:'Terms'}
+type Page=keyof typeof pages
+const names=Object.keys(pages) as Page[]
+const path=(page:Page)=>singleFile?'#/'+page:'./'+page
+const link=(page:Page,label=pages[page])=>`<a href="${path(page)}" data-page="${page}">${label}</a>`
+
+export function currentPage(){
+  return names.find(p=>location.hash==='#'+p || location.hash==='#/'+p ||
+    (!singleFile && new RegExp('/'+p+'(?:\\.html)?$').test(location.pathname)))
+}
+
+function directory(){
+  return routes.map(({platform,sources})=>`<details>
+    <summary>${platform}</summary>
+    <div>${out(platform+' policy',policies[platform])}${termsLinks[platform]?out('Terms',termsLinks[platform]):''}${sources.map(name=>out(name,services[name])).join('')}</div>
+    </details>`).join('')
+}
+
+function about(){
+  return `<div class="story">
+    <div class="storyIntro"><span class="kicker">About KittyKit</span>
+    <h1>Made it? <em>Keep it.</em></h1>
+    <p>Your cut is due tonight. The perfect shot is on a phone you traded in two years ago. Then you remember you posted it.</p></div>
+    <div class="storyCat" aria-hidden="true"></div></div>
+    <div class="paper">
+    <h2>Why we built KittyKit</h2>
+    <p>We think getting your own footage back should be as easy as sharing the post. That’s the idea behind KittyKit, whether you’re cutting your first reel or digging through five years of work for a client.</p>
+    <h2>What Kitty looks for</h2>
+    <p>Kitty checks which sources can open your post. If the first copy won’t play, she tries another when one’s available. You can also paste a direct file link. Check the shot, listen back or flip through the pages before you save.</p>
+    <p>Need a smaller MP4 for a client? Your browser makes it here. We don’t keep a library of your work. ${link('privacy','See who gets your link')}.</p>
+    <h2>Your work should move with you</h2>
+    <p>We want you to be able to leave an app without leaving years of work behind. Save the pieces you care about while you can still reach them. And keep the camera originals when you have them. That posted clip might have lost a little detail.</p>
+    <a class="bright" href="./" data-return>Try KittyKit <span aria-hidden="true">↗</span></a>
+    </div>`
+}
+function privacy(){
+  return `<span class="kicker">Privacy</span><h1>Where your <em>link goes.</em></h1>
+    <p>When you paste or share a link, KittyKit starts checking it right away. Use a public link you’re comfortable sharing with other services.</p>
+    <div class="paper">
+    <h2>Who can see it?</h2>
+    <p>For a social post, your browser can send the public address or post ID to several sources at once. If they can’t find the file, a backup may get it too. Each service you reach can see your IP address and request details. It may log them or keep temporary copies under its own rules. For example, ${out('WebDownloader',services.WebDownloader)} describes operational records and file cleanup. ${out('ClipDrop',services.ClipDrop)} says it may cache results in memory for up to ten minutes. ${out('Domainee','domainee.dev/privacy')} collects request metadata.</p>
+    <p>For a direct link, your browser asks the site for the file. It may also contact a media host named on that page. Google Drive and Dropbox sharing keys go to the storage provider. Keep private links and passwords out of KittyKit.</p>
+    <h2>Sources by platform</h2>
+    <p>Open a platform to see its policy and the sources KittyKit can try. Some sources publish only a project page or technical documentation. We link those where we couldn’t verify a separate policy.</p>
+    <div class="directory">${directory()}
+    <details><summary>Short links and file delivery</summary>
+    <p>${out('Redirect Check','www.redirectcheck.org/terms')} and ${out('Domainee','domainee.dev/privacy')} can expand short links. ${out('PLC Directory','plc.directory/')} helps locate a Bluesky account’s server. File hosts include the publisher, RapidCDN (d.rapidcdn.app), RapidCloud (d.rapidcloud.online), ${out('CloudFront','aws.amazon.com/privacy/')}, ${out('Dropbox','www.dropbox.com/privacy')} and ${out('Google Drive','policies.google.com/privacy')}. RapidCDN and RapidCloud are delivery addresses without public pages at those addresses.</p></details></div>
+    <h2>What stays on your device</h2>
+    <p>Your browser reads the file to build a preview. It can receive the whole file before you tap Download. Conversions run here, and KittyKit releases its working copy when you close the preview. Files you save stay wherever you put them.</p>
+    <p>Stats keeps 30 days of activity counts, a running total and your Kitty Stamps in this browser. It doesn’t keep a list of links. Clearing site data removes your local counts, preferences and offline app files.</p>
+    <div id="cookiePlace"></div>
+    ${singleFile?'':`<h2>Hosting</h2><p>${out('Cloudflare','www.cloudflare.com/privacypolicy/')} serves the website and can receive standard request data, including your IP address. KittyKit doesn’t run a server that stores your downloads.</p>`}
+    </div>`
+}
+function terms(){
+  return `<span class="kicker">Terms of use</span><h1>Before you <em>save.</em></h1>
+    <p>Use KittyKit for work you own or have permission to download. By using KittyKit, you agree to these terms.</p>
+    <div class="paper">
+    <h2>Public doesn’t mean free to reuse</h2>
+    <p>A link lets you view a post. It doesn’t give you the rights to the footage, music or artwork in it. Check the creator’s licence and the platform’s rules before saving, editing or publishing a copy. Get permission when you need it.</p>
+    <h2>Respect the source</h2>
+    <p>Don’t use KittyKit to get around a login, paywall, copy protection or download limit. Don’t automate bulk requests, overload a service or use somebody else’s private link. Each platform and source has its own rules. See the ${link('privacy','source list')} and the rules for ${out('WebDownloader',services.WebDownloader)}, ${out('ClipDrop','clipdrop-ten-sage.vercel.app/terms.html')} and ${out('Domainee','domainee.dev/terms')}.</p>
+    <h2>Check your copy</h2>
+    <p>You use KittyKit and open files at your own risk. A preview can help you spot a wrong file, but it can’t tell you that a download is safe. Check the source and the finished copy before deleting anything. Keep a backup of your original.</p>
+    <h2>When something goes wrong</h2>
+    <p>We provide KittyKit as it is. Sources can go offline, remove a post or change what they allow. We can’t promise availability, quality or a complete download. To the extent the law allows, we aren’t responsible for lost files or damage caused by using KittyKit or a third-party service. Your mandatory legal rights still apply.</p>
+    <p>See ${link('privacy','Privacy')} for what happens when you share a link and how to change your cookie choice.</p></div>`
+}
+
+export function setupPages(){
+  const style=document.createElement('style')
+  style.textContent=css
+  document.head.append(style)
+  const app=document.querySelector<HTMLElement>('.study')!
+  const tracking=document.getElementById('tracking')!
+  const prefs=tracking.querySelector('p')!
+  prefs.innerHTML=`${out('Google Analytics for Firebase','firebase.google.com/support/privacy')} uses cookies and an installation ID to measure visits, referral categories, device and approximate region, link types, sources tried, file size ranges, playback, errors and button taps. A Download tap doesn’t tell us whether you saved the file. We exclude pasted links, filenames and file contents from events. We may publish active user counts, links opened and top countries. Detailed reports stay private. ${out('How Google uses this data','policies.google.com/technologies/partner-sites')}.`
+  tracking.insertAdjacentHTML('afterbegin','<h2>Cookies and analytics</h2><p>Analytics is on by default. We switch it off if you ask us to or your browser sends Global Privacy Control or Do Not Track. We remember your choice in this browser. Turning it off stops future events and clears the site’s analytics cookies. It won’t delete past events.</p>')
+  const parking=document.createElement('div')
+  parking.hidden=true
+  document.body.append(parking)
+  parking.append(tracking)
+  document.getElementById('privacy')!.remove()
+  for(const a of app.querySelectorAll<HTMLAnchorElement>('footer a[href^="#"]')){
+    const p=names.find(n=>a.hash==='#'+n)
+    if(!p)continue
+    a.onclick=null
+    a.dataset.page=p
+    a.href=path(p)
+  }
+  const view=document.createElement('main')
+  view.className='study plain storyPage'
+  view.hidden=true
+  view.innerHTML=`<div class="storyWrap"><div class="storyHead">
+    <a class="brand" href="./" data-return aria-label="KittyKit"></a>
+    <a id="closePrivacy" class="bright" href="./" data-return>← Back</a></div>
+    <nav aria-label="KittyKit pages">${names.map(n=>link(n)).join('')}</nav>
+    <article tabindex="-1"></article></div>`
+  document.body.append(view)
+  view.querySelector('.brand')!.append(...Array.from(app.querySelectorAll('h1 img'),img=>img.cloneNode()))
+  const article=view.querySelector('article')!
+  let last:Page|undefined
+  let trigger:HTMLElement|undefined
+  function render(){
+    const page=currentPage()
+    if(last===page)return
+    last=page
+    view.hidden=!page
+    app.hidden=!!page
+    document.body.dataset.page=page || ''
+    if(page){
+      app.querySelector<HTMLMediaElement>('video,audio')?.pause()
+      for(const item of view.querySelectorAll('nav a')){
+        if(item.getAttribute('data-page')===page)item.setAttribute('aria-current','page')
+        else item.removeAttribute('aria-current')
+      }
+      document.title=pages[page]+' · KittyKit'
+      parking.append(tracking)
+      article.innerHTML=({about,privacy,terms})[page]()
+      if(page==='privacy')article.querySelector('#cookiePlace')!.append(tracking)
+      if(page==='about')article.querySelector('.storyCat')!.append(app.querySelector('.fur')!.cloneNode())
+      article.focus({preventScroll:true})
+      window.scrollTo(0,0)
+    }else{
+      document.title=document.getElementById('local')!.hidden?'KittyKit':'Download · KittyKit'
+      trigger?.focus({preventScroll:true})
+    }
+    pageView()
+  }
+  document.addEventListener('click',event=>{
+    const a=(event.target as Element).closest<HTMLAnchorElement>('a[data-page],a[data-return]')
+    if(!a || event.defaultPrevented || event.button || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey)return
+    event.preventDefault()
+    if(a.hasAttribute('data-return')){
+      if(history.state?.kittyPage)history.back()
+      else {history.replaceState(null,'',singleFile?location.pathname:'./');render()}
+      return
+    }
+    const page=names.find(n=>a.dataset.page===n)!
+    if(!last){
+      trigger=a
+      history.pushState({kittyPage:true},'',path(page))
+    }else history.replaceState(history.state,'',path(page))
+    render()
+  })
+  window.addEventListener('popstate',render)
+  window.addEventListener('hashchange',render)
+  view.addEventListener('toggle',event=>{
+    const item=event.target
+    if(item instanceof HTMLDetailsElement && item.open)track('directory_open',{section:'privacy'})
+  },true)
+  render()
+}

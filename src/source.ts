@@ -1,6 +1,6 @@
 export const limit = 256 * 1024 * 1024
 export const tooLarge = 'That’s over my 256 MiB limit. Try a smaller file.'
-export type Report = (text: string) => void
+export type Report = ((text: string) => void) & {preview?:(sample:import('./first-frame').FrameSample)=>void}
 
 export class HttpError extends Error {
   constructor(readonly status: number, readonly retryAfter: string | null) {
@@ -24,7 +24,9 @@ export async function request(url: URL, signal: AbortSignal, redirect: RequestRe
     throw Error('I didn’t get a complete file.')
   }
   const type = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
-  return {url: new URL(response.url), body: response.body, disposition: response.headers.get('content-disposition') || '', size: Number(response.headers.get('content-length')), type}
+  const encoding=response.headers.get('content-encoding')
+  const size=encoding && encoding!=='identity' ? 0 : Number(response.headers.get('content-length'))
+  return {url: new URL(response.url), body: response.body, disposition: response.headers.get('content-disposition') || '', size: Number.isSafeInteger(size) && size>0 ? size : 0, type}
 }
 
 export type Source = Awaited<ReturnType<typeof request>>
@@ -36,19 +38,34 @@ export async function read(source: Source, signal: AbortSignal, cap: number, mes
     await body.cancel()
     throw Error(message)
   }
+  // One bounded prefix, even for chunked or multi-hundred MB responses.
+  const prefixSize=768*1024
+  let prefix=report?.preview && (!size || size>prefixSize) &&
+    /^(?:video\/(?:mp4|webm|quicktime)|application\/octet-stream)$/.test(source.type)
+    ? new Uint8Array(prefixSize) : undefined
   let received = 0
   let last = -1
   let lastReport = 0
   const stream = body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
     transform(chunk, controller) {
+      if(prefix){
+        prefix.set(chunk.subarray(0,prefixSize-received),received)
+        if(received+chunk.byteLength>=prefixSize){
+          const magic=String.fromCharCode(...prefix.subarray(0,8))
+          if(magic.endsWith('ftyp') || magic.startsWith('\x1aE\xdf\xa3')){
+            report?.preview?.(new Blob([prefix],{type:magic.endsWith('ftyp')?'video/mp4':'video/webm'}))
+          }
+          prefix=undefined
+        }
+      }
       received += chunk.byteLength
       if (received > cap) throw Error(message)
       const percent = size > 0 ? Math.min(99, Math.floor(received / size * 100)) : 0
       // Active chunked transfers can have no Content-Length. Keep the
       // progress watchdog alive even while the displayed percent is unchanged.
-      if (report && (percent !== last || performance.now()-lastReport >= 3000)) {
+      if (report && (percent !== last || performance.now()-lastReport >= (size?3000:400))) {
         lastReport = performance.now()
-        report(percent ? 'Fetching your file… ' + percent + '%' : 'Fetching your file…')
+        report(size ? 'Fetching your file… ' + percent + '%' : 'Fetching your file… ' + (received/1e6).toFixed(1)+' MB')
       }
       last = percent
       controller.enqueue(chunk)

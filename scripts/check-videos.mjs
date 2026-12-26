@@ -1,4 +1,5 @@
 // The shipping build, with fixture publishers and a recording-only Firebase SDK.
+import {checkPreviews} from './check-previews.mjs'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
@@ -38,7 +39,7 @@ async function fixture(browser,locale,privacy=false){
     if(u.origin===origin){
       assert.notEqual(path,'/cdn-cgi/trace')
       if(path.startsWith('/api/'))throw Error('Unexpected app service')
-      const file=resolve('dist','.'+(path==='/'?'/index.html':path))
+      const file=resolve('dist','.'+(path==='/'?'/index.html':['/about','/privacy','/terms'].includes(path)?path+'.html':path))
       assert(file.startsWith(resolve('dist')+'/'))
       return route.fulfill({path:file})
     }
@@ -87,6 +88,7 @@ async function checkButton(page,selector){
 }
 
 try{
+  await checkPreviews(await fixture(browser,'en-US','gpc'),origin,mp4)
   const {page:p,calls,errors}=await fixture(browser,'fr-FR')
   await p.goto(origin+'/?utm_source=producthunt&unknown=privateQuery')
   await p.waitForSelector('#analyticsChoice:not([hidden])')
@@ -118,8 +120,10 @@ try{
   await p.waitForSelector('#download[href]')
   await checkButton(p,'#download')
   await checkButton(p,'#done')
-  assert.equal(await p.locator('#sourceCredit').count(),1)
-  assert.match(await p.innerText('#sourceCredit'),/WebDownloader/)
+  assert.equal(await p.locator('#sourceCredit').count(),0)
+  await p.click('#fileInfo')
+  assert.match(await p.innerText('#fileDetails'),/WebDownloader/)
+  await p.keyboard.press('Escape')
   assert.equal(await p.innerText('#total'),'1 link eaten')
   assert(calls.includes('crrvvh33-hteeg.hf.space/s'))
   assert.equal(calls.filter(s=>s.endsWith('/download')).length,1)
@@ -149,11 +153,12 @@ try{
   await p.fill('form input','https://www.dailymotion.com/video/x12345')
   await p.click('#go')
   await p.waitForSelector('.unavailable')
-  await checkButton(p,'.unavailable button')
+  await checkButton(p,'.unavailable button:not(.secondary)')
   assert.deepEqual(calls.slice(count),['api.dailymotion.com/video/x12345'])
   assert.equal(await p.innerText('#total'),'1 link eaten')
   await p.click('#done')
-  await p.click('footer nav [href="#privacy"]')
+  await p.click('footer nav [data-page=privacy]')
+  await p.waitForFunction(()=>document.querySelector('#kittykit-analytics')?.contentWindow.events.at(-1)?.[1].screen_name==='privacy')
   const data=await events()
   const setup=await tracker.locator('html').evaluate(()=>window.setup)
   assert.equal(setup.id,'G-XYGBX42BLY')
@@ -169,7 +174,7 @@ try{
   assert.equal(match('link_ready')[0].resolver,'WebDownloader')
   assert.deepEqual(match('transfer_result').map(e=>e.action_result),['failed','success'])
   assert.deepEqual(match('save_tap').map(e=>e.output_format),['mp4','mp3'])
-  assert.deepEqual(match('page_view').map(e=>e.screen_name),['home','download','home','download','home'])
+  assert.deepEqual(match('page_view').map(e=>e.screen_name),['home','privacy','home','download','home','download','home','privacy'])
   for(const [name,fields] of data){
     assert.equal(fields.traffic_source,'producthunt')
     assert(name.length<=40 && Object.keys(fields).length<=25)
@@ -181,6 +186,7 @@ try{
   assert.equal(await p.locator('iframe').count(),0)
   const requests=calls.length
   await p.reload()
+  await p.click('#closePrivacy')
   await p.click('#stats')
   await p.click('[data-panel=stamps]')
   assert.equal(await p.locator('.earned').count(),4)

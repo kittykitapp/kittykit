@@ -26,9 +26,9 @@ if(!videoEdition)picker.onchange = () => {
 }
 const pages = {
   terms:['Terms','Only save content you have permission to use. Keep the original until you’ve checked your copy.'],
-  about:['About KittyKit',videoEdition?'Paste or share a public video link. Preview it and download an MP4, or choose MP3 if it has audio.':adFreeEdition?'Paste a supported post or file link. KittyKit checks the file, then shows a preview and download options. Use + to convert a file on this device.':'Paste a link or tap + to open a file. Preview it, choose a format and download your copy. Your browser does the converting, right here on your device.']
+  about:['About KittyKit',adFreeEdition?'Paste a supported post or file link. KittyKit checks the file, then shows a preview and download options. Use + to convert a file on this device.':'Paste a link or tap + to open a file. Preview it, choose a format and download your copy. Your browser does the converting, right here on your device.']
 }
-document.querySelectorAll('a[href^="#"]').forEach(a => a.onclick = event => {
+if(!videoEdition)document.querySelectorAll('a[href^="#"]').forEach(a => a.onclick = event => {
   event.preventDefault()
   if(a.hash==='#privacy'){
     $('#privacy').showModal()
@@ -248,9 +248,9 @@ if(videoEdition){
       const text=await navigator.clipboard?.readText()
       if($('#entry').hidden||field.value!==before)return
       if(text?.trim())submitPaste(text,'clipboard')
-      else warn('Copy a video link, then paste it here.')
+      else warn('Copy a link, then paste it here.')
     }catch{
-      if(!$('#entry').hidden && field.value===before)warn('Use Paste in the link box to send Kitty a video.')
+      if(!$('#entry').hidden && field.value===before)warn('Use Paste in the link box to send Kitty a link.')
     }finally{paste.disabled=false}
   }
 }
@@ -298,7 +298,7 @@ function warn(text){
   motion($('.tail'),[{rotate:'0deg'},{rotate:'-10deg'},{rotate:'0deg'}],420)
 }
 // Register each pose at paw height, with a separate landing shadow.
-function fly(loading=false){
+function fly(){
   track('cat_chase')
   bonus=false
   const runner=$('#runner'), shade=$('#shade')
@@ -322,13 +322,8 @@ function fly(loading=false){
   }
   const area=stage.getBoundingClientRect()
   const room=area.bottom-Math.max($('header').getBoundingClientRect().bottom,$('#total').getBoundingClientRect().bottom)-48
-  // The download panel has a back button on its left. Keep the entire
-  // landing area clear of it, including on phones.
-  const left=loading?Math.max(area.left,$('#done').getBoundingClientRect().right+6):area.left
-  const space=area.right-left
-  const center=(left-area.left)/2
-  const size=Math.min(310,innerWidth*.68,Math.max(90,room),loading?space*.8:Infinity)
-  const edge=Math.max(0,Math.min(area.width*.42,innerWidth/2-size*.36-8,loading?space/2-size*.4:Infinity))
+  const size=Math.min(310,innerWidth*.68,Math.max(90,room))
+  const edge=Math.max(0,Math.min(area.width*.42,innerWidth/2-size*.36-8))
   const arc=Math.max(0,Math.min(190,room-size*.92+38))
   const feet=[.92,.92,.91,.92,.88,.68,.71,.88,.89,.86,.88,.91]
   runner.style.width=size+'px'
@@ -341,7 +336,6 @@ function fly(loading=false){
     return {star,u,caught:false}
   })
   function pose(frame,x,h,scale=1,opacity=1){
-    x+=center
     runner.style.backgroundPosition=(frame%4)*100/3+'% '+Math.floor(frame/4)*50+'%'
     runner.style.transform='translate('+(x-size/2)+'px,'+((1-feet[frame])*size-h)+'px) scale('+scale+')'
     runner.style.opacity=opacity
@@ -386,17 +380,7 @@ function fly(loading=false){
     const start=performance.now()
     function step(time){
       const t=time-start
-      if((!loading && t>=3800)||reduced.matches)return finish()
-      if(loading && t>=2280){
-        // Follow the original leap with a little hop and a rest on the rim.
-        const elapsed=t-2280
-        const u=Math.min(1,(elapsed%1550)/820)
-        const height=Math.min(32,size*.17)*4*u*(1-u)
-        const landing=Math.sin(Math.PI*Math.min(1,Math.max(0,(u-.85)/.15)))
-        pose(u<.1?9:u<.28?10:11,edge*Math.max(0,1-elapsed/500)**2,height,.74-landing*.045)
-        frame=requestAnimationFrame(step)
-        return
-      }
+      if(t>=3800||reduced.matches)return finish()
       if(t>=2280&&!runner.classList.contains('highfive')){
         runner.classList.add('highfive')
         runner.tabIndex=0
@@ -409,7 +393,7 @@ function fly(loading=false){
       for(const [i,prize] of stars.entries()){
         if(prize.caught)continue
         const p=prize.u
-        const targetX=Math.min(innerWidth/2-28,center+edge*(2*p-1)+size*.30)
+        const targetX=Math.min(innerWidth/2-28,edge*(2*p-1)+size*.30)
         prize.star.style.left='calc(50% + '+targetX+'px)'
         prize.star.style.bottom=(arc*4*p*(1-p)+size*(i===2?.26:.43))+'px'
         prize.star.style.opacity=Math.max(0,Math.min(1,(t-70-i*100)/180))
@@ -435,26 +419,26 @@ function fly(loading=false){
   return finish
 }
 
-// Shared links and pasted links both use the video panel. Its busy state
-// also covers retries, so the animation stops on success, error or Back.
-if(videoEdition){
-  const panel=$('#local')
-  let active=false,delay,stop
-  function syncChase(){
-    const busy=!panel.hidden && !reduced.matches && innerHeight>=560 &&
-      !!panel.querySelector('.adFreeFile[aria-busy=true]')
-    if(active===busy)return
-    active=busy
-    clearTimeout(delay)
-    stop?.()
-    stop=undefined
-    if(busy)delay=setTimeout(()=>{stop=fly(true)},220)
-  }
-  new MutationObserver(syncChase).observe(panel,{
-    childList:true,subtree:true,attributes:true,attributeFilter:['aria-busy','hidden']
-  })
-  reduced.addEventListener('change',syncChase)
-  window.addEventListener('resize',syncChase)
+// The media changes the tool's height several times. Ease the rim and cat
+// together from the previous layout instead of teleporting between centers.
+if(videoEdition && typeof ResizeObserver!=='undefined'){
+  const tool=$('.tool')
+  let previous,slide
+  new ResizeObserver(()=>{
+    const position=()=>{
+      const rim=stage.getBoundingClientRect()
+      return rim.bottom+scrollY
+    }
+    if(!tool.offsetWidth){previous=undefined;return}
+    const offset=slide?.playState==='running'?new DOMMatrix(getComputedStyle(tool).transform).m42:0
+    slide?.cancel()
+    const y=position()
+    const dy=previous===undefined ? 0 : previous+offset-y
+    previous=y
+    if(reduced.matches || Math.abs(dy)<2 || document.querySelector('.expanded,:fullscreen,.wide'))return
+    slide=tool.animate([{transform:'translateY('+Math.max(-120,Math.min(120,dy))+'px)'},{transform:'none'}],
+      {duration:320,easing:'cubic-bezier(.2,.72,.22,1)'})
+  }).observe(tool)
 }
 form.onsubmit=async e=>{
   e.preventDefault()
@@ -466,7 +450,7 @@ form.onsubmit=async e=>{
   begin(field.dataset.entry||'manual',value||'invalid')
   track('link_submit')
   if(!value)return warn('Psst… paste a link first.')
-  if(videoEdition && !/^https:\/\//i.test(value))return warn('Paste a video link that starts with https://')
+  if(videoEdition && !/^https:\/\//i.test(value))return warn('Paste a link that starts with https://')
   if(!/^https?:\/\//i.test(value)){
     return warn(/^[a-z][\w+.-]*:/i.test(value)?'I can only open http or https links.':'Paste the full link, starting with https://')
   }
@@ -479,10 +463,10 @@ form.onsubmit=async e=>{
   field.value=''
   delete field.dataset.entry
   return openLink(url.href,()=>{
-    if(reduced.matches || innerHeight<560)return
+    if(videoEdition || reduced.matches || innerHeight<560)return
     return fly()
   })
 }
 
-$('#closePrivacy').onclick=()=>$('#privacy').close()
+if(!videoEdition)$('#closePrivacy').onclick=()=>$('#privacy').close()
 window.kittyWarn=warn

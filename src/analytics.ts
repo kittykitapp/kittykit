@@ -46,7 +46,7 @@ const events = new Set([
   'shortcut_result','shortcut_instructions','shortcut_setup','shortcut_copy','app_installed',
   'footer_open','dialog_close','cat_pet','cat_high_five','cat_chase','counter_view','counter_recorded',
   'shortcut_download','source_result','source_retry','transfer_result','backup_started','audio_retry','paste_tap',
-  'dashboard_open','dashboard_view','stamp_earned','sample_tap','counter_error','counter_tap','consent_granted','app_error',
+  'directory_open','frame_preview','dashboard_open','dashboard_view','stamp_earned','sample_tap','counter_error','counter_tap','consent_granted','app_error',
 ])
 const allowed = {
   entry_method:['manual','paste','clipboard','sample','picker','shared_file','shared_url','shared_text','shared_title','shortcut','query'],
@@ -145,7 +145,7 @@ export function failureReason(message:string) {
 export function track(name:string,fields:Fields={}) {
   if(!frame || !events.has(name))return
   const params:Payload['params']={
-    screen_name:document.getElementById('local')?.hidden?'home':'download',
+    screen_name:screenName(),
     display_mode:matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & {standalone?:boolean}).standalone?'installed':'browser',
     traffic_source:acquisition,
     network_state:navigator.onLine?'online':'offline',
@@ -163,15 +163,21 @@ export function track(name:string,fields:Fields={}) {
   frame?.contentWindow?.postMessage(packet,location.origin)
 }
 
+function screenName(){
+  const page=document.body.dataset.page
+  if(page==='privacy' || page==='terms' || page==='about')return page
+  return document.getElementById('local')!.hidden?'home':'download'
+}
+
 export function pageView(){
   if(!frame)return
-  const page=document.getElementById('local')!.hidden?'home':'download'
+  const page=screenName()
   if(page===lastPage)return
   lastPage=page
   track('page_view')
 }
 export function finish(){
-  if(!videoEdition || document.getElementById('media')?.querySelector('video'))track('preview_close')
+  if(!videoEdition || context.file_kind)track('preview_close')
   context={}
   started=0
 }
@@ -187,7 +193,10 @@ function watchUI(){
     if(!el)return
     if(Object.hasOwn(clicks,el.id))track(clicks[el.id])
     if(el.closest('#signedShortcut'))track('shortcut_download')
-    if(el instanceof HTMLAnchorElement && el.closest('footer') && footer[el.hash])track('footer_open',{section:footer[el.hash]})
+    if(el instanceof HTMLAnchorElement && el.closest('footer')){
+      const section=el.dataset.page || footer[el.hash]
+      if(section)track('footer_open',{section})
+    }
   },true)
   const sections:Record<string,string>={kittyStats:'stats',shortcut:'shortcut',shareBox:'share',choices:'choices',privacy:'privacy'}
   document.querySelectorAll('dialog').forEach(el=>el.addEventListener('close',()=>track('dialog_close',{section:sections[el.id]||'notice'})))
@@ -210,7 +219,7 @@ export function setupAnalytics(){
   function initialView(){
     pageView()
     const counter=document.getElementById('total')
-    if(counter && !counter.hidden)track('counter_view',{link_total:Number(counter.dataset.count)})
+    if(counter && !counter.hidden && !document.body.dataset.page)track('counter_view',{link_total:Number(counter.dataset.count)})
   }
   const enable=()=>{
     if(frame)return

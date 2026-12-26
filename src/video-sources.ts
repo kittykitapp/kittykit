@@ -1,5 +1,5 @@
 import {track,elapsed,failureReason} from './analytics'
-import {resolveFFX} from './ffx'
+import {choosePhoto,resolveFFX} from './ffx'
 import {expandShare} from './expand-share'
 import {instagramPermalink,socialPost,type SocialPost} from './social'
 import {metadata,publicFile,attachment,twitchClip,bluesky,fxBluesky,slingshot,skyPlaylist,skyRecord,mastodon,peerTube,wikimedia,commonsRest} from './publisher-media'
@@ -8,8 +8,8 @@ import {HttpError,limit,request,type Report} from './source'
 import {hasAudioTrack,verifyResponse,verifyFile} from './verified'
 import {encode} from './prepare'
 
-export type VideoReport = (text:string, options?:{allowRestart:boolean})=>void
-type Offer = {urls:URL[],mp3?:URL,audioBody?:string,downloadBody?:string,soundtrack?:URL}
+export type VideoReport = ((text:string, options?:{allowRestart:boolean,source?:string})=>void) & Pick<Report,'preview'>
+type Offer = {urls:URL[],photos?:boolean,mp3?:URL,audioBody?:string,downloadBody?:string,soundtrack?:URL}
 type Resolver = (post:SocialPost, signal:AbortSignal)=>Promise<Offer>
 type Source = {name:string, resolve:Resolver, fallback?:boolean}
 
@@ -40,7 +40,7 @@ async function waitForRetry(at:number,signal:AbortSignal,report:VideoReport){
     const update=()=>{
       const seconds=Math.ceil((at-Date.now())/1000)
       if(seconds<=0)return finish()
-      report('WebDownloader is busy. Retrying in '+seconds+'s…',{allowRestart:false})
+      report('This source is busy. Retrying in '+seconds+'s…',{allowRestart:false})
     }
     const timer=window.setInterval(update,1000)
     signal.addEventListener('abort',finish,{once:true})
@@ -322,10 +322,10 @@ async function selectSource(post:SocialPost,signal:AbortSignal,eligible:Source[]
   let timer=0
   try{
     if(recovering || !primary.length || !standby.length){
-      report(recovering?'Trying another source…':'Looking for your video…')
+      report(recovering?'Trying another source…':'Checking available sources…')
       return await lookup(eligible)
     }
-    report('Looking for your video…')
+    report('Checking available sources…')
     // A slow primary can still win. Only send this link to the community
     // backup after the initial lookups fail or spend eight seconds waiting.
     const first=lookup(primary)
@@ -405,6 +405,7 @@ export async function raceVideo(post:SocialPost,signal:AbortSignal,report:VideoR
       return {file,label,post}
     }catch(error){
       signal.throwIfAborted()
+      if(error instanceof DOMException && error.name==='AbortError')throw error
       track('transfer_result',{...route,action_result:'failed',speed_band:elapsed(started),
         reason:failureReason(error instanceof Error?error.message:'')})
       if(error instanceof WebDownloaderBusy && error.retryAt-Date.now()<=60000){
@@ -429,21 +430,22 @@ export async function raceVideo(post:SocialPost,signal:AbortSignal,report:VideoR
 
 async function transferVideo(post:SocialPost,label:string,offer:Offer,signal:AbortSignal,report:VideoReport,backupReady:boolean){
   signal.throwIfAborted()
-  const url=offer.urls[0]
+  const url=offer.photos ? await choosePhoto(offer.urls,post,signal) : offer.urls[0]
   const stalled=new AbortController()
   const transfer=AbortSignal.any([signal,stalled.signal])
   let timer=0
   const progress=(text:string,timeout=45000)=>{
     window.clearTimeout(timer)
     timer=window.setTimeout(()=>stalled.abort(),timeout)
-    report(label+' · '+text,{allowRestart:label!=='WebDownloader'})
+    report(text,{allowRestart:label!=='WebDownloader',source:label})
   }
+  progress.preview=report.preview
   // A quick lookup can still lead to a stalled file host. For direct
   // transfers the first chunk resets this shorter timer to the usual
   // progress watchdog. Server-side merge jobs need their preparation time.
   if(label==='WebDownloader')progress('Preparing video… This can take up to 80 seconds.',90000)
   else if(offer.downloadBody)progress('Preparing video…',90000)
-  else progress('Getting video…',backupReady?backupDelay:45000)
+  else progress(offer.photos?'Opening photo…':'Getting video…',backupReady?backupDelay:45000)
   try{
     // Bluesky's public getBlob endpoint may redirect a GET to its R2 bucket.
     // Accept only that account, the matching server and exactly the same blob.
@@ -460,8 +462,9 @@ async function transferVideo(post:SocialPost,label:string,offer:Offer,signal:Abo
         throw Error('Unexpected Bluesky delivery address.')
       }
     }
-    const file=await verifyResponse(response,post.platform+'-'+post.id,transfer,progress,'video')
+    const file=await verifyResponse(response,post.platform+'-'+post.id,transfer,progress,offer.photos?'image':'video')
     transfer.throwIfAborted()
+    if(offer.photos)return file
     if(offer.soundtrack && !hasAudioTrack(file)){
       progress('Getting the audio track…')
       const audio=await request(offer.soundtrack,transfer,'error')
@@ -477,10 +480,11 @@ async function transferVideo(post:SocialPost,label:string,offer:Offer,signal:Abo
     if(offer.mp3)audioOffers.set(file,{url:offer.mp3,body:offer.audioBody})
     return file
   }catch(error){
+    report.preview?.(null)
     signal.throwIfAborted()
     if(label==='WebDownloader' && error instanceof HttpError){
       if(error.status===409)throw new WebDownloaderBusy(error.retryAfter)
-      if(error.status===425)throw Error('WebDownloader is still preparing this video. Give it a minute before trying again.')
+      if(error.status===425)throw Error('The source is still preparing this video. Give it a minute before trying again.')
     }
     const reason=stalled.signal.aborted ? 'The transfer stalled.'
       : error instanceof Error && error.name==='Error' ? error.message : 'Couldn’t verify the file.'

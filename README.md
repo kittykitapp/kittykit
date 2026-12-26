@@ -1,8 +1,14 @@
 # KittyKit
 
-Paste or share **one public video link**. KittyKit checks the video, opens a playable preview and offers **MP4** or **MP3**. MP3 requires an audio track. A file is saved only when you press **Download**.
+Paste or share **one public post or file link**. KittyKit checks the source and shows a preview when it can. A file is saved only when you press **Download**. Getting a preview may transfer the whole file to your browser first.
 
-## Run the video app
+- For video, KittyKit tries to show a still from the same transfer. MP3 needs an audio track. **Smaller MP4** reduces the short edge to about 70% of its size, up to 720 pixels, and keeps the original if it is smaller.
+- Direct file links support common images and audio, paged PDFs, searchable ZIP listings, plain text, Markdown, CSV and JSON. Office Open XML files can be saved and opened in another app. Some public Reddit, LinkedIn and Bluesky photo posts also work through FFX.
+- The hosted site has separate `/about`, `/privacy` and `/terms` routes. The standalone file uses fragment navigation. **File Info** names the service that supplied a file.
+
+See the [source review](docs/source-review.md) for policy links, known coverage gaps and operational limits.
+
+## Run KittyKit
 
 Use Node 22.13+ and run `npm ci` once.
 
@@ -15,7 +21,7 @@ Use Node 22.13+ and run `npm ci` once.
 
 Open **Stats** or tap the paw counter to see activity and six **Kitty Stamps**. With no recent activity, **Try a sample** opens a Wikimedia Commons video. The [source guide](docs/providers.md) explains how each lookup and download works. Paste starts the lookup immediately. Press Enter after typing. A link can also arrive in a URL-encoded `#url=` or `#text=` fragment. For sharing to an installed app, serve the static folder over HTTPS. The share target accepts links in text, title or URL fields. A local HTML file cannot register as a share target.
 
-KittyKit needs internet access to retrieve video. Matching sources receive the cleaned public post link or ID. The browser accepts the first valid offer, cancels remaining lookups and requests one file at a time. If playback verification stalls, KittyKit checks the same file again locally. After a failed transfer it tries another available source. After 12 seconds without a progress update, most sources offer **Retry now**. During WebDownloader transfers KittyKit waits for the current job and retries a refused start at most once. On Instagram, TikTok, LinkedIn, X, PeerTube.fr, Bluesky, Mastodon.social, Twitch clips and Wikimedia Commons, backups join if the primary lookups take eight seconds or fail. Some backups are alternative endpoints on the same service. Redirect Check or Domainee can expand a supported short link. A generic lnkd.in code must lead to a LinkedIn post and a pin.it code must lead to a Pinterest Pin before a video lookup. Dropbox video shares go directly to Dropbox. Google Drive links are tried only with Google and remain unverified. Other websites can work directly when the publisher allows browser access. The input limit is 256 MiB.
+KittyKit needs internet access to retrieve a link. Matching sources receive the cleaned public post link or ID. The browser accepts the first valid offer, cancels remaining lookups and requests one file at a time. If playback verification stalls, KittyKit checks the same file again locally. After a failed transfer it tries another available source. After 12 seconds without a progress update, most sources offer **Retry now**. During WebDownloader transfers KittyKit waits for the current job and retries a refused start at most once. On Instagram, TikTok, LinkedIn, X, PeerTube.fr, Bluesky, Mastodon.social, Twitch clips and Wikimedia Commons, backups join if the primary lookups take eight seconds or fail. Some backups are alternative endpoints on the same service. Redirect Check or Domainee can expand a supported short link. A generic lnkd.in code must lead to a LinkedIn post and a pin.it code must lead to a Pinterest Pin before a video lookup. Dropbox file shares go directly to Dropbox. Google Drive links are tried only with Google and remain unverified. Other websites can work directly when the publisher allows browser access. The input limit is 256 MiB.
 
 When an Instagram backup provides separate video and audio, KittyKit joins them locally. Selecting MP3 extracts embedded sound locally with FFmpeg. If the MP4 contains no audio track, KittyKit can request a separate MP3 from the winning service when it advertises one. **Try another source for audio** keeps the original MP4 available while checking the remaining sources. A genuinely silent video has no sound to recover.
 
@@ -32,7 +38,7 @@ To provide the optional download, run `node scripts/shortcut.mjs https://your-si
 
 ## Browser tests
 
-After installing the Playwright browsers, run `npm run test:videos` for the default build. This checks a failed transfer followed by a working alternate source, MP4 bytes and MP3 conversion, stats, stamps, the cookie notice, event redaction, and incoming video links in Chromium, Firefox and WebKit. The tests use a generated clip and intercept external requests.
+After installing the Playwright browsers, run `npm run test:videos` for the default build. This checks a failed transfer followed by a working alternate source, MP4 bytes and MP3 conversion, stats, stamps, the cookie notice, event redaction, and document readers, delayed transfers, public pages and incoming video links in Chromium, Firefox and WebKit. The tests use a generated clip and intercept external requests.
 
 ### Classic edition
 

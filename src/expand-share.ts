@@ -32,9 +32,9 @@ async function domainee(url:string,signal:AbortSignal){
 
 export async function expandShare(post:SocialPost,signal:AbortSignal,report:Report){
   if(!post.short)return
-  for(const [name,resolve] of [['Redirect Check',redirectCheck],['Domainee',domainee]] as const){
+  for(const resolve of [redirectCheck,domainee]){
     signal.throwIfAborted()
-    report('Checking the short link with '+name+'…')
+    report('Opening the short link…')
     try{
       const timeout=AbortSignal.any([signal,AbortSignal.timeout(8000)])
       const target=await resolve(post.url,timeout)

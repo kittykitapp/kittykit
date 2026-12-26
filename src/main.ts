@@ -1,5 +1,6 @@
 import {adFreeEdition, singleFile, videoEdition} from './build'
 import './ui.js'
+import {setupPages,currentPage} from './pages'
 import {setupProviders} from './providers'
 import {incoming, shortcutInput} from './platform'
 import {begin,setupAnalytics,track} from './analytics'
@@ -46,6 +47,7 @@ async function openAsset(link:string,signal:AbortSignal,progress:(s:string)=>voi
   }
 }
 setupProviders()
+if(videoEdition)setupPages()
 const trial = import.meta.env.MODE === 'trial'
 if(videoEdition && !singleFile)setupAnalytics()
 if (!adFreeEdition) {
@@ -99,12 +101,12 @@ function watchLocalBuild(registration:ServiceWorkerRegistration){
   })
 }
 async function readShare(){
-  if(location.hash==='#/download')return
+  if(location.hash==='#/download' || (videoEdition && currentPage()))return
   try{
     const data=shortcutInput() ?? (singleFile ? undefined : await incoming())
     if(!data || location.hash==='#/download')return
     if(data instanceof File){
-      if(videoEdition)return window.kittyWarn('Share a video link to convert it.')
+      if(videoEdition)return window.kittyWarn('Share a link to the file instead.')
       begin('shared_file')
       track('share_received')
       return window.openKittyFile(data)

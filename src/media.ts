@@ -75,7 +75,7 @@ function encodeOptions(streams: Track[], format: Format, resolution?: number, se
   return [
     '-map', `0:${video.index}`, '-map', separateAudio ? '1:a:0' : '0:a:0?',
     ...(copyVideo ? ['-c:v', 'copy'] : [
-      '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '22', '-pix_fmt', 'yuv420p',
+      '-c:v', 'libx264', '-preset', resolution ? 'veryfast' : 'ultrafast', '-crf', resolution ? '28' : '22', '-pix_fmt', 'yuv420p',
       '-vf', resolution ? `scale='if(gt(iw,ih),-2,${resolution})':'if(gt(iw,ih),${resolution},-2)'` : 'pad=ceil(iw/2)*2:ceil(ih/2)*2',
     ]),
     ...(audio?.codec_name === 'aac' ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '192k', '-ac', '2']),

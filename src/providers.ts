@@ -8,7 +8,10 @@ import {driveFile,dropboxFile,readDrive} from './drive'
 import {fetchPost,reviewedPosts} from './ffx'
 import {canExportMP3,raceVideo,sourcesFor,type VideoReport} from './video-sources'
 import {linkedInHost,socialPost,type SocialPost} from './social'
-import {request,read,type Report} from './source'
+import {firstFrame} from './first-frame'
+import {sourceInfo} from './info'
+import {filename,kindOf,extension} from './files'
+import {request,read,limit,tooLarge,type Source,type Report} from './source'
 import {verifyFile,fetchVerified,verifyResponse,hasAudioTrack} from './verified'
 import {choose} from './choices'
 import {encode} from './prepare'
@@ -40,12 +43,12 @@ export function setupProviders(){
   if(videoEdition)setupDashboard()
   else setupDirectory()
   const input=el('entry').querySelector('input')!
-  input.placeholder=videoEdition?'Paste a video link':'Paste a post or file link'
+  input.placeholder=videoEdition?'Paste any link':'Paste a post or file link'
   if(videoEdition){
     document.body.classList.add('videoMode')
     el('file')?.remove()
     el('picker')?.remove()
-    input.setAttribute('aria-label','Video link')
+    input.setAttribute('aria-label','Post or file link')
   }else{
     const disclosure=document.createElement('div')
     disclosure.className='handoff'
@@ -54,9 +57,7 @@ export function setupProviders(){
     el('entry').append(disclosure)
   }
   document.querySelector('.privacy-note')!.lastChild!.textContent='How links are handled'
-  el('privacy').querySelector('p')!.textContent=videoEdition
-    ? 'When you paste or share a public video link, your browser checks matching services. They can see your IP address and the link or post ID. Short links may need a redirect service. Storage links go only to their provider. Stats keep 30 days of counts, your total, and stamp progress on this device. They never store links.'
-    : 'FFX receives the public social post address to find media. The services and file host can see your IP address. Local files and conversions stay on your device. Drive links stay on this device. Auto-save only applies to direct files and resets on reload.'
+  if(!videoEdition)el('privacy').querySelector('p')!.textContent='FFX receives the public social post address to find media. The services and file host can see your IP address. Local files and conversions stay on your device. Drive links stay on this device. Auto-save only applies to direct files and resets on reload.'
 }
 
 async function commonsFile(url:URL,signal:AbortSignal,report:Report){
@@ -79,17 +80,27 @@ export function handlesLink(url:URL){
 }
 
 function showWinner(file:File,label:string,post:SocialPost|undefined,tried:Set<string>){
+  const poster=el('media').querySelector('canvas')
   const view=window.openKittyFile(file)
+  sourceInfo(label)
+  const player=el('media').querySelector('video')
+  if(poster && player && view){
+    poster.className='still'
+    poster.setAttribute('aria-hidden','true')
+    player.after(poster)
+    const release=()=>poster.remove()
+    player.addEventListener('play',release,{once:true,signal:view})
+    player.addEventListener('seeking',()=>{
+      if(player.currentTime>.02)release()
+    },{signal:view})
+    player.closest('.cinema')?.querySelector('input')?.addEventListener('input',release,{once:true,signal:view})
+  }
+  if(kindOf(file)!=='video' || hasAudioTrack(file))return
   const credit=document.createElement('p')
   credit.id='sourceCredit'
-  const origin=document.createElement('span')
-  origin.textContent='Via '+label
-  credit.append(origin)
   el('saves').after(credit)
-  if(hasAudioTrack(file))return
-
   const separate=canExportMP3(file)
-  credit.append(separate?' · Separate MP3 available':' · Silent video')
+  credit.append(separate?'Separate MP3 available':'Silent video')
   if(!post || !view || tried.size>=sourcesFor(post.platform).length)return
   // The user keeps the current MP4 while explicitly trying one other winner.
   // A format change aborts export jobs, but only closing this preview ends view.
@@ -112,7 +123,7 @@ function showWinner(file:File,label:string,post:SocialPost|undefined,tried:Set<s
         showWinner(next.file,next.label,next.post,tried)
         return
       }
-      status.textContent=next.label+' also returned a video without audio.'
+      status.textContent='This copy has no audio either.'
     }catch{
       if(!view.aborted)status.textContent='Couldn’t get audio. Your current MP4 is still available.'
     }finally{
@@ -144,7 +155,7 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
   const meter=document.createElement('progress')
   meter.hidden=true
   meter.max=100
-  meter.setAttribute('aria-label','Preparing video')
+  meter.setAttribute('aria-label','Preparing file')
   pane.append(title,note,meter)
   media.replaceChildren(pane)
   if(!videoEdition && drive && !verificationBuild){
@@ -163,6 +174,14 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
     return
   }
   const publisher=post?.platform || (drive?'Google Drive':dropboxFile(url)?'Dropbox':commons?'Wikimedia Commons':url.hostname)
+  const info=document.createElement('details')
+  info.className='transferInfo'
+  info.innerHTML='<summary aria-label="File source">ⓘ</summary><span></span>'
+  info.hidden=true
+  if(videoEdition){
+    pane.append(info)
+    info.ontoggle=()=>track(info.open?'details_open':'details_close')
+  }
   const attempt=new AbortController()
   const retry=()=>{
     if(signal.aborted || attempt.signal.aborted)return
@@ -178,7 +197,7 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
     button(post?'Check with FFX':'Check file',retry)
     return
   }
-  title.textContent='Checking '+publisher
+  title.textContent=videoEdition?'Finding your file':'Checking '+publisher
   pane.setAttribute('aria-busy','true')
   const save=direct && (document.querySelector<HTMLInputElement>('#saveDirect')?.checked ?? false)
   const current=AbortSignal.any([signal,attempt.signal,AbortSignal.timeout(videoEdition?300000:150000)])
@@ -186,11 +205,21 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
   let restart:HTMLButtonElement|undefined
   const report:VideoReport=(text,options)=>{
     if(current.aborted)return
-    note.textContent=text
+    if(videoEdition){
+      if(text.startsWith('Fetching'))title.textContent='Getting your preview'
+      else if(text.startsWith('Checking') || text.startsWith('Retrying playback'))title.textContent='One last check'
+      else if(/MP4|converter/.test(text))title.textContent='Making your copy'
+      else title.textContent='Finding your file'
+    }
+    if(note.textContent!==text)note.textContent=text
     if(!videoEdition)return
+    const label=options?.source || (!post?publisher:'')
+    if(label)info.querySelector('span')!.textContent=label
+    info.hidden=!label && !pane.querySelector('canvas')
     const percent=text.match(/(\d{1,3})%/)
-    meter.hidden=!percent
+    meter.hidden=false
     if(percent)meter.value=Number(percent[1])
+    else meter.removeAttribute('value')
     window.clearTimeout(slowTimer)
     restart?.remove()
     // Aborting a browser request doesn't stop the provider's queued job.
@@ -199,13 +228,14 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
       if(!current.aborted && pane.isConnected)restart=button('Retry now',retry)
     },12000)
   }
+  if(videoEdition)report.preview=firstFrame(pane,current)
   try{
     report('Opening the file…')
     if(videoEdition || (verificationBuild && post && sourcesFor(post.platform).length)){
-      const result=post?await raceVideo(post,current,report,tried):{...await publisherVideo(url,current,report),post:undefined}
+      const result=post?await raceVideo(post,current,report,tried):{...await publisherFile(url,current,report),post:undefined}
       const {label}=result
       let {file}=result
-      if(file.type!=='video/mp4'){
+      if(post && kindOf(file)==='video' && file.type!=='video/mp4'){
         report('Creating MP4…')
         const output=await encode(file,'mp4',current,text=>report(text))
         file=await verifyFile(new File([output.blob],output.name,{type:'video/mp4'}),current,report)
@@ -214,7 +244,7 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
       showWinner(file,label,result.post,tried)
       if(videoEdition){
         const resolver=result.post?label:drive || dropboxFile(url)?'storage':'publisher'
-        track('link_ready',{resolver,audio_mode:hasAudioTrack(file)?'embedded':canExportMP3(file)?'separate':'silent'})
+        track('link_ready',{resolver,audio_mode:kindOf(file)!=='video'?undefined:hasAudioTrack(file)?'embedded':canExportMP3(file)?'separate':'silent'})
         countLink(providerFor(url))
       }
       return
@@ -232,17 +262,19 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
       el('done').click()
       return
     }
+    report.preview?.(null)
+    info.remove()
     meter.hidden=true
     pane.removeAttribute('aria-busy')
     pane.classList.add('unavailable')
-    title.textContent=videoEdition?'That one slipped away':'Couldn’t verify this file'
+    title.textContent=videoEdition?'Kitty couldn’t open this link':'Couldn’t verify this file'
     note.textContent=current.aborted || (error instanceof Error && error.name==='TimeoutError')
       ?'The source took too long. Try again later.'
-      :error instanceof Error && error.name==='Error'?error.message:videoEdition?'Try a different public video link.':'Try a different public link or choose a local file.'
+      :error instanceof Error && error.name==='Error'?readable(error.message):videoEdition?'Try a different public link.':'Try a different public link or choose a local file.'
     track('open_error',{reason:current.aborted?'timeout':failureReason(note.textContent)})
     if(post && tried.size>=sourcesFor(post.platform).length)tried.clear()
     button(tried.size?'Try another source':'Retry',retry)
-    if(videoEdition && linkedInHost(url.hostname))button('Edit link',()=>{
+    if(videoEdition)button('Edit link',()=>{
       el('done').click()
       const input=el('entry').querySelector('input')!
       input.value=url.href
@@ -257,7 +289,7 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
 
 // For other websites the publisher is the only recipient of the input.
 // Parse inert declarations once. Never run a site's scripts or follow embeds.
-async function publisherVideo(url:URL,signal:AbortSignal,report:Report){
+async function publisherFile(url:URL,signal:AbortSignal,report:Report){
   if(linkedInHost(url.hostname)){
     throw Error('This LinkedIn address doesn’t identify a public post. Open the video on LinkedIn and copy the post link.')
   }
@@ -267,31 +299,31 @@ async function publisherVideo(url:URL,signal:AbortSignal,report:Report){
   const storage=dropbox || driveFile(url)
   if(storage){
     const label=dropbox?'Dropbox':'Google Drive'
-    report('Opening the video from '+label+'…')
+    report('Opening the file from '+label+'…')
     const source=await request(storage,signal,'error').catch(()=>{
       signal.throwIfAborted()
-      throw Error(label+' didn’t let this browser read the video. Check sharing permissions or use a direct video link.')
+      throw Error(label+' didn’t let this browser read the file. Check sharing permissions or try a direct link.')
     })
-    if(source.type.startsWith('text/') || source.type==='application/json'){
+    if(['text/html','application/xhtml+xml'].includes(source.type)){
       await source.body.cancel()
-      throw Error(label+' returned a page instead of a video. Use a public video file link.')
+      throw Error(label+' returned a web page. Use a public file link.')
     }
-    return {file:await verifyResponse(source,'KittyKit',signal,report,'video'),label}
+    return {file:await directResponse(source,signal,report),label}
   }
   if(['dropbox.com','www.dropbox.com','dl.dropboxusercontent.com'].includes(url.hostname)){
-    throw Error('Use a Dropbox link to one MP4, M4V, MOV or WebM file. Keep the sharing key in the link.')
+    throw Error('Use a Dropbox link to a single supported file. Keep the sharing key in the link.')
   }
-  if(!publicHost(url) || /\.(?:mp3|m4a|wav|ogg|flac|aac|gif|svg|bmp|avif|png|jpe?g|webp|pdf|zip)$/i.test(url.pathname)){
-    throw Error('Paste a public HTTPS link to a video.')
+  if(!publicHost(url)){
+    throw Error('Paste a public HTTPS link to a post or file.')
   }
-  report('Looking for a video on '+url.hostname+'…')
+  report('Opening '+url.hostname+'…')
   let source=await request(url,signal,'error')
   if(['text/html','application/xhtml+xml','application/ld+json'].includes(source.type)){
     const text=await (await read(source,signal,2*1024*1024,'This page is too large. Try the video URL.')).text()
     signal.throwIfAborted()
     const videos=discover(text,url,source.type==='application/ld+json',true)
       .filter(item=>publicHost(item.url) && !/\.(?:mp3|m4a|wav|ogg|gif|png|jpe?g|webp|pdf|zip)$/i.test(item.url.pathname))
-    if(!videos.length)throw Error('This page doesn’t list a video your browser can read. Try a direct video link.')
+    if(!videos.length)throw Error('This page doesn’t list a video your browser can read. Try a direct file link.')
     const file=await choose(videos,url,signal)
     source=await request(file,signal,'error')
   }
@@ -302,5 +334,41 @@ async function publisherVideo(url:URL,signal:AbortSignal,report:Report){
     const output=await encode(stream,'mp4',signal,report)
     return {file:await verifyFile(new File([output.blob],output.name,{type:'video/mp4'}),signal,report),label}
   }
-  return {file:await verifyResponse(source,'KittyKit',signal,report,'video'),label}
+  return {file:await directResponse(source,signal,report),label}
+}
+
+function readable(message:string){
+  const text=message.replace(/^[^·]{1,45} · /,'')
+  if(/HTTP 404/.test(text))return 'We couldn’t find that file. Copy a fresh link and try again.'
+  if(/HTTP 429/.test(text))return 'This site is busy. Wait a minute before trying again.'
+  if(/HTTP 5\d\d/.test(text))return 'The site isn’t responding right now. Try again in a few minutes.'
+  if(/HTTP \d+/.test(text))return 'The site declined this request. Check that the link is public.'
+  if(/https?:\/\/|[<>{}]|.{220}/.test(text))return 'Try copying a fresh public link from the original post.'
+  return text
+}
+
+// Only direct file hosts can return documents. The social path still
+// requires a validated video, or a reviewed FFX photo URL and image bytes.
+async function directResponse(source:Source,signal:AbortSignal,report:Report){
+  const name=filename(source.url,source.type,source.disposition)
+  const ext=extension(name)
+  const base=name.replace(/\.[^.]+$/,'') || 'KittyKit'
+  const textTypes:Record<string,string>={txt:'text/plain',md:'text/markdown',csv:'text/csv',json:'application/json'}
+  const office:Record<string,string>={
+    docx:'wordprocessingml.document',xlsx:'spreadsheetml.sheet',pptx:'presentationml.presentation',
+  }
+  const binary=source.type==='application/octet-stream'
+  const text=Object.hasOwn(textTypes,ext) && (binary || source.type==='text/plain' || textTypes[ext]===source.type)
+  const doc=Object.hasOwn(office,ext) && (binary || source.type==='application/vnd.openxmlformats-officedocument.'+office[ext])
+  if(!text && !doc)return verifyResponse(source,base,signal,report)
+  const data=await read(source,signal,limit,tooLarge,report)
+  const head=await data.slice(0,4096).text()
+  signal.throwIfAborted()
+  if(doc && head.startsWith('PK\x03\x04')){
+    return new File([data],name,{type:'application/vnd.openxmlformats-officedocument.'+office[ext]})
+  }
+  if(!text || head.includes('\0') || /^\s*<(?:!doctype|html|script|svg|head|body)\b/i.test(head)){
+    throw Error('The site sent something else. Try a direct link to the file.')
+  }
+  return new File([data],name,{type:textTypes[ext]})
 }

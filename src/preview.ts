@@ -3,7 +3,7 @@ import {canExportMP3,winningMP3} from './video-sources'
 import {hasAudioTrack} from './verified'
 import {inspect,type Listing} from './inspect'
 import {fileType, kindOf,sizeLabel} from './files'
-import {clearInfo, refreshInfo, setInfo} from './info'
+import {clearInfo, refreshInfo, setInfo, sourceInfo} from './info'
 import {details, documentPreview} from './documents'
 import {Menu} from './menu'
 import {videoPlayer,clock} from './player'
@@ -18,6 +18,7 @@ import {countLink} from './counter'
 import {presentPair, clearPair} from './pair'
 import {postPreview} from './post-preview'
 import {limit} from './source'
+import {currentPage} from './pages'
 import {handlesLink,showCheckedLink} from './providers'
 
 const panel = document.getElementById('local')!
@@ -62,6 +63,7 @@ function stopExport() {
   exportURL = ''
 }
 function reset() {
+  sourceInfo('')
   document.getElementById('sourceCredit')?.remove()
   if(import.meta.env.MODE==='trial')trialCredit('')
   clearOffer()
@@ -106,6 +108,7 @@ function showEntry() {
   window.scrollTo(0, 0)
 }
 function syncView() {
+  if(videoEdition && currentPage())return
   if (location.hash !== route) showEntry()
   // A refresh or a forward navigation can't recover a released file.
   else if (panel.hidden) history.replaceState(null, '', location.pathname)
@@ -124,7 +127,10 @@ document.getElementById('done')!.onclick = () => {
 download.onclick = () => {
   if (!download.hasAttribute('href')) return
   track('save_tap',formatFields(format.value))
-  if(videoEdition)earned(record(format.value==='mp3'?'mp3':'mp4'))
+  if(videoEdition){
+    const ext=download.download.split('.').pop()?.toLowerCase()
+    earned(record(ext==='mp3'||ext==='mp4'?ext:'other'))
+  }
   clearTimeout(startedTimer)
   download.classList.add('started')
   downloadLabel.textContent = 'Started'
@@ -133,6 +139,7 @@ download.onclick = () => {
 window.addEventListener('pagehide', showEntry)
 
 function openPanel() {
+  if (videoEdition && currentPage())return
   if (location.hash !== route) history.pushState(null, '', route)
   entry.hidden = true
   panel.hidden = false
@@ -421,7 +428,6 @@ export async function openLink(link:string,chase?:()=>void|(()=>void)){
 }
 
 export function showFile(file: File, preview?: Output, variants?: Variants) {
-  if(videoEdition && file.type!=='video/mp4')return window.kittyWarn('Paste a video link to convert it.')
   reset()
   mediaContext(file,!!variants)
   const original = local(file)
@@ -432,7 +438,7 @@ export function showFile(file: File, preview?: Output, variants?: Variants) {
   document.getElementById('format')!.hidden = !hasFormats || (import.meta.env.MODE === 'design-kit' && kindOf(file) !== 'image')
   if (hasFormats) {
     showMedia(file, source, type, original, preview, variants)
-  } else if(!videoEdition) {
+  } else {
     const {signal} = job
     const loading = document.createElement('span')
     loading.textContent = 'Opening preview…'
@@ -448,12 +454,11 @@ export function showFile(file: File, preview?: Output, variants?: Variants) {
 
 function showMedia(file: File, source: string, type: string, original: string, preview?: Output, variants?: Variants) {
   const player = document.createElement(type.startsWith('image/') ? 'img' : type.startsWith('audio/') ? 'audio' : 'video')
-  format.add(videoEdition?'mp4':'original',videoEdition?'MP4':variants?.current ? 'MP4 · '+variants.current+'p' : 'Original')
-  if(videoEdition){
-    const control=document.querySelector<HTMLButtonElement>('#format')!
-    control.disabled=!canExportMP3(file)
-    control.title=control.disabled?'This video has no audio track.':'Download format'
-  }
+  const mp4=videoEdition && file.type==='video/mp4'
+  const originalKey=mp4?'mp4':'original'
+  const control=document.querySelector<HTMLButtonElement>('#format')!
+  control.disabled=false
+  format.add(originalKey,mp4?'MP4':variants?.current ? 'MP4 · '+variants.current+'p' : 'Original')
   if (player instanceof HTMLImageElement) {
     player.alt = file.name
     for (const kind of ['png','jpeg','webp']) {
@@ -468,30 +473,39 @@ function showMedia(file: File, source: string, type: string, original: string, p
     }
     if (player instanceof HTMLVideoElement) {
       player.playsInline = true
-      if (!variants && !videoEdition) format.add('mp4', 'MP4')
+      if (!variants && !mp4) format.add('mp4', 'MP4')
       for (const q of variants?.choices ?? []) format.add(String(q),'MP4 · '+q+'p')
-      if(!videoEdition)player.onloadedmetadata = () => {
+      player.onloadedmetadata = () => {
         if (!media.contains(player)) return
         const height = preview?.resolution || Math.min(player.videoWidth, player.videoHeight)
+        if(videoEdition){
+          const target=Math.min(720,Math.floor(height*7/20)*2)
+          if(target>=64){
+            format.add(String(target),'Smaller MP4')
+            control.disabled=false
+          }
+          return
+        }
         for (const res of [1080,720,480,360,240,144]) {
           if (res >= height) continue
           format.add(String(res), 'MP4 · ' + res + 'p')
         }
       }
     }
-    if (preview?.hasAudio !== false && variants?.hasAudio !== false && (!videoEdition || canExportMP3(file))) format.add('mp3', 'MP3')
+    if ((!videoEdition || file.type!=='audio/mpeg') && preview?.hasAudio !== false && variants?.hasAudio !== false && (!videoEdition || canExportMP3(file))) format.add('mp3', 'MP3')
     if (preview) {
       format.select(preview.format)
       ready(source, preview.name, preview.blob)
     }
   }
+  if(videoEdition)control.disabled=document.querySelectorAll('#formatOptions [role=option]').length<2
   format.onChange = async key => {
     stopExport()
     const started=performance.now()
     const selected=formatFields(key)
     track('format_select',selected)
     const {signal} = job
-    if (key === 'original' || (videoEdition && key==='mp4')) return ready(original, file.name, file)
+    if (key === originalKey) return ready(original, file.name, file)
     if (preview && key === preview.format) return ready(source, preview.name, preview.blob)
     const report = (_stage: string, percent = -1) => {
       if (signal.aborted) return
@@ -520,6 +534,13 @@ function showMedia(file: File, source: string, type: string, original: string, p
         ? await variants.get(Number(key),signal,report)
         : await encode(file, key === 'mp3' ? 'mp3' : 'mp4', signal, report, Number(key) || undefined)
       signal.throwIfAborted()
+      if(videoEdition && Number(key) && out.blob.size>=file.size){
+        format.select(originalKey)
+        ready(original,file.name,file)
+        status.textContent='The original is already smaller. It’s ready to save.'
+        track('export_ready',{...selected,speed_band:elapsed(started),action_result:'superseded'})
+        return
+      }
       exportURL = URL.createObjectURL(out.blob)
       ready(exportURL, out.name, out.blob)
       if (player instanceof HTMLMediaElement && player.error) {
@@ -530,7 +551,7 @@ function showMedia(file: File, source: string, type: string, original: string, p
       if(videoEdition && key==='mp3')earned(record('sound'))
     } catch (error) {
       if (signal.aborted) return
-      format.select(videoEdition?'mp4':'original')
+      format.select(originalKey)
       ready(original, file.name, file)
       status.textContent = error instanceof Error ? error.message : 'Choose another format.'
       track('export_error',{...selected,speed_band:elapsed(started),reason:failureReason(status.textContent)})

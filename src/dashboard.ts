@@ -30,15 +30,30 @@ function chart(series:number[]){
   })
   return `<ol class="week ${series.length===30?'month':''}" aria-label="Links opened each day">${bars.join('')}</ol>`
 }
+function globalPanel(){
+  const payload=document.getElementById('publicTotals')?.textContent
+  if(!payload)return ''
+  const totals=JSON.parse(payload)
+  const regions=new Intl.DisplayNames(['en'],{type:'region'})
+  const date=(day:string)=>new Date(day+'T00:00:00Z').toLocaleDateString(undefined,{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'})
+  const countries=totals.countries.map(({code,value}:{code:string,value:number})=>
+    `<li class="statsRow">${regions.of(code)} <b>${num(value)}</b></li>`).join('')
+  return `<div class="statsRow"><strong>${num(totals.links)}</strong> links opened</div>
+    <p>${date(totals.startDate)} – ${date(totals.endDate)}</p>
+    <div class="statsRow">Active users <b>${num(totals.users)}</b></div>
+    ${countries?'<h4>Top countries by active users</h4><ul>'+countries+'</ul>':''}
+    <small>Based on visits measured by analytics. Updated when we publish a new report.</small>`
+}
 function activityPanel(period:number){
   const days=activity().days
   const sites:Partial<Record<Platform,number>>={}
-  let mp4=0,mp3=0
+  let mp4=0,mp3=0,other=0
   const points=Array.from({length:period},(_,index)=>{
     const day=days.find(d=>d.date===dayKey(index-period+1))
     if(!day)return 0
     mp4+=day.mp4
     mp3+=day.mp3
+    other+=day.other
     let count=0
     for(const site of Object.keys(platforms) as Platform[]){
       const n=day.opened[site]||0
@@ -52,7 +67,7 @@ function activityPanel(period:number){
   return `<div class="statsRow"><div><strong>${num(opened)}</strong> ${opened===1?'link':'links'} eaten</div>
     <div class="period" aria-label="Date range" role="group">${[7,30].map(n=>`<button data-days="${n}" aria-pressed="${period===n}">${n}D</button>`).join('')}</div></div>
     ${chart(points)}
-    <div class="statsRow saves"><span>Downloads started</span><span>MP4 <b>${num(mp4)}</b> MP3 <b>${num(mp3)}</b></span></div>
+    <div class="statsRow saves"><span>Downloads started</span><span>MP4 <b>${num(mp4)}</b> MP3 <b>${num(mp3)}</b>${other?' Other <b>'+num(other)+'</b>':''}</span></div>
     ${opened?`<h4>Top platforms</h4><ul class="ranks">${summary}</ul>`:
       `<div class="emptyStats">No links in ${period} days.${document.getElementById('entry')!.hidden?'':'<button id="tryClip">Try a sample</button>'}</div>`}`
 }
@@ -85,17 +100,20 @@ export function setupDashboard(){
   browse.id='stats'
   browse.innerHTML='<svg width="17" height="17" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 16V9m6 7V4m6 12v-5"/></svg>Stats'
   document.querySelector('footer nav')!.prepend(browse)
+  const global=globalPanel()
+  if(global)box.querySelector('.statsNav')!.insertAdjacentHTML('beforeend','<button data-panel="traffic">Global</button>')
   let period=7
   let section='activity'
   function show(){
     if(section==='stamps'){
       total.classList.remove('newStamp')
-      total.title='Videos opened on this device'
+      total.title='Links opened on this device'
     }
     for(const tab of box.querySelectorAll<HTMLButtonElement>('[data-panel]')){
       tab.setAttribute('aria-pressed',String(section===tab.dataset.panel))
     }
-    content.innerHTML=section==='activity'?activityPanel(period):stampPanel()
+    box.querySelector('.sitesTop small')!.textContent=section==='traffic'?'kittykit.app':'This device'
+    content.innerHTML=section==='traffic'?global:section==='activity'?activityPanel(period):stampPanel()
     content.scrollTop=0
     track('dashboard_view',{section,period:section==='activity'?period+'d':undefined})
   }

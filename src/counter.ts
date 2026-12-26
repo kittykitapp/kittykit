@@ -36,7 +36,7 @@ function listen() {
   }
 }
 if(videoEdition){
-  total.title='Videos opened on this device'
+  total.title='Links opened on this device'
   report(localCount())
   window.addEventListener('storage',event=>{if(event.key===localKey)report(localCount())})
 } else if (study) {

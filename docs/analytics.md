@@ -4,7 +4,15 @@
 
 The hosted video app sends events to Firebase project `kittykit-225c0`, web stream `G-XYGBX42BLY`. It uses the modular Firebase Web SDK in [a separate document](../public/analytics.html). The default web configuration contains no report credentials. No reporting API or database is exposed to visitors. The standalone HTML does not initialize Analytics.
 
-**Stats** and the paw counter are local to one browser profile. One successfully opened link earns one count, even if the user subsequently tries a different source for audio. The chart shows the last 7 or 30 local calendar days. The app retains the total, stamp progress and daily counts by platform and download format. Clearing site data removes them. Google Analytics can be off while these features work. Public sitewide totals and geography are deferred.
+**Stats** and the paw counter are local to one browser profile. One successfully opened link earns one count, even if the user subsequently tries a different source for audio. The chart shows the last 7 or 30 local calendar days. The app retains the total, stamp progress and daily counts by platform and download format. Clearing site data removes them. Google Analytics can be off while these features work. The regular build keeps public reporting off.
+
+### Optional public snapshot
+
+With a numeric GA4 property ID in `GA4_PROPERTY_ID` and a short-lived access token with `analytics.readonly` permission in `GA4_READ_TOKEN`, `npm run build:traffic` creates a static site with a **Global** tab in Stats. Keep both variables in the private build environment. Never prefix them with `VITE_`. The Firebase web measurement ID cannot read reports.
+
+[The reporting script](../scripts/traffic.mjs) uses the [Google Analytics Data API](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runReport) for the hostname `kittykit.app`. It requests 30 calendar days ending yesterday, using UTC to choose the date strings. GA interprets dates in the property’s time zone. Public fields are the dates, active users, `link_ready` count and up to five country codes with at least ten active users each. An incomplete report fails the build. Publishing a new report requires a new build. The regular build and the standalone file make no reporting requests.
+
+The local paw counter stays independent. A snapshot includes only measured traffic and can lag. Visitors who block analytics still get their own Stats.
 
 | Question | Measurement |
 | --- | --- |
@@ -31,16 +39,16 @@ The notice and **Privacy** share one preference. Revoking removes the frame, dis
 
 ## Event reference
 
-Some entries, including document readers and the file picker, are specific to classic builds.
+`screen_name` identifies home, download, about, privacy or terms. `frame_preview` means a real still was decoded. `preview_open` means the result was opened. `directory_open` counts expanded source groups. The file picker and some setup events are specific to classic builds.
 
 | Interaction | Explicit events |
 | --- | --- |
-| App and privacy | `page_view`, `app_online`, `app_offline`, `app_error`, `consent_granted` |
+| App and privacy | `page_view`, `app_online`, `app_offline`, `app_error`, `consent_granted`, `directory_open` |
 | Entry | `link_focus`, `link_paste`, `link_submit`, `link_ready`, `open_error`, `open_cancel`, `file_tap`, `file_chosen`, `share_received` |
 | Routing | `paste_tap`, `sample_tap`, `source_result`, `source_retry`, `backup_started`, `transfer_result`, `audio_retry` |
 | Stats and stamps | `dashboard_open`, `dashboard_view`, `stamp_earned` |
 | File choice | `source_prompt`, `source_select`, `source_cancel` |
-| Preview | `metadata_ready`, `preview_tap`, `preview_open`, `preview_close`, `preview_unavailable`, `another_link`, `details_open`, `details_close` |
+| Preview | `frame_preview`, `metadata_ready`, `preview_tap`, `preview_open`, `preview_close`, `preview_unavailable`, `another_link`, `details_open`, `details_close` |
 | Export | `format_open`, `format_select`, `export_ready`, `export_error`, `export_cancel`, `save_tap` |
 | Playback | `player_play`, `player_pause`, `player_finish`, `player_seek`, `player_mute`, `player_unmute`, `player_progress`, `player_fullscreen`, `player_exit_fullscreen`, `player_error` |
 | Documents | `reader_expand`, `reader_collapse`, `reader_page`, `reader_zoom`, `archive_search` |

@@ -1,4 +1,3 @@
-import {videoEdition} from './build'
 import {documentPreview} from './documents'
 import {kindOf,validate} from './files'
 import {checkedFile} from './drive'
@@ -67,7 +66,7 @@ async function checkMovie(file: File, signal: AbortSignal) {
 
 // Decode real samples before making a local download URL available. This
 // rejects mislabeled audio-only MP4s as well as files with just a valid header.
-async function checkPlayback(file: File, signal: AbortSignal, retry: boolean) {
+async function checkPlayback(file: File, signal: AbortSignal, retry: boolean, report:Report) {
   signal.throwIfAborted()
   const video=kindOf(file)==='video'
   const player=document.createElement(video?'video':'audio')
@@ -88,6 +87,13 @@ async function checkPlayback(file: File, signal: AbortSignal, retry: boolean) {
         if(player.error)return fail()
         if(player.seeking || player.readyState<HTMLMediaElement.HAVE_METADATA)return
         const duration=player.duration
+        // A little way into the clip avoids many black opening frames.
+        // Use the verification decoder so playback still starts at zero.
+        if(report.preview && video && !nudged && !target && Number.isFinite(duration) && duration>.4){
+          nudged=true
+          try{player.currentTime=Math.min(.8,duration*.14)}catch{fail()}
+          return
+        }
         if(player.readyState<HTMLMediaElement.HAVE_CURRENT_DATA){
           // Request a still without playing audio, just like the visible preview.
           if(!nudged && !target && duration>0.1){
@@ -98,6 +104,7 @@ async function checkPlayback(file: File, signal: AbortSignal, retry: boolean) {
         }
         if(player instanceof HTMLVideoElement && (!player.videoWidth || !player.videoHeight))return fail()
         if(!(duration>0))return fail()
+        if(!target && player instanceof HTMLVideoElement)report.preview?.(player)
         if(!Number.isFinite(duration) || duration<0.4)return resolve()
         if(target){
           if(player.currentTime>=target-0.05)resolve()
@@ -145,7 +152,7 @@ async function checkMedia(file:File,signal:AbortSignal,report:Report){
         checked=true
       }
       if(!retry)report('Checking '+(kindOf(file)==='video'?'video':'audio')+' playback…')
-      await checkPlayback(file,stop,retry)
+      await checkPlayback(file,stop,retry,report)
       return
     }catch(error){
       signal.throwIfAborted()
@@ -164,7 +171,7 @@ export async function verifyFile(file: File, signal: AbortSignal, report:Report)
     await checkMedia(file,signal,report)
   }else if(kind==='image'){
     await validate(file,signal)
-  }else if(!videoEdition && (kind==='pdf' || kind==='zip')){
+  }else if(kind==='pdf' || kind==='zip'){
     // Use the same local readers as the visible preview. Never extract files.
     if(kind==='pdf' && !/%%EOF\s*$/.test(await file.slice(-2048).text()))throw Error(corrupt)
     const holder=document.createElement('div')
