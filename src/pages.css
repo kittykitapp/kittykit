@@ -120,6 +120,8 @@ html:has(#siteMenu[open]){overflow:hidden}
   color:inherit;text-align:left;text-decoration:none;font:600 15px/1.25 var(--ui);border-radius:12px
 }
 #siteMenu svg{width:19px;height:19px;color:#ffa1d8;flex:none}
+#siteMenu #share:hover{text-decoration:none}
+#siteMenu #share.copied{color:var(--lime)}
 #siteMenu #share img{
   width:38px;height:26px;margin:-3px 0 -3px auto;
   object-fit:cover;object-position:center top;border-radius:9px

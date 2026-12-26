@@ -25,7 +25,7 @@
 <link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/kit.css"><link rel="stylesheet" href="/app.css"></head>
 <body>
 <section class="study plain" aria-label="KittyKit">
-<header><h1><a id="home" href="./" aria-label="KittyKit home"><img class="mini" src="art/mark.svg" alt=""><img src="art/wordmark.svg" alt="KittyKit"></a></h1><button id="total" hidden title="About the link count" aria-haspopup="dialog"></button><div class="social"><button id="share" aria-live="polite"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 15V3m-4.5 4.5L12 3l4.5 4.5M6 10H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1"/></svg><span>Share Kitty</span></button><button id="install" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 12h8m-4-4v8"/></svg><span>Add Shortcut</span></button></div>
+<header><h1><a id="home" href="./" aria-label="KittyKit home"><img class="mini" src="art/mark.svg" alt=""><img src="art/wordmark.svg" alt="KittyKit"></a></h1><button id="total" hidden title="About the link count" aria-haspopup="dialog"></button><div class="social"><button id="share" data-art="art/kittykit.gif" aria-live="polite"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 15V3m-4.5 4.5L12 3l4.5 4.5M6 10H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1"/></svg><span>Share Kitty</span></button><button id="install" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 12h8m-4-4v8"/></svg><span>Add Shortcut</span></button></div>
 </header>
 <div class="tool">
 
@@ -137,16 +137,6 @@
   <input type="text" readonly aria-label="Caption" value="Fetched with KittyKit.app">
   <button id="saveCaption">Save &amp; Copy Caption</button>
   <button id="closeShareHelp" aria-label="Close">×</button>
-</dialog>
-<dialog id="shareBox" aria-labelledby="shareTitle">
-  <h3 tabindex="-1" autofocus id="shareTitle">Share KittyKit</h3>
-  <button id="closeKitty" aria-label="Close">×</button>
-  <img id="shareSticker" width="154" height="154" src="art/icon-192.png" alt="KittyKit cat">
-  <p id="invite"><span>I found a cat who plays fetch. <i>🐾</i> Send her a link and she’ll bring back a download.</span>
-<strong>https://kittykit.app/</strong></p>
-  <div><button id="copyKitty" aria-live="polite">Copy Message</button>
-    <a id="saveKitty" download="KittyKit.gif" data-art="art/kittykit.gif" hidden>Save GIF</a>
-  </div>
 </dialog>
 <dialog id="choices" aria-labelledby="choiceTitle">
 <h3 tabindex="-1" autofocus id="choiceTitle"></h3><p></p><button class="menu" role="combobox" aria-label="File" id="pickSource"></button>

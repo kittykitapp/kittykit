@@ -43,7 +43,7 @@ if(!videoEdition)$('#total').onclick=()=>{
   const line=total===0?'An empty bowl. Got a link?':total===1?'One link down. Still room for dessert.':total.toLocaleString()+' links down. Somehow, I’m still hungry.'
   show('Links Eaten',line)
 }
-setupAppShare()
+if(!videoEdition)setupAppShare()
 setupShortcut()
 
 const cat = $('.perch')

@@ -44,7 +44,7 @@ const events = new Set([
   'format_open','format_select','export_ready','export_error','export_cancel','save_tap',
   'player_play','player_pause','player_finish','player_seek','player_mute','player_unmute','player_error',
   'player_fullscreen','player_exit_fullscreen','player_progress','reader_expand','reader_collapse',
-  'reader_page','reader_zoom','reader_source','reader_preview','archive_search','share_tap','share_result','share_gif_save','file_share_tap','file_share_result','auto_share_change','shortcut_tap','shortcut_prompt',
+  'reader_page','reader_zoom','reader_source','reader_preview','archive_search','share_tap','share_result','file_share_tap','file_share_result','auto_share_change','shortcut_tap','shortcut_prompt',
   'shortcut_result','shortcut_instructions','app_installed',
   'menu_open','menu_link','footer_open','dialog_close','cat_pet','cat_high_five','cat_chase','counter_view','counter_recorded',
   'shortcut_download','source_attempt','source_result','source_retry','transfer_result','backup_started','audio_retry',
@@ -203,7 +203,7 @@ function watchUI(){
       if(section)track(el.closest('footer')?'footer_open':'menu_link',{section})
     }
   },true)
-  const sections:Record<string,string>={siteMenu:'menu',shortcut:'shortcut',shareBox:'share',fileShareHelp:'file_share',choices:'choices',privacy:'privacy'}
+  const sections:Record<string,string>={siteMenu:'menu',shortcut:'shortcut',fileShareHelp:'file_share',choices:'choices',privacy:'privacy'}
   document.querySelectorAll('dialog').forEach(el=>el.addEventListener('close',()=>track('dialog_close',{section:sections[el.id]||'notice'})))
   document.querySelector('form input')?.addEventListener('focus',()=>track('link_focus'))
   document.querySelector('form input')?.addEventListener('paste',()=>track('link_paste'))

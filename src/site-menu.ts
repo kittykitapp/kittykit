@@ -1,5 +1,5 @@
 import {track} from './analytics'
-import {prepareInvite} from './share-app'
+import {setupAppShare} from './share-app'
 
 const icon=(path:string)=>`<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="${path}"/></svg>`
 
@@ -70,7 +70,7 @@ export function siteMenu(app:HTMLElement){
     track('menu_open')
   }
   trigger.onclick=open
-  share.addEventListener('click',close,true)
+  const prepareInvite=setupAppShare(close)
   trigger.onkeydown=e=>{
     if(e.key!=='ArrowDown')return
     e.preventDefault()

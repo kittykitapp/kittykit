@@ -242,7 +242,7 @@ try{
   await p.click('#share')
   await p.waitForFunction(()=>window.shared)
   assert(await p.isHidden('#siteMenu'))
-  assert.deepEqual(await p.evaluate(()=>window.shared),{title:'KittyKit',text:'I found a cat who plays fetch. 🐾 Send her a link and she’ll bring back a download.',url:'https://kittykit.app/'})
+  assert.deepEqual(await p.evaluate(()=>window.shared),{title:'KittyKit',text:'Let Kitty fetch it 🐾',url:'https://kittykit.app/'})
   await p.click('.perch')
   const progress=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('kittykit.activity.v1')).earned.length)
   assert.equal(await progress(),1)

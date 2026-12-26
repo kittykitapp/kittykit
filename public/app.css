@@ -43,7 +43,7 @@ button,.options,.options [role=option]{-webkit-tap-highlight-color:transparent}
 .menu,.options,.options [role=option]{appearance:none;-webkit-appearance:none;user-select:none;-webkit-user-select:none}
 .menu:focus:not(:focus-visible),.options [role=option]:focus{outline:none}
 #share{white-space:nowrap;min-height:44px}
-#invite ::selection,#pageRange input::selection{background:var(--pink);color:#211623}
+#pageRange input::selection{background:var(--pink);color:#211623}
 #pageRange div{display:flex;justify-content:flex-end;gap:12px}
 #pageRange button:first-child{background:#45364d;color:white;box-shadow:none}
 #rangeError{color:#ff9dd9}
@@ -59,22 +59,10 @@ button,.options,.options [role=option]{-webkit-tap-highlight-color:transparent}
   .printPreview table{width:100%;table-layout:fixed;overflow-wrap:anywhere}
   .printPreview tr{break-inside:avoid}
 }
-#shareBox{width:min(352px,100% - 24px);padding:21px 20px 24px;text-align:center}
-#shareTitle{font:700 22px/1.3 var(--ui);letter-spacing:-.5px}
-#shareBox #closeKitty{
-  position:absolute;top:12px;right:9px;width:44px;height:44px;padding:0;margin:0;
-  color:var(--ivory);font:25px/1 var(--ui);box-shadow:none;
-  background:radial-gradient(circle,#ffffff14 15px,transparent 16px)
-}
-#shareSticker{width:min(154px,32dvh);height:auto;margin:19px auto 15px;border-radius:20%;box-shadow:0 6px 22px #15131c66}
-#invite{font:16px/1.45 var(--ui);color:var(--ivory);white-space:pre-line;text-wrap:balance;user-select:text}
-#invite i{font-style:normal;color:transparent;text-shadow:0 0 #ff9dd9}
-#invite strong{display:inline-block;color:#ff9dd9;margin-top:5px}
-#shareBox div{display:flex;gap:10px;margin-top:18px;justify-content:center}
-#shareBox :is(#copyKitty,#saveKitty){display:inline-flex;align-items:center;justify-content:center;
-  min-height:46px;margin:0;flex:1 0 auto;font:var(--control);padding:0 12px;border-radius:14px;color:var(--ink);text-decoration:none}
-#shareBox #saveKitty{flex-grow:.6;background:#ff85ce;box-shadow:0 3px #932b69}
 #share svg{margin-bottom:2px}
+#share.copied svg{display:none}
+#share.copied:before{content:"✓";width:19px;text-align:center;font-size:18px}
+#share.manual span{white-space:normal;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
 #go,#download{
   display:inline-flex;align-items:center;justify-content:center;gap:9px;flex:none;
   min-height:46px;color:#221b29;border-radius:14px;text-decoration:none;

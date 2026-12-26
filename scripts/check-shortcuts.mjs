@@ -56,13 +56,18 @@ async function open(options={},settings={},address=local){
 }
 
 try{
-  const shareCaption='I found a cat who plays fetch. 🐾 Send her a link and she’ll bring back a download.'
+  const shareCaption='Let Kitty fetch it 🐾'
   const invite={title:'KittyKit',text:shareCaption,url:'https://kittykit.app/'}
   const sticker=await readFile('public/art/kittykit.gif')
   const native=await open(devices['Pixel 7'],{},local+'/?utm_source=ignored')
   await native.evaluate(()=>{
-    Object.defineProperty(navigator,'canShare',{value:({files,url})=>files?.[0]?.type==='image/gif' && !(url && window.captionOnly)})
+    Object.defineProperty(navigator,'canShare',{value:({files})=>files?.[0]?.type==='image/gif'})
     Object.defineProperty(navigator,'share',{value:async data=>window.shared=data})
+  })
+  // A cold GIF used to downgrade to a link after 350 ms, losing the preview.
+  await native.route('**/art/kittykit.gif',async route=>{
+    await new Promise(resolve=>setTimeout(resolve,650))
+    await route.fulfill({body:sticker,contentType:'image/gif'})
   })
   await native.fill('#entry form input','private draft')
   await native.click('#menuButton')
@@ -71,8 +76,8 @@ try{
   assert.deepEqual(await native.evaluate(async()=>{
     const {files:[file],...data}=window.shared
     return [data,file.name,file.type,file.size,await file.slice(0,6).text()]
-  }),[invite,'KittyKit.gif','image/gif',sticker.length,'GIF89a'])
-  await native.evaluate(()=>{window.captionOnly=true;window.shared=null})
+  }),[{text:shareCaption+'\n'+invite.url},'KittyKit.gif','image/gif',sticker.length,'GIF89a'])
+  await native.evaluate(()=>{window.shared=null})
   await native.click('#menuButton')
   await native.click('#share')
   assert.deepEqual(await native.evaluate(()=>[window.shared.files[0].size,window.shared.text]),[sticker.length,shareCaption+'\n'+invite.url])
@@ -88,20 +93,15 @@ try{
   assert.equal(await sharing.innerText('#share'),'Share KittyKit')
   assert((await sharing.locator('#share span').boundingBox()).width>40)
   await sharing.click('#share')
-  await sharing.waitForSelector('#shareBox[open] #saveKitty:not([hidden])')
-  assert.equal(await sharing.locator('dialog[open]').count(),1)
-  assert.equal(await sharing.locator('#shareBox').evaluate(el=>el.scrollWidth<=el.clientWidth),true)
-  await sharing.click('#copyKitty')
+  await sharing.waitForFunction(()=>document.querySelector('#share span').textContent==='Copied!')
   assert.equal(await sharing.evaluate(()=>window.copied),shareCaption+'\n'+invite.url)
-  assert.equal(await sharing.innerText('#copyKitty'),'Copied!')
-  const waiting=sharing.waitForEvent('download')
-  await sharing.click('#saveKitty')
-  const gif=await waiting
-  assert.equal(gif.suggestedFilename(),'KittyKit.gif')
-  assert((await readFile(await gif.path())).equals(sticker))
-  await gif.delete()
-  await sharing.click('#closeKitty')
-  assert.equal(await sharing.locator('dialog[open]').count(),0)
+  assert.equal(await sharing.locator('dialog[open]:not(#siteMenu)').count(),0)
+  await sharing.waitForFunction(()=>document.querySelector('#share span').textContent==='Share KittyKit')
+  await sharing.evaluate(()=>{navigator.clipboard.writeText=async()=>{throw new DOMException('Denied','NotAllowedError')}})
+  await sharing.click('#share')
+  await sharing.waitForSelector('#share.manual')
+  assert.equal(await sharing.evaluate(()=>getSelection().toString()),invite.url)
+  assert.equal(await sharing.locator('dialog[open]:not(#siteMenu)').count(),0)
   await sharing.close()
   const cancelled=await open()
   await cancelled.addInitScript(()=>{
@@ -121,7 +121,7 @@ try{
   assert.equal(await cancelled.evaluate(()=>window.copied),undefined)
   assert.equal(await cancelled.locator('dialog[open]').count(),0)
   await cancelled.close()
-  console.log('Passed native GIF invitation, clean link, cancellation, copy and GIF download.')
+  console.log('Passed native GIF invitation, clean link, cancellation, direct copy and clipboard denial.')
 
   const ios=await open(devices['iPhone 13'],{},preview)
   assert.equal(await ios.innerText('#install'),'Set Up on iPhone')

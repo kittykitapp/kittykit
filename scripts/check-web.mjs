@@ -51,7 +51,7 @@ try{
   await page.waitForFunction(old=>document.querySelector('.pupils').style.transform!==old,end)
   await page.tap('#share')
   await page.waitForFunction(()=>window.shared)
-  assert.deepEqual(await page.evaluate(()=>window.shared),{title:'KittyKit',text:'I found a cat who plays fetch. 🐾 Send her a link and she’ll bring back a download.',url:'https://kittykit.app/'})
+  assert.deepEqual(await page.evaluate(()=>window.shared),{title:'KittyKit',text:'Let Kitty fetch it 🐾',url:'https://kittykit.app/'})
   await page.emulateMedia({reducedMotion:'reduce'})
   const remote='http://127.0.0.1:'+fixture.address().port
   for(const url of [origin+'/index.html',remote+'/fake.png',remote+'/blocked.png']){
