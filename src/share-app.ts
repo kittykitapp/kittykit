@@ -1,7 +1,8 @@
 import {track} from './analytics'
 
 // Share the app only. Never include the current address, input or preview.
-const message={title:'KittyKit',text:'Let Kitty fetch it 🐾',url:'https://kittykit.app/'}
+const line='Let Kitty fetch it'
+const message={title:'KittyKit',text:line+' 🐾',url:'https://kittykit.app/'}
 const caption=message.text+'\n'+message.url
 
 function supports(file:File){
@@ -53,7 +54,7 @@ export function setupAppShare(closeMenu?:()=>void){
   function reset(){
     clearTimeout(timer)
     label.textContent=title
-    button.classList.remove('copied','manual')
+    button.classList.remove('copied','manual','sharingArt')
   }
   menu?.addEventListener('close',reset)
   button.onclick=async()=>{
@@ -77,6 +78,17 @@ export function setupAppShare(closeMenu?:()=>void){
       // URL may take priority over the attachment in Apple's share preview.
       const payload:ShareData=gif && supports(gif)?{files:[gif],text:caption}:message
       try{
+        // iPhone can use a generic file icon. Keep the actual attachment in
+        // view above the native sheet without delaying or replacing the tap.
+        if(menu && thumb && payload.files && /iPhone/i.test(navigator.userAgent)){
+          const site=document.createElement('small')
+          site.textContent=new URL(message.url).hostname
+          const paw=document.createElement('i')
+          paw.textContent='🐾'
+          label.replaceChildren(line+' ',paw,site)
+          button.classList.add('sharingArt')
+          menu.scrollTop=0
+        }
         await navigator.share(payload)
         closeMenu?.()
         track('share_result',{action_result:'native',share_content:payload.files?'gif':'link'})
@@ -86,6 +98,8 @@ export function setupAppShare(closeMenu?:()=>void){
           closeMenu?.()
           return track('share_result',{action_result:'cancel'})
         }
+      }finally{
+        if(button.classList.contains('sharingArt'))reset()
       }
     }
     reset()

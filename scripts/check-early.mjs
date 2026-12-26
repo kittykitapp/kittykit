@@ -78,6 +78,24 @@ async function check(engine){
       await page.fill('#entry input',link)
       await page.click('#go')
     }
+    const checkControls=async selector=>{
+      const footer=page.locator('.study > footer')
+      assert.match(await footer.innerText(),/Built by two humans/)
+      assert.equal(await footer.evaluate(el=>getComputedStyle(el).position),'sticky')
+      assert.equal(await footer.locator('a').getAttribute('href'),'./about#makers')
+      const info=page.locator(selector)
+      assert.ok(await info.isVisible(),selector)
+      assert.deepEqual(await page.evaluate(()=>Array.from(document.querySelectorAll(
+        'a,button,button svg,summary,[role=switch],[role=option]'
+      )).filter(node=>{
+        const color=getComputedStyle(node).webkitTapHighlightColor
+        return color && color!=='transparent' && color!=='rgba(0, 0, 0, 0)'
+      }).map(node=>node.id||node.tagName)),[])
+      await info.tap()
+      assert.ok(await info.evaluate(el=>el.matches('details[open] > summary,[aria-expanded=true]')))
+      await info.tap()
+      assert.ok(await info.evaluate(el=>!el.matches('details[open] > summary,[aria-expanded=true]')))
+    }
     await enter('https://youtu.be/Abc12345678?si=captions')
     await page.waitForSelector('.earlyFrame .postCover')
     assert.equal(await page.locator('#download[href]').count(),0)
@@ -90,6 +108,7 @@ async function check(engine){
       },bytes.toString('base64'))
       await enter('https://media.example.org/'+key+'.mp4')
       await page.waitForSelector('.earlyFrame canvas')
+      await checkControls('.transferInfo summary')
       assert.equal(await page.locator('#download[href]').count(),0)
       const sent=await page.evaluate(()=>window.requests)
       const offset=bytes.indexOf('moov')-4
@@ -102,6 +121,7 @@ async function check(engine){
       assert.equal(await page.locator('#download[href]').count(),0)
       await page.evaluate(()=>window.finish())
       await page.waitForSelector('#download[href]')
+      await checkControls('#fileInfo')
       assert.equal(await page.locator('.peekMovie,.earlyFrame').count(),0)
       const [save]=await Promise.all([page.waitForEvent('download'),page.click('#download')])
       assert.deepEqual(await readFile(await save.path()),bytes)

@@ -71,7 +71,6 @@
   text-underline-offset:4px;text-decoration-skip-ink:none;white-space:nowrap
 }
 .makers a:before{content:'in';position:absolute;left:0;top:calc(50% - 9.5px);display:grid;place-items:center;width:19px;height:19px;border-radius:4px;background:#ff99db;color:var(--shell);font:700 15px/1 var(--ui);letter-spacing:-.04em}
-.makers a:after{content:'↗'}
 
 /* Keep the controls in normal flow so the player and its cat keep their room. */
 .study.plain{overflow:clip}
@@ -84,7 +83,7 @@ body.scrolled :is(.study.plain>header,.storyHead)::before{
   content:'';position:absolute;inset:calc(-1 * env(safe-area-inset-top,0px)) calc(50% - 50vw) 0;
   z-index:-1;pointer-events:none;background:var(--kitty-sky);background-size:100% var(--sky-height,100svh)
 }
-html:has(.study.plain){scroll-padding-top:126px}
+html:has(.study.plain){scroll-padding-top:126px;scroll-padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
 html:has(.storyPage:not([hidden])){
   scroll-padding-top:calc(84px + env(safe-area-inset-top,0px));
   scroll-padding-bottom:calc(56px + env(safe-area-inset-bottom,0px))
@@ -99,7 +98,7 @@ html:has(.storyPage:not([hidden])){
   width:44px;height:44px;display:grid;place-items:center;border-radius:50%;padding:0;
   color:var(--ink);touch-action:manipulation
 }
-#menuButton svg{width:25px;height:25px;stroke-width:2.2}
+#menuButton svg{width:26px;height:26px;stroke-width:2.45}
 #menuButton:is(:hover,[aria-expanded=true]){background:#30204213}
 #menuButton:focus-visible,.videoMode footer a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 html:has(#siteMenu[open]){overflow:hidden}
@@ -132,6 +131,18 @@ html:has(#siteMenu[open]){overflow:hidden}
 #siteMenu a[aria-current]{color:var(--lime)}
 #siteMenu :is(a,button):focus-visible{outline:2px solid var(--pink);outline-offset:-2px}
 #siteMenu :is(a,button:enabled):hover{background:#ffffff10}
+#siteMenu:has(#share.sharingArt) .menuActions{display:none}
+#siteMenu #share.sharingArt{
+  background:linear-gradient(105deg,#ff9fd51a,#afa7ff12);gap:14px;
+  padding:10px 12px;white-space:normal;border-radius:18px
+}
+#siteMenu #share.sharingArt svg{display:none}
+#siteMenu #share.sharingArt img{
+  order:-1;flex:none;width:clamp(60px,20vw,84px);height:auto;aspect-ratio:1;
+  margin:0;object-fit:contain;border-radius:21%;box-shadow:0 2px 9px #19132144
+}
+#siteMenu #share.sharingArt i{font-style:normal;color:transparent;text-shadow:0 0 #ffa1d8}
+#siteMenu #share.sharingArt small{display:block;margin-top:4px;color:#ffa1d8;font-size:14px}
 #siteMenu .menuActions{padding-bottom:6px;border-bottom:1px solid #fff2}
 .preferences:has(button:not([hidden])){border-top:1px solid #fff2;margin-top:6px;padding-top:6px}
 #siteMenu [role=switch]{justify-content:space-between;font-size:14px}
@@ -159,7 +170,7 @@ html:has(#siteMenu[open]){overflow:hidden}
 .videoMode .storyWrap footer::after{background:var(--sky-edge);border-top:1px solid #51305a30}
 .videoMode .storyWrap article{padding-bottom:36px}
 @media(min-height:480px){
-  .videoMode .storyWrap footer,.videoMode .tool:has(#local[hidden]) + footer{
+  .videoMode .storyWrap footer,.videoMode .study.plain>footer{
     position:sticky;bottom:env(safe-area-inset-bottom,0px);z-index:3
   }
 }
@@ -168,6 +179,9 @@ html:has(#siteMenu[open]){overflow:hidden}
 }
 .videoMode footer::before{display:none}
 .videoMode .study:has(#local:not([hidden])) footer{padding-block:12px 15px}
+.videoMode .study:has(#local:not([hidden])) footer::after{
+  background:linear-gradient(transparent,var(--sky-edge) 14px);top:-8px
+}
 .copyright a{font-weight:700;color:#87114f;text-decoration-color:#d12784;text-underline-offset:3px}
 .copyright{font:400 13px/1.5 var(--ui);color:#51415d}
 .signature{display:block;text-wrap:balance}

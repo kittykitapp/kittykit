@@ -96,21 +96,21 @@ const localPreview = localHost && location.pathname.startsWith('/preview/')
 if(import.meta.env.PROD && !localPreview && !portable && 'serviceWorker' in navigator){
   // Offline converters and readers are large. Keep the install off the first paint path.
   const register=()=>navigator.serviceWorker.register('./sw.js').then(registration=>{
-    if(videoEdition && localHost)watchLocalBuild(registration)
+    if(videoEdition)watchBuild(registration)
   }).catch(()=>window.kittyWarn('Sharing isn’t available. Reopen KittyKit online.'))
   if(document.readyState==='complete')void register()
   else window.addEventListener('load',register,{once:true})
 }
 
-// Rebuilding the local PWA replaces the worker, but an open tab keeps
+// A release replaces the worker, but an open tab keeps
 // running its old link parser. Never interrupt a share, preview or export.
-function watchLocalBuild(registration:ServiceWorkerRegistration){
+function watchBuild(registration:ServiceWorkerRegistration){
   const entry=document.getElementById('entry')!
   const input=entry.querySelector('input')!
   let controller=navigator.serviceWorker.controller
   let changed=false
   const refreshIfIdle=()=>{
-    if(document.hidden || entry.hidden || input.value || location.hash || location.search ||
+    if(document.hidden || currentPage() || entry.hidden || input.value || location.hash || location.search ||
        document.querySelector('dialog[open]') || document.getElementById('feedback')?.textContent)return
     if(changed)location.reload()
   }

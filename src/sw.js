@@ -12,17 +12,22 @@ self.addEventListener('install', event => {
   event.waitUntil((async()=>{
     const cache=await caches.open(version)
     await cache.addAll([...cached].filter(url=>!optional(url)).map(url => new Request(url, { cache: 'reload', priority: 'low' })))
-    // A second local review tab should not keep the old home page active.
-    if(local)await self.skipWaiting()
+    // Activate only after the full shell is stored. A second tab should not
+    // keep a stale cached download screen in circulation indefinitely.
+    if(local || cached.has(new URL('analytics',root).href))await self.skipWaiting()
   })())
 })
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    for (const key of await caches.keys()) {
+    // A tab already previewing a file can still need a lazy chunk from the
+    // previous build. Keep one previous cache until the next release.
+    const keys=await caches.keys()
+    const previous=!local && keys.filter(k=>k.startsWith('kittykat-static-') && k!==version).at(-1)
+    for (const key of keys) {
       // Retire caches left on devices by the original prototype.
       const obsolete = key.startsWith('riff-static-') || key === 'riff-inbox'
-      if (obsolete || (key.startsWith('kittykat-static-') && key !== version)) await caches.delete(key)
+      if (obsolete || (key.startsWith('kittykat-static-') && key !== version && key !== previous)) await caches.delete(key)
     }
     await self.clients.claim()
   })())
@@ -61,7 +66,13 @@ self.addEventListener('fetch', event => {
   url.search = ''
   const clean = url.href.replace(/\.html$/, '')
   const asset = url.href === index ? root : request.mode === 'navigate' && cached.has(clean) ? clean : url.href
-  if (!cached.has(asset)) return
+  if (!cached.has(asset)) {
+    // Only content-hashed application chunks are safe to reuse across releases.
+    if(asset.startsWith(root+'assets/') && /-[A-Za-z0-9_-]{8,}\.(js|css|wasm|wasm\.bin)$/.test(asset)){
+      event.respondWith(caches.match(asset).then(hit=>hit || fetch(request)))
+    }
+    return
+  }
   if (optional(asset)) {
     event.respondWith((async()=>{
       const cache=await caches.open(version)

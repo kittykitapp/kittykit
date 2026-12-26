@@ -82,6 +82,40 @@ try{
   await native.click('#share')
   assert.deepEqual(await native.evaluate(()=>[window.shared.files[0].size,window.shared.text]),[sticker.length,shareCaption+'\n'+invite.url])
   await native.close()
+  // Hold the native promise open and inspect only KittyKit's part of the UI.
+  for(const device of ['iPhone 13','Pixel 7']){
+    const phone=await open({...devices[device],reducedMotion:'no-preference'})
+    await phone.evaluate(()=>{
+      Object.defineProperty(navigator,'canShare',{value:({files})=>files?.[0]?.type==='image/gif'})
+      Object.defineProperty(navigator,'share',{value:data=>new Promise((resolve,reject)=>{
+        window.shared=data
+        window.cancelShare=()=>reject(new DOMException('Closed','AbortError'))
+      })})
+      Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{window.copied=true}}})
+    })
+    await phone.click('#menuButton')
+    await phone.click('#share')
+    await phone.waitForFunction(()=>window.shared)
+    assert.deepEqual(await phone.evaluate(()=>[window.shared.files[0].size,window.shared.text]),
+      [sticker.length,shareCaption+'\n'+invite.url])
+    if(device==='iPhone 13'){
+      await phone.locator('#share.sharingArt img').evaluate(img=>img.decode())
+      const rect=await phone.locator('#share img').boundingBox()
+      assert(rect.width>=60 && Math.abs(rect.width-rect.height)<1 && rect.y+rect.height<270)
+      assert.equal(await phone.innerText('#share small'),'kittykit.app')
+      assert.equal(await phone.locator('dialog[open]').count(),1)
+    }else{
+      assert.equal(await phone.innerText('#share'),'Share KittyKit')
+      assert.equal(await phone.locator('#share.sharingArt').count(),0)
+    }
+    await phone.evaluate(()=>window.cancelShare())
+    await phone.waitForSelector('#siteMenu',{state:'hidden'})
+    await phone.click('#menuButton')
+    assert.equal(await phone.innerText('#share'),'Share KittyKit')
+    assert.equal(await phone.evaluate(()=>window.copied),undefined)
+    await phone.close()
+  }
+  console.log('Passed iPhone attachment preview, Android parity and canceled share cleanup.')
   const sharing=await open({}, {}, local+'/?utm_source=ignored')
   await sharing.addInitScript(()=>{
     Object.defineProperty(navigator,'share',{value:undefined})

@@ -13,7 +13,7 @@ export function siteMenu(app:HTMLElement){
   const root=document.createElement('div')
   root.className='menuAnchor'
   root.innerHTML=`<button type="button" id="menuButton" aria-label="Menu" aria-expanded="false" aria-haspopup="dialog" aria-controls="siteMenu">
-    ${icon('M3 6h18M3 12h18M3 18h18')}</button>
+    ${icon('M2.5 8.25h19M9 15.75h12.5')}</button>
     <dialog id="siteMenu" aria-label="KittyKit menu">
       <div class="drawerHead">
         <span aria-hidden="true"></span>

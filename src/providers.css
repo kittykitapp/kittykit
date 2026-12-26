@@ -104,7 +104,10 @@
 .videoMode .transferInfo summary{list-style:none;display:grid;place-items:center;cursor:pointer;
  width:44px;height:44px;font:600 20px var(--ui);color:#ffa4df;border-radius:50%;text-shadow:0 2px 6px #170f1c}
 .videoMode .transferInfo summary::-webkit-details-marker{display:none}
-.videoMode .transferInfo summary:hover{background:#413747}
+@media(hover:hover) and (pointer:fine){
+  .videoMode .transferInfo summary:hover{background:#413747}
+}
+.videoMode .transferInfo summary:active{background:#ff9dd91a}
 .videoMode .transferInfo span{position:absolute;right:4px;top:43px;max-width:65vw;width:max-content;
  border:1px solid #686079;border-radius:14px;padding:10px 16px;background:#34303f;box-shadow:0 5px 16px #13111980}
 .videoMode #media .adFreeFile{position:relative;padding:26px clamp(12px,5vw,34px) 28px;max-height:none}
