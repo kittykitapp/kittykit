@@ -9,7 +9,7 @@ import {encode} from './prepare'
 import {validate} from './files'
 import {publicPost} from './links'
 import {inBrowser} from './routes'
-import {openLink,openLocalFile,showFile} from './preview'
+import {openLink,openLocalFile,showEntry,showFile} from './preview'
 import type {Output} from './media'
 import {onDevice,type Variants} from './device'
 
@@ -48,7 +48,25 @@ async function openAsset(link:string,signal:AbortSignal,progress:(s:string)=>voi
   }
 }
 setupProviders()
-if(videoEdition){setupPages();void clearAbandoned()}
+const renderPage=videoEdition?setupPages():undefined
+if(videoEdition)void clearAbandoned()
+for(const brand of document.querySelectorAll<HTMLAnchorElement>('#home,.storyHead .brand')){
+  if(singleFile)brand.href=location.pathname
+  brand.onclick=event=>{
+    if(event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return
+    event.preventDefault()
+    const home=document.getElementById('entry')!
+    const editing=!home.hidden && !currentPage()
+    if(!editing){
+      history.replaceState(null,'',brand.href)
+      showEntry()
+      renderPage?.()
+    }
+    window.scrollTo(0,0)
+    const target=editing?home.querySelector('input')!:home.querySelector('form')!
+    target.focus({preventScroll:true})
+  }
+}
 const trial = import.meta.env.MODE === 'trial'
 if(videoEdition && !singleFile)setupAnalytics()
 if (!adFreeEdition) {

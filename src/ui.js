@@ -45,8 +45,18 @@ if(!videoEdition)$('#total').onclick=()=>{
 const appUrl='https://kittykit.app/'
 const shareBox=$('#shareBox')
 $('#shareBox button').onclick=()=>shareBox.close()
-$('#share').onclick=async()=>{
-  if(navigator.share){
+const shareButton=$('#share')
+const shareLabel=$('#share span')
+const nativeShare=typeof navigator.share==='function'
+if(!nativeShare){
+  shareLabel.textContent='Copy Link'
+  shareButton.title='Copy the KittyKit link'
+  $('#share svg').innerHTML='<rect x="8" y="8" width="13" height="13" rx="3"/><path d="M4 15a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 1"/>'
+}
+const shareText=shareLabel.textContent
+let copiedTimer
+shareButton.onclick=async()=>{
+  if(nativeShare){
     try{
       await navigator.share({title:'KittyKit',url:appUrl})
       track('share_result',{action_result:'native'})
@@ -56,7 +66,13 @@ $('#share').onclick=async()=>{
   try{
     await navigator.clipboard.writeText(appUrl)
     track('share_result',{action_result:'copied'})
-    show('Link copied','Send '+appUrl+' to a friend.')
+    clearTimeout(copiedTimer)
+    shareLabel.textContent='Copied!'
+    shareButton.classList.add('copied')
+    copiedTimer=setTimeout(()=>{
+      shareLabel.textContent=shareText
+      shareButton.classList.remove('copied')
+    },2200)
   }catch{
     track('share_result',{action_result:'manual'})
     shareBox.showModal()

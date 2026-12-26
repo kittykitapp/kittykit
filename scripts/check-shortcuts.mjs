@@ -51,6 +51,33 @@ async function open(options={},settings={},address=local){
 }
 
 try{
+  const sharing=await open({}, {}, local+'/?utm_source=ignored')
+  await sharing.addInitScript(()=>{
+    Object.defineProperty(navigator,'share',{value:undefined})
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}}})
+  })
+  await sharing.reload()
+  await sharing.click('#share')
+  assert.equal(await sharing.evaluate(()=>window.copied),'https://kittykit.app/')
+  assert.equal(await sharing.innerText('#share'),'Copied!')
+  assert.equal(await sharing.locator('dialog[open]').count(),0)
+  await sharing.close()
+  const cancelled=await open()
+  await cancelled.addInitScript(()=>{
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{window.copied=true}}})
+    Object.defineProperty(navigator,'share',{value:async data=>{
+      window.shared=data
+      throw new DOMException('Closed','AbortError')
+    }})
+  })
+  await cancelled.reload()
+  await cancelled.click('#share')
+  assert.deepEqual(await cancelled.evaluate(()=>window.shared),{title:'KittyKit',url:'https://kittykit.app/'})
+  assert.equal(await cancelled.evaluate(()=>window.copied),undefined)
+  assert.equal(await cancelled.locator('dialog[open]').count(),0)
+  await cancelled.close()
+  console.log('Passed native sharing cancellation, clean app URL and copy fallback.')
+
   const ios=await open(devices['iPhone 13'],{},preview)
   assert.equal(await ios.innerText('#install'),'Add Shortcut')
   await ios.click('#install')
@@ -112,6 +139,22 @@ try{
   for(const [platform,keys] of [['MacIntel','⌘'],['Win32','Ctrl'],['Linux x86_64','Ctrl']]){
     const p=await open(devices['Desktop Firefox'],{platform},local+'/?utm_source=private')
     assert.equal(await p.innerText('#install'),'Bookmark')
+    const drag=await p.locator('#install').evaluate(button=>{
+      const dataTransfer=new DataTransfer()
+      button.dispatchEvent(new DragEvent('dragstart',{dataTransfer,cancelable:true,bubbles:true}))
+      return [button.draggable,dataTransfer.getData('text/uri-list'),dataTransfer.getData('text/plain')]
+    })
+    assert.deepEqual(drag,[true,local+'/',local+'/'])
+    for(const width of [320,390,768,910,1280]){
+      await p.setViewportSize({width,height:800})
+      const centered=await p.evaluate(()=>{
+        const rect=id=>document.getElementById(id).getBoundingClientRect()
+        const {x,width,bottom,top,right}=rect('total')
+        return Math.abs(x+width/2-innerWidth/2)<1 && rect('install').right<=innerWidth &&
+          (top>=rect('share').bottom || (right<rect('share').left && x>rect('home').right)) && bottom<innerHeight
+      })
+      assert(centered,'Counter alignment at '+width)
+    }
     await p.click('#install')
     assert((await p.innerText('#bookmarkKeys')).includes(keys))
     assert.equal(await p.getAttribute('#bookmarkHome','href'),local+'/')

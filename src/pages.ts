@@ -133,7 +133,7 @@ export function setupPages(){
   view.className='study plain storyPage'
   view.hidden=true
   view.innerHTML=`<div class="storyWrap"><div class="storyHead">
-    <a class="brand" href="./" data-return aria-label="KittyKit"></a>
+    <a class="brand" href="./" aria-label="KittyKit home"></a>
     <a id="closePrivacy" class="bright" href="./" data-return>← Back</a></div>
     <nav aria-label="KittyKit pages">${names.map(n=>link(n)).join('')}</nav>
     <article tabindex="-1"></article></div>`
@@ -201,4 +201,5 @@ export function setupPages(){
     if(currentPage()==='privacy' && item instanceof HTMLDetailsElement && item.open)track('directory_open',{section:'privacy'})
   },true)
   render()
+  return render
 }

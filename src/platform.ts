@@ -31,7 +31,7 @@ export function extractLink(text: string) {
       return link
     })
     .filter(usable)
-  const direct=links.find(link=>/\.(mp4|mov|webm|mp3|wav|m4a|flac|png|jpe?g|gif|webp|pdf|zip|csv|txt)$/i.test(new URL(link).pathname))
+  const direct=links.find(link=>/\.(mp4|mov|webm|mp3|wav|m4a|flac|png|jpe?g|gif|webp|avif|pdf|zip|csv|tsv|txt|json|md|markdown|docx|xlsx|pptx)$/i.test(new URL(link).pathname))
   return links.find(recognizable) ?? direct ?? links[0] ?? ''
 }
 

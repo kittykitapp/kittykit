@@ -19,6 +19,8 @@ On-device video and speech tools
 Document previews
 - PDF.js, Apache-2.0. See pdfjs.txt.
 - zip.js, BSD-3-Clause. See zipjs.txt.
+- Marked, MIT. See marked.txt.
+- pdf-lib and accompanying libraries. See pdf-lib.txt.
 
 Optional local download helper
 - yt-dlp, Unlicense. See yt-dlp.txt and https://github.com/yt-dlp/yt-dlp

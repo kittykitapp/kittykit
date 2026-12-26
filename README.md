@@ -2,9 +2,30 @@
 
 Tap **+** to open a file on your device, or paste or share **one public link**. KittyKit checks the source and shows a preview when it can. A file is saved only when you press **Download**. Getting a preview may transfer the whole file to your browser first.
 
-- For video, KittyKit tries to show a still from the same transfer. MP3 needs an audio track. **Smaller MP4** aims for 70% of the short edge, up to 720 pixels. The PWA uses browser codecs where available, including a local dav1d decoder for supported 8-bit AV1 clips. The browser writes to temporary local storage when possible. If the result would be bigger, Kitty tries a lower setting and compares the actual sizes. It keeps the original if neither copy saves space.
+- For video, KittyKit tries to show a still from the same transfer. MP3 needs an audio track. **Compress** aims for 70% of the short edge, up to 720 pixels. The PWA uses browser codecs where available, including a local dav1d decoder for supported 8-bit AV1 clips. The browser writes to temporary local storage when possible. If the result would be bigger, Kitty tries a lower setting and compares the actual sizes. It keeps the original if neither copy saves space.
 - **Subtitles & Transcript** in the PWA reads the first usable text track in a video or audio file. Otherwise, **Transcribe** runs multilingual Whisper Tiny in a worker on 30-second chunks. The first use fetches a [32 MB model](https://huggingface.co/ggerganov/whisper.cpp) and the browser may cache it. Audio and transcript text stay on the device. Review generated wording and timing, then download SRT, VTT or TXT. The standalone HTML build does not include the speech worker.
-- Direct file links support common images and audio, paged PDFs, searchable ZIP listings, plain text, Markdown, CSV and JSON. Office Open XML files can be saved and opened in another app. Some public Reddit, LinkedIn and Bluesky photo posts also work through FFX.
+- Direct file links support common images and audio, paged PDFs, searchable ZIP listings, and the text and Office formats below. Some public Reddit, LinkedIn and Bluesky photo posts also work through FFX.
+
+### Preview formats
+
+| File | What you can see |
+| --- | --- |
+| PNG, JPEG, GIF, WebP, AVIF, BMP, APNG, ICO | Images fit a charcoal frame. Transparent pixels show a subtle grid. |
+| MP4, MOV, WebM, MKV, M4V, MP3, WAV, AAC, M4A, FLAC, Ogg, Opus, AIFF | Playable tracks and sound-reactive waves when the device can decode them. Browser, container and codec support vary. |
+| PDF | Scroll a page, zoom, jump to a page or expand the reader. For files over 96 MiB, choose Preview PDF first. |
+| ZIP | Search and page through the first 10,000 entry names and sizes. Entries stay in the archive. |
+| Markdown, CSV, TSV, JSON | Switch between formatted text, tables or indented JSON and the original source. Embedded HTML stays inert and linked images never load automatically. |
+| Plain text, code and captions | Read literal text. Text previews show the first 96 KiB. Tables show up to 200 rows and 30 columns. |
+| DOCX, PPTX, XLSX | A text excerpt, text from the first 50 slides, or raw values from the first visible worksheet. Layout, charts, formulas and embedded assets are omitted. Large or protected documents may have no preview. |
+
+Local files have the widest coverage. Pasted links also need browser access, a supported response type and validation. KittyKit keeps the original available when it can’t display a local file.
+
+Open the format menu to **Extract Pages** (for example `1–3, 5`), **Split to ZIP**, save the current **Page as PNG** or **Export Text** from a PDF. Text export uses the existing text layer, so scans need OCR elsewhere. PDF page exports copy the pages into a new document. Signatures, forms, outlines and other document-level features may change. Page extraction and splitting can require enough memory for the PDF and its output. Keep the original.
+
+For other documents, **Print / Save PDF** opens the browser print dialog with the current preview. **Preview Text** uses the displayed content, including any truncation. PDF saving depends on your system’s print options.
+
+**Compress** runs locally. Depending on the input, it can create a lower-resolution MP4, a lower-bitrate MP3, a JPEG or WebP still, a compact PDF or a ZIP. Media re-encoding can change quality and remove metadata. ZIP preserves original bytes, including animations and already packed files. An existing archive stays intact inside the new ZIP. If a copy wouldn’t save space, the original stays selected. Pick **Original** or the original format to stop a conversion, or tap **Cancel** during a standalone ZIP operation.
+
 - The hosted site has separate `/about`, `/privacy`, `/terms` and `/analytics` routes. The standalone file uses fragment navigation. **File Info** names the service that supplied a file.
 
 See the [source review](docs/source-review.md) for policy links, known coverage gaps and operational limits.

@@ -1,5 +1,6 @@
 // Real caption extraction and codec tests, with no model download or live requests.
 import assert from 'node:assert/strict'
+import {checkReaders} from './check-readers.mjs'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import createCore from '@ffmpeg/core'
@@ -31,6 +32,7 @@ await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
 const origin='http://127.0.0.1:'+server.address().port
 const browser=await chromium.launch()
 try{
+  await checkReaders(browser,origin)
   const p=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'})
   const errors=[]
   p.on('pageerror',e=>errors.push(e.message))
@@ -72,7 +74,7 @@ try{
   }
   await p.keyboard.press('Escape')
   await p.click('#format')
-  await p.getByRole('option',{name:'Smaller MP4'}).click()
+  await p.getByRole('option',{name:'Compress'}).click()
   await p.waitForSelector('#download[href]')
   assert.match(await p.innerText('#converting'),/% smaller/)
   const video=await p.evaluate(async()=>{
@@ -90,6 +92,17 @@ try{
   await p.waitForSelector('#captionPanel .generate')
   assert.match(await p.innerText('#captionPanel p'),/32 MB/)
   await p.keyboard.press('Escape')
+  await p.click('#done')
+  const pcm=Buffer.alloc(44100*4+44)
+  pcm.write('RIFF');pcm.writeUInt32LE(pcm.length-8,4);pcm.write('WAVEfmt ',8);pcm.writeUInt32LE(16,16)
+  pcm.writeUInt16LE(1,20);pcm.writeUInt16LE(1,22);pcm.writeUInt32LE(44100,24);pcm.writeUInt32LE(88200,28)
+  pcm.writeUInt16LE(2,32);pcm.writeUInt16LE(16,34);pcm.write('data',36);pcm.writeUInt32LE(pcm.length-44,40)
+  await p.setInputFiles('#picker',{name:'sample.wav',mimeType:'audio/wav',buffer:pcm})
+  await p.waitForFunction(()=>document.querySelector('audio')?.duration>0)
+  await p.click('#format')
+  await p.getByRole('option',{name:'Compress'}).click()
+  await p.waitForSelector('#download[download$="-compressed.mp3"]')
+  assert.match(await p.innerText('#converting'),/^MP3 .*% smaller/)
   await p.click('#done')
   assert.deepEqual(errors,[])
   console.log('Passed responsive playback, subtitle downloads, compression, transcript opt-in and cleanup.')

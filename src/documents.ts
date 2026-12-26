@@ -7,7 +7,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
   return el
 }
 
-export function details(view: HTMLElement, file: File, message = 'No preview available. Download to open it on your device.') {
+export function details(view: HTMLElement, file: File, message = 'No preview for this file. Download the original to open it in another app.') {
   track('preview_unavailable')
   const label = extension(file.name).toUpperCase() || file.type || 'File'
   const note = element('div')
@@ -27,16 +27,18 @@ function reader(signal: AbortSignal) {
   const content = element('div')
   content.className = 'reading'
   content.tabIndex = 0
+  let scrollY=0
   const toggle = () => {
+    if (!body.classList.contains('expanded')) scrollY=window.scrollY
     const expanded = body.classList.toggle('expanded')
     track(expanded?'reader_expand':'reader_collapse')
     expand.textContent = expanded ? 'Collapse' : 'Expand'
     expand.setAttribute('aria-expanded',String(expanded))
-    window.scrollTo(0,0)
+    if (!expanded) window.scrollTo(0,scrollY)
   }
   expand.onclick = toggle
   window.addEventListener('keydown',event => {
-    if (event.defaultPrevented || event.key !== 'Escape' || !body.classList.contains('expanded')) return
+    if (event.defaultPrevented || event.key !== 'Escape' || !body.classList.contains('expanded') || document.querySelector('dialog[open]')) return
     if (event.target instanceof HTMLInputElement && event.target.type === 'search' && event.target.value) return
     toggle()
     expand.focus({preventScroll:true})
@@ -147,15 +149,23 @@ async function archive({body,bar,content}: Reader, file: File, signal: AbortSign
 
 export async function documentPreview(view: HTMLElement, file: File, signal: AbortSignal) {
   const kind = kindOf(file)
-  if (kind === 'file') return details(view,file)
+  const ext=extension(file.name)
+  const office=['docx','xlsx','pptx'].includes(ext) && (kind==='file' || kind==='zip')
+  if (kind === 'file' && !office) return details(view,file)
   const controls = reader(signal)
   const {body,bar,content} = controls
-  if (kind === 'text') {
+  if(office){
+    const {officePreview}=await import('./office')
+    const {title,preview}=await officePreview(ext,file,signal)
+    bar.prepend(element('span',title))
+    content.append(preview)
+  } else if (kind === 'text') {
     const text = await file.slice(0,96*1024).text()
     signal.throwIfAborted()
     if (text.includes('\0')) return details(view,file)
-    bar.prepend(element('span',file.size > 96*1024 ? 'First 96 KB' : 'Text preview'))
-    content.append(element('pre',text))
+    const {textPreview}=await import('./text-preview')
+    signal.throwIfAborted()
+    await textPreview(bar,content,file,text,file.size>96*1024)
   } else if (kind === 'zip') {
     await archive(controls,file,signal)
   } else if (kind === 'pdf') {

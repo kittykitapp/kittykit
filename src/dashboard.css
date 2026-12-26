@@ -9,7 +9,6 @@
 .stamps small{font-size:12px;margin-top:4px;color:var(--quiet)}
 .stamps .earned small{color:var(--lime)}
 #total.newStamp:after{content:"";width:10px;height:10px;position:absolute;right:-1px;top:-2px;border-radius:50%;border:2px solid #2e2236;background:var(--pink)}
-@media(min-width:751px){#total.newStamp{position:relative}}
 #stampNotice{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(prefers-reduced-motion:no-preference){
  .earned .stamp{animation:stampIt .32s ease-out}

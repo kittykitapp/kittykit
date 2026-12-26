@@ -366,7 +366,7 @@ async function directResponse(source:Source,signal:AbortSignal,report:Report){
   const name=filename(source.url,source.type,source.disposition)
   const ext=extension(name)
   const base=name.replace(/\.[^.]+$/,'') || 'KittyKit'
-  const textTypes:Record<string,string>={txt:'text/plain',md:'text/markdown',csv:'text/csv',json:'application/json'}
+  const textTypes:Record<string,string>={txt:'text/plain',md:'text/markdown',csv:'text/csv',tsv:'text/tab-separated-values',markdown:'text/markdown',json:'application/json'}
   const office:Record<string,string>={
     docx:'wordprocessingml.document',xlsx:'spreadsheetml.sheet',pptx:'presentationml.presentation',
   }

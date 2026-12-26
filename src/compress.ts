@@ -96,7 +96,7 @@ async function native(file:File,short:number,signal:AbortSignal,report:Report,re
 export async function compress(file:File,resolution:number,signal:AbortSignal,report:Report){
   for(const retry of [false,true]){
     signal.throwIfAborted()
-    const short=retry?Math.max(64,Math.floor(resolution*.35)*2):resolution
+    const short=retry?Math.max(2,Math.floor(resolution*.35)*2):resolution
     const update:Report=(label,p)=>report(retry?'Compressing again':label,p)
     update('Compressing')
     let result=await native(file,short,signal,update,retry).catch(error=>{

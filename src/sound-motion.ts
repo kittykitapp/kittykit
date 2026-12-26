@@ -22,63 +22,74 @@ export function soundMotion(media:HTMLMediaElement,frame:HTMLElement,tool:HTMLEl
   view.prepend(left)
   view.append(right)
   const motion=matchMedia('(prefers-reduced-motion: reduce)')
-  const columns=audio?26:42
+  const columns=42
   const levels=new Float32Array(columns)
   const pen=left.getContext('2d')!,mirror=right.getContext('2d')!
-  let bars=columns
+  let dpr=1,energy=0
+  let ink:CanvasGradient,light:CanvasGradient
+  // A few continuous contours bend together. Local spectral peaks pull the
+  // nearest section out, while overall energy controls the width of the fan.
+  const steps=96
+  const shape=new Float32Array(steps+1)
   function draw(){
     const {width,height}=left
     pen.clearRect(0,0,width,height)
-    pen.beginPath()
-    if(audio){
-      levels.forEach((level,i)=>{
-        const rise=Math.max(.6,level*(height/2-4))
-        pen.moveTo(i*10+5,height/2-rise)
-        pen.lineTo(i*10+5,height/2+rise)
-      })
-    }else{
-      // Spread bass out from the centre, with the high end at the tips.
-      const step=height/bars
-      for(let i=0;i<bars;i++){
-        const distance=Math.abs((i+.5)*2/bars-1)
-        const level=levels[Math.min(columns-1,Math.floor(distance*columns))]
-        const y=step*(i+.5),start=step*.32
-        const length=(width-2*start)*Math.sqrt(1-distance)*(.04+level*.96)
-        pen.moveTo(start,y)
-        pen.lineTo(start+Math.max(.1,length),y)
+    const narrow=!audio && width<32*dpr
+    const strands=narrow?3:audio?8:12
+    const phase=media.currentTime*3.6
+    for(let i=0;i<=steps;i++){
+      const t=i/steps,band=Math.abs(t*2-1)*(columns-1)
+      const index=Math.floor(band)
+      // Smooth across neighbouring frequencies so a voice doesn't flicker.
+      let power=0
+      for(let k=-3;k<=3;k++){
+        const a=levels[Math.min(columns-1,Math.max(0,index+k))]
+        const b=levels[Math.min(columns-1,Math.max(0,index+k+1))]
+        power+=(a+(b-a)*(band-index))*(4-Math.abs(k))
       }
-      pen.save()
-      pen.strokeStyle='#35253f'
-      pen.lineWidth=step*.74
-      pen.stroke()
-      pen.restore()
+      shape[i]=Math.sin(Math.PI*t)**1.45*(.6*energy+.4*power/16)
     }
-    pen.stroke()
+    pen.lineCap='round'
+    for(let line=0;line<=strands;line++){
+      const depth=line/strands
+      const edge=line===0 || line===strands
+      pen.strokeStyle=line===strands?light:ink
+      pen.lineWidth=dpr*(edge?1.6:1)
+      pen.globalAlpha=edge ? .96 : narrow ? .7 : .45
+      pen.beginPath()
+      for(let i=0;i<=steps;i++){
+        const t=i/steps
+        const angle=t*Math.PI*4-phase+depth*3.6
+        const ripple=.76*Math.sin(angle)+.24*Math.sin(t*Math.PI*7+phase*.65+depth*2)
+        if(audio){
+          pen.lineTo(t*width,height*(.5+.49*shape[i]*ripple))
+        }else{
+          const offset=shape[i]*(.56+.44*ripple)
+          pen.lineTo(2*dpr+(width-4*dpr)*offset,t*height)
+        }
+      }
+      pen.stroke()
+    }
     mirror.clearRect(0,0,width,height)
     mirror.drawImage(left,0,0)
   }
   function resize(){
-    // Use real pixel dimensions so narrow phone margins keep rounded ends.
-    const dpr=Math.min(2,window.devicePixelRatio)
-    left.width=right.width=audio?columns*10:Math.max(1,Math.round(left.clientWidth*dpr))
-    left.height=right.height=audio?140:Math.max(1,Math.round(left.clientHeight*dpr))
-    bars=audio?columns:Math.max(12,Math.min(columns,Math.round(left.clientHeight/7)))
-    const fill=pen.createLinearGradient(0,0,audio?left.width:0,audio?0:left.height)
-    fill.addColorStop(0,audio?'#daff3a':'#ff49b9')
-    fill.addColorStop(audio ? .42 : .26,'#ffb4d8')
-    if(!audio){
-      fill.addColorStop(.5,'#daff3a')
-      fill.addColorStop(.74,'#ffb4d8')
+    dpr=Math.min(2,window.devicePixelRatio)
+    left.width=right.width=Math.max(1,Math.round(left.clientWidth*dpr))
+    left.height=right.height=Math.max(1,Math.round(left.clientHeight*dpr))
+    function gradient(colors:string[]){
+      const paint=pen.createLinearGradient(0,0,audio?left.width:0,audio?0:left.height)
+      colors.forEach((color,i)=>paint.addColorStop(i/(colors.length-1),color))
+      return paint
     }
-    fill.addColorStop(1,'#ff49b9')
-    pen.strokeStyle=fill
-    pen.lineWidth=audio?6:left.height/bars*.48
-    pen.lineCap='round'
+    ink=gradient(audio?['#f966c900','#ff78cc','#ffc4e1','#c6b4ff','#c6b4ff00']
+      :['#7051bf00','#6743b3','#c3258d','#7946b2','#7946b200'])
+    light=gradient(audio?['#fff0f800','#ffbae7','#fff7ec','#d8d1ff','#fff0f800']
+      :['#fff5ff00','#f6c3ff','#fff9fa','#ffc0e8','#fff5ff00'])
     draw()
   }
-  const observer=audio?null:new ResizeObserver(resize)
-  if(audio)resize()
-  else observer!.observe(left)
+  const observer=new ResizeObserver(resize)
+  observer.observe(left)
   let context:AudioContext|undefined, analyser:AnalyserNode|undefined
   let pending=false, animation=0, previous=0
   const spectrum=new Uint8Array(512)
@@ -88,6 +99,7 @@ export function soundMotion(media:HTMLMediaElement,frame:HTMLElement,tool:HTMLEl
     cat.classList.remove('grooving')
     view.classList.remove('playing')
     view.style.removeProperty('--pulse')
+    energy=0
     levels.fill(0)
     draw()
   }
@@ -95,7 +107,8 @@ export function soundMotion(media:HTMLMediaElement,frame:HTMLElement,tool:HTMLEl
     if(!analyser || media.paused || media.muted || media.volume===0 || media.ended ||
        motion.matches || document.hidden || signal.aborted)return stop()
     animation=requestAnimationFrame(tick)
-    if(time-previous<33)return
+    const delta=Math.min(80,time-previous)
+    if(delta<15)return
     previous=time
     analyser.getByteFrequencyData(spectrum)
     let peak=0
@@ -105,9 +118,11 @@ export function soundMotion(media:HTMLMediaElement,frame:HTMLElement,tool:HTMLEl
       const end=Math.max(from+1,Math.floor(2**((i+1)/columns*8)))
       let v=0
       for(let bin=from;bin<end;bin++)v=Math.max(v,spectrum[bin])
-      levels[i]=Math.max(levels[i]*.82,(v/255)**1.6)
+      const target=(v/255)**1.6
+      levels[i]+=(target-levels[i])*(1-Math.exp(-delta/(target>levels[i]?42:175)))
       peak=Math.max(peak,levels[i])
     }
+    energy=peak
     draw()
     view.classList.toggle('playing',peak>.01)
     const pulse=peak*peak
@@ -149,7 +164,7 @@ export function soundMotion(media:HTMLMediaElement,frame:HTMLElement,tool:HTMLEl
     stop()
     cat.style.removeProperty('--stretch')
     cat.style.removeProperty('--sway')
-    observer?.disconnect()
+    observer.disconnect()
     view.remove()
     void context?.close().catch(()=>{})
   },{once:true})

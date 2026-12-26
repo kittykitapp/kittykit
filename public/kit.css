@@ -68,6 +68,8 @@ header h1 img{width:100%}
 
 header h1{display:flex;align-items:center;gap:8px;margin:auto;width:clamp(165px,21vw,228px)}
 header h1 img:last-child{width:75%}
+#home{display:flex;gap:inherit;align-items:center;width:100%;min-height:44px}
+#home:focus-visible{outline:2px solid #492145;outline-offset:4px;border-radius:10px}
 header h1 img.mini{width:24%;animation:tilt 6s infinite;transform-origin:bottom}
 .perch .bow{width:17%;left:18%;top:14%;rotate:-22deg;animation:tilt 5s infinite}
 .paw{transition:translate .16s ease-out}
@@ -115,9 +117,22 @@ form[aria-busy=true] button{cursor:wait;opacity:.62}
 .trail{z-index:5}
 @media(max-height:600px){.study.plain .perch{width:min(80%,265px)}}
 
-header{justify-content:flex-start;gap:24px;padding:24px 4%}
+header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:18px;padding:24px 4%}
 header h1{margin:0 auto 0 0}
-.social{gap:26px}
+.social{grid-column:3;justify-self:end;gap:24px}
+#install[draggable=true]{-webkit-user-drag:element;cursor:grab}
+#install[draggable=true]:active{cursor:grabbing}
+#total{position:relative;justify-self:center;white-space:nowrap}
+@media(max-width:1024px){
+ .social{gap:14px}
+ header #install{padding-inline:12px}
+ #total{font-size:13px}
+}
+@media(max-width:900px){
+ header{grid-template-columns:1fr auto;row-gap:12px}
+ .social{grid-area:1 / 2}
+ #total{grid-column:1 / -1;grid-row:2}
+}
 #total{display:flex;align-items:center;gap:7px;margin:0}
 #total:before{content:"";width:20px;height:20px;background:url(art/pad.svg) center/contain no-repeat;transform:rotate(-18deg)}
 #install{position:static;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:30px;color:#fff9fc;background:var(--ink);font:600 14px var(--ui)}
@@ -142,11 +157,12 @@ form:has([aria-invalid=true]){--stripe:#ff7fa1}
 #runner.highfive{pointer-events:auto;cursor:pointer}
 .prize.heart{color:#ff91b9;-webkit-text-stroke-color:#962a60}
 @media(max-width:750px){
- header{gap:14px;padding:18px 4%;position:relative}
+ header{gap:12px 10px;padding:18px 4% 10px;position:relative}
+ .social{gap:10px}
  header h1{width:132px}
  #install,#share{font-size:12px;gap:5px}
  #install{padding:0 12px;min-height:40px}
- #total{position:absolute;top:100%;left:5%;font-size:12px;gap:5px}
+ #total{font-size:12px;gap:5px}
  #total:before{width:16px;height:16px}
 }
 @media(max-width:410px){

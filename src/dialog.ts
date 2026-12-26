@@ -79,6 +79,15 @@ export function setupShortcut(){
   const home=new URL(localFile?location.pathname:'./',location.href)
   const bookmark=el('bookmarkHome') as HTMLAnchorElement
   bookmark.href=home.href
+  // A toolbar drop must never carry an incoming share, preview route or query.
+  button.ondragstart=event=>{
+    const data=event.dataTransfer
+    if(button.dataset.mode!=='bookmark' || !data)return event.preventDefault()
+    data.effectAllowed='copyLink'
+    data.setData('text/uri-list',home.href)
+    data.setData('text/plain',home.href)
+    if(/Firefox\//.test(ua))data.setData('text/x-moz-url',home.href+'\nKittyKit')
+  }
   el('bookmarkKeys').innerHTML='<kbd>'+(mac?'⌘':'Ctrl')+'</kbd> + <kbd>D</kbd>'
   let installed=false
   let prompt:Prompt|undefined
@@ -90,6 +99,8 @@ export function setupShortcut(){
     label.textContent=mode==='shortcut'?'Add Shortcut':mode==='dock'?'Add to Dock':'Bookmark'
     icon.innerHTML=mode==='bookmark'?'<path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4Z"/>':plus
     button.dataset.mode=mode
+    button.draggable=mode==='bookmark'
+    button.title=button.draggable?'Drag to your bookmarks toolbar or click for the keyboard shortcut':''
     native.hidden=!nativeReady() || button.hidden
   }
   function help(title:string,message:string,bookmarkHelp=false){
@@ -108,7 +119,7 @@ export function setupShortcut(){
     }else if(button.dataset.mode==='dock'){
       help('Add to Dock','In Safari, choose File → Add to Dock, then click Add. You can also bookmark this page with ⌘D.')
     }else{
-      help('Bookmark KittyKit','Press these keys together to bookmark this page.',true)
+      help('Bookmark KittyKit','Press these keys together, then choose the bookmarks toolbar as the folder.',true)
     }
   }
   function added(){

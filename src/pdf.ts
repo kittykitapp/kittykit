@@ -5,6 +5,9 @@ import type {pager} from './documents'
 
 GlobalWorkerOptions.workerSrc = worker
 
+type ReadText=(signal:AbortSignal,report:(percent:number)=>void)=>Promise<string>
+export const pdfText=new WeakMap<HTMLElement,ReadText>()
+
 // PDF.js asks for offsets in the local File, never the source URL.
 class FileRanges extends PDFDataRangeTransport {
   private stopped = false
@@ -31,6 +34,23 @@ export async function renderPDF(bar: HTMLElement, content: HTMLElement, controls
   signal.addEventListener('abort',release,{once:true})
   const pdf = await task.promise.catch(error => { release(); throw error })
   signal.throwIfAborted()
+  // Reuse the reader's local range transport for text. No second PDF buffer.
+  pdfText.set(content,async (job,report)=>{
+    const pages:string[]=[]
+    let length=0
+    for(let i=1;i<=pdf.numPages;i++){
+      job.throwIfAborted()
+      const page=await pdf.getPage(i)
+      const text=await page.getTextContent()
+      const lines=text.items.map(item=>'str' in item?item.str+(item.hasEOL?'\n':' '):'').join('').trim()
+      length+=lines.length
+      if(length>8*1024*1024)throw Error('Too much text to export on this device.')
+      pages.push(lines)
+      report(Math.floor(i*100/pdf.numPages))
+    }
+    if(!length)throw Error('No selectable text. This PDF may be a scan.')
+    return pages.join('\n\n')
+  })
   const canvas = document.createElement('canvas')
   canvas.setAttribute('role','img')
   const {group,previous,label,next} = controls
@@ -68,6 +88,8 @@ export async function renderPDF(bar: HTMLElement, content: HTMLElement, controls
     input.value = String(number)
     if(number!==current)track('reader_page',{direction:Math.abs(number-current)>1?'jump':number>current?'next':'previous'})
     current = number
+    content.dataset.page=String(current)
+    content.dispatchEvent(new Event('readerpage'))
     content.setAttribute('aria-busy','true')
     try {
       const page = await pdf.getPage(number)
@@ -103,6 +125,7 @@ export async function renderPDF(bar: HTMLElement, content: HTMLElement, controls
     if (Number.isInteger(number) && number >= 1 && number <= pdf.numPages && number !== current) void draw(number)
     else input.value = String(current)
   }
+  content.dataset.count=String(pdf.numPages)
   await draw(1)
   return pdf.numPages
 }

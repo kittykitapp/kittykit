@@ -98,14 +98,14 @@ async function exercise(engine,prefix){
     assert.equal(await save(),size)
     console.log(engine.name(),'picked, previewed and saved 300 MiB')
     await p.click('#format')
-    await p.getByRole('option',{name:'Smaller MP4'}).click()
+    await p.getByRole('option',{name:'Compress'}).click()
     await p.waitForSelector('#download[href]')
     assert.match(await p.innerText('#converting'),/% smaller/)
     assert.match(await p.getAttribute('#download','download'),/126p\.mp4$/)
     const small=await save()
     assert(small>1000 && small<1024*1024)
     await p.click('#done')
-    console.log(engine.name(),'smaller MP4',small)
+    console.log(engine.name(),'video compression',small)
     // Simulate a chunked public file without allocating a 300 MiB JS buffer.
     await p.evaluate(({prefix,size})=>{
       const original=window.fetch

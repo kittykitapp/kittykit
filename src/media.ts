@@ -8,7 +8,7 @@ import {workingFile} from './scratch'
 
 export type Format = 'mp3' | 'mp4'
 type Progress = (percent: number, label: string) => void
-type Inputs = { file: File; resolution?: number; audioFile?: File }
+type Inputs = { file: File; resolution?: number; audioFile?: File; audioKbps?:number }
 export type Output = { blob: Blob; name: string; format: Format; resolution?: number; hasAudio: boolean }
 type Track = {
   index: number
@@ -57,7 +57,7 @@ async function tracks(ffmpeg: FFmpeg, path: string, reportName: string): Promise
   return result.streams
 }
 
-function encodeOptions(streams: Track[], format: Format, resolution?: number, separateAudio?: Track[]): string[] {
+function encodeOptions(streams: Track[], format: Format, resolution?: number, separateAudio?: Track[], audioKbps?:number): string[] {
   const audio = (separateAudio ?? streams).find(t => t.codec_type === 'audio')
   if (separateAudio && !audio) throw new MediaError('The downloaded audio track is missing.')
   const video = streams.find(t => t.codec_type === 'video' && !t.disposition?.attached_pic)
@@ -66,7 +66,7 @@ function encodeOptions(streams: Track[], format: Format, resolution?: number, se
     if (!audio) throw new MediaError('This file has no audio track. Choose MP4 to save the video.')
     return [
       '-map', `0:${audio.index}`,
-      ...(audio.codec_name === 'mp3' ? ['-c:a', 'copy'] : ['-c:a', 'libmp3lame', '-q:a', '2']),
+      ...(audioKbps ? ['-c:a','libmp3lame','-b:a',audioKbps+'k'] : audio.codec_name === 'mp3' ? ['-c:a', 'copy'] : ['-c:a', 'libmp3lame', '-q:a', '2']),
       ...((audio.channels ?? 0) > 2 ? ['-ac', '2'] : []),
     ]
   }
@@ -156,7 +156,7 @@ export async function convert(
       throw new MediaError('This browser couldn’t compress AV1 video. You can save the original or try a browser with AV1 support.')
     }
     const options = joining ? ['-map','0:v:0','-map','1:a:0','-c','copy']
-      : encodeOptions(streams, format, source.resolution, audio)
+      : encodeOptions(streams, format, source.resolution, audio, source.audioKbps)
     const resolution = format === 'mp4' && picture?.width && picture.height
       ? source.resolution ?? Math.min(picture.width, picture.height) : undefined
     const hasAudio = (audio ?? streams).some(t => t.codec_type === 'audio')
@@ -194,7 +194,7 @@ export async function convert(
     }
     const base = source.file.name.replace(/\.[^.]+$/, '').replace(/[\p{C}<>:"/\\|?*]/gu, '_').trim().slice(0, 100) || 'KittyKit'
     progress(100, 'Ready to save')
-    const name = base + (resolution ? '-' + resolution + 'p' : '') + '.' + format
+    const name = base + (source.audioKbps ? '-compressed' : resolution ? '-' + resolution + 'p' : '') + '.' + format
     completed=true
     return { blob, name, resolution, format, hasAudio }
   } catch (error) {

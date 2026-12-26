@@ -5,6 +5,8 @@ import {inspect,type Listing} from './inspect'
 import {fileType, kindOf,sizeLabel} from './files'
 import {clearInfo, refreshInfo, setInfo, sourceInfo} from './info'
 import {details, documentPreview} from './documents'
+import {offerZip} from './file-zip'
+import {compressMedia} from './compress-media'
 import {Menu} from './menu'
 import {videoPlayer,clock} from './player'
 import {encode, imageCopy} from './prepare'
@@ -35,7 +37,7 @@ let openedLocally = false
 function clearStarted() {
   clearTimeout(startedTimer)
   download.classList.remove('started')
-  downloadLabel.textContent = 'Download'
+  downloadLabel.textContent = document.getElementById('downloadZip')!.hidden ? 'Download' : 'Original'
 }
 const status = document.getElementById('converting')!
 function trialCredit(text:string){
@@ -101,7 +103,7 @@ function ready(href: string, fileName: string, blob: Blob) {
   status.textContent = ''
 }
 // Only the view name enters history. The private file and source URL stay out of it.
-function showEntry() {
+export function showEntry() {
   if (panel.hidden) return
   if (media.querySelector('.shared:not(.unavailable)')) track('open_cancel')
   finish()
@@ -135,7 +137,7 @@ document.getElementById('done')!.onclick = () => {
 }
 download.onclick = () => {
   if (!download.hasAttribute('href')) return
-  track('save_tap',formatFields(format.value))
+  track('save_tap',formatFields(['compress','extract','page-png','text','split'].includes(format.value)?download.download.split('.').pop() || 'original':format.value))
   if(videoEdition){
     const ext=download.download.split('.').pop()?.toLowerCase()
     earned(record(ext==='mp3'||ext==='mp4'?ext:'other'))
@@ -458,17 +460,109 @@ export function showFile(file: File, preview?: Output, variants?: Variants) {
   if (hasFormats) {
     showMedia(file, source, type, original, preview, variants)
   } else {
-    const {signal} = job
+    const {signal} = viewing
     const loading = document.createElement('span')
     loading.textContent = 'Opening preview…'
     media.replaceChildren(loading)
-    documentPreview(media, file, signal).then(refreshInfo).catch(() => {
-      if (!signal.aborted) details(media,file)
+    documentPreview(media,file,signal).catch(()=>{
+      if(!signal.aborted)details(media,file)
+    }).then(()=>{
+      if(signal.aborted)return
+      refreshInfo()
+      const reading=media.querySelector<HTMLElement>('.reading')
+      if(videoEdition && reading && kindOf(file)!=='zip')documentTools(file,original,reading)
+      else offerZip(file,signal)
     })
   }
   openPanel()
   track('preview_open')
   return viewing.signal
+}
+
+function documentTools(file:File,original:string,reading:HTMLElement){
+  const control=document.querySelector<HTMLButtonElement>('#format')!
+  control.disabled=control.hidden=false
+  const pdf=kindOf(file)==='pdf'
+  format.add('original','Original')
+  format.add('compress','Compress')
+  if(pdf){
+    if(Number(reading.dataset.count)>1){
+      format.add('extract','Extract Pages')
+      format.add('split','Split to ZIP')
+    }
+    format.add('page-png','Page as PNG')
+    format.repeatable.add('extract')
+    format.repeatable.add('page-png')
+  }else if(typeof window.print==='function')format.add('print','Print / Save PDF')
+  if(pdf || reading.querySelector('.prose,.sheet'))format.add('text',pdf?'Export Text':'Preview Text')
+  const restore=()=>{
+    format.select('original')
+    ready(original,file.name,file)
+  }
+  reading.addEventListener('readerpage',()=>{
+    if(format.value==='page-png'){stopExport();restore()}
+  },{signal:viewing.signal})
+  format.onChange=async key=>{
+    stopExport()
+    const {signal}=job
+    if(key==='original')return restore()
+    const started=performance.now()
+    const target=key==='text'?'txt':key==='page-png'?'png':key==='print'?'print':key==='split'?'zip':key==='compress'?'compress':'pdf'
+    const selected=formatFields(target)
+    track('format_select',selected)
+    try{
+      const tools=await import('./document-export')
+      signal.throwIfAborted()
+      if(key==='print'){
+        restore()
+        return tools.printPreview(reading)
+      }
+      const pages=key==='extract'?await tools.choosePages(reading,signal):undefined
+      signal.throwIfAborted()
+      if(key==='extract' && !pages)return restore()
+      const label=key==='split'?'Splitting pages':key==='extract'?'Extracting pages':key==='compress'?'Compressing':'Preparing '+target.toUpperCase()
+      const report=(percent=-1)=>{
+        if(!signal.aborted)showProgress(label,percent)
+      }
+      report()
+      const out=await tools.documentExport(file,reading,key,signal,report,pages)
+      signal.throwIfAborted()
+      selected.output_format=out.name.split('.').pop()
+      if(key==='compress' && out.blob.size>=file.size){
+        discard(out.blob)
+        restore()
+        status.textContent='The original is already smaller. It’s ready to save.'
+        track('export_ready',{...selected,speed_band:elapsed(started),action_result:'superseded'})
+        return
+      }
+      exportURL=URL.createObjectURL(out.blob)
+      ready(exportURL,out.name,out.blob)
+      if(key==='compress')status.textContent=savings(file,out.blob,selected.output_format!)
+      else if(key==='page-png')status.textContent='Page '+reading.dataset.page+' · PNG'
+      else if(key==='split')status.textContent=reading.dataset.count+' PDFs · ZIP'
+      else if(pages)status.textContent=pages.length+(pages.length===1?' page':' pages')+' · PDF'
+      track('export_ready',{...selected,speed_band:elapsed(started)})
+    }catch(error){
+      if(signal.aborted)return
+      restore()
+      status.textContent=error instanceof Error && /^(No selectable text|No readable text|Wait for the page|Too much text)/.test(error.message)
+        ?error.message:'Couldn’t export this document. The original is ready to download.'
+      track('export_error',{...selected,speed_band:elapsed(started),reason:failureReason(status.textContent)})
+    }
+  }
+}
+
+function showProgress(label:string,percent:number){
+  making.hidden=false
+  making.classList.toggle('measuring',percent<0)
+  making.style.setProperty('--progress',Math.max(0,percent)+'%')
+  making.querySelector('span')!.textContent=label+(percent<0?'…':'')
+  making.querySelector('strong')!.textContent=percent<0?'':percent+'%'
+}
+
+function savings(file:File,blob:Blob,type:string){
+  const saved=(1-blob.size/file.size)*100
+  return type.toUpperCase()+' · '+sizeLabel(file.size)+' → '+sizeLabel(blob.size)+' · '+(saved<1?'<1':Math.min(99.9,Math.round(saved*10)/10))+'% smaller'
 }
 
 function showMedia(file: File, source: string, type: string, original: string, preview?: Output, variants?: Variants) {
@@ -497,14 +591,7 @@ function showMedia(file: File, source: string, type: string, original: string, p
       player.onloadedmetadata = () => {
         if (!media.contains(player) || (videoEdition && player.src!==source)) return
         const height = preview?.resolution || Math.min(player.videoWidth, player.videoHeight)
-        if(videoEdition){
-          const target=Math.min(720,Math.floor(height*7/20)*2)
-          if(target>=64){
-            format.add(String(target),'Smaller MP4')
-            control.disabled=false
-          }
-          return
-        }
+        if(videoEdition)return
         for (const res of [1080,720,480,360,240,144]) {
           if (res >= height) continue
           format.add(String(res), 'MP4 · ' + res + 'p')
@@ -517,22 +604,19 @@ function showMedia(file: File, source: string, type: string, original: string, p
       ready(source, preview.name, preview.blob)
     }
   }
-  if(videoEdition)control.disabled=document.querySelectorAll('#formatOptions [role=option]').length<2
+  if(videoEdition)format.add('compress','Compress')
   format.onChange = async key => {
     stopExport()
     const started=performance.now()
+    const compressing=key==='compress'
     const selected=formatFields(key)
     track('format_select',selected)
     const {signal} = job
     if (key === originalKey) return ready(original, file.name, file)
     if (preview && key === preview.format) return ready(source, preview.name, preview.blob)
-    const report = (stage: string, percent = -1) => {
+    const report = (_stage: string, percent = -1) => {
       if (signal.aborted) return
-      making.hidden = false
-      making.classList.toggle('measuring',percent < 0)
-      making.style.setProperty('--progress',Math.max(0,percent)+'%')
-      making.querySelector('span')!.textContent = (stage.startsWith('Compressing')?stage:'Creating '+(Number(key) ? key+'p MP4' : key.toUpperCase()))+(percent < 0 ? '…' : '')
-      making.querySelector('strong')!.textContent = percent < 0 ? '' : percent+'%'
+      showProgress(compressing?'Compressing':'Creating '+(Number(key) ? key+'p MP4' : key.toUpperCase()),percent)
     }
     report('Preparing')
     try {
@@ -547,15 +631,16 @@ function showMedia(file: File, source: string, type: string, original: string, p
         earned(record('sound'))
         return
       }
-      const out = player instanceof HTMLImageElement
+      const out = compressing ? await compressMedia(file,player,signal,report)
+        : player instanceof HTMLImageElement
         ? await imageCopy(player, file.name, key, signal)
         : variants?.choices.includes(Number(key))
         ? await variants.get(Number(key),signal,report)
-        : import.meta.env.MODE==='videos' && Number(key)
-        ? await (await import('./compress')).compress(file,Number(key),signal,report)
         : await encode(file, key === 'mp3' ? 'mp3' : 'mp4', signal, report, Number(key) || undefined)
       signal.throwIfAborted()
-      if(videoEdition && Number(key) && out.blob.size>=file.size){
+      const output=out.name.split('.').pop()!.toLowerCase()
+      if(compressing)selected.output_format=output
+      if(compressing && out.blob.size>=file.size){
         discard(out.blob)
         format.select(originalKey)
         ready(original,file.name,file)
@@ -565,11 +650,10 @@ function showMedia(file: File, source: string, type: string, original: string, p
       }
       exportURL = URL.createObjectURL(out.blob)
       ready(exportURL, out.name, out.blob)
-      if(videoEdition && Number(key) && out.blob.size<file.size){
-        const saved=(1-out.blob.size/file.size)*100
-        status.textContent=sizeLabel(file.size)+' → '+sizeLabel(out.blob.size)+' · '+(saved<1?'<1':Math.min(99.9,Math.round(saved*10)/10))+'% smaller'
+      if(compressing){
+        status.textContent=savings(file,out.blob,output)
       }
-      if (player instanceof HTMLMediaElement && player.error) {
+      if (player instanceof HTMLMediaElement && player.error && output!=='zip') {
         // Keep this preview usable when the next format selection releases its download URL.
         player.src = local(keepFor(out.blob,viewing.signal))
       }
@@ -587,18 +671,16 @@ function showMedia(file: File, source: string, type: string, original: string, p
     if (!media.contains(player)) return
     track('player_error')
     if (player instanceof HTMLImageElement) {
-      document.getElementById('format')!.hidden = true
+      control.hidden=true
+      format.clear()
       details(media,file)
+      offerZip(file,viewing.signal)
     } else {
       status.textContent = 'This browser can’t preview the original. Choose another format.'
       if(import.meta.env.MODE==='videos' && player instanceof HTMLVideoElement){
         void import('./compress').then(m=>m.av1ShortEdge(file)).then(edge=>{
           if(!edge || !media.contains(player) || !player.error)return
-          const target=Math.min(720,Math.floor(edge*7/20)*2)
-          if(target<64)return
-          format.add(String(target),'Smaller MP4')
-          control.disabled=false
-          status.textContent='This browser can’t play AV1. Choose Smaller MP4 for a playable copy.'
+          status.textContent='This browser can’t play AV1. Choose Compress to try a playable copy.'
         }).catch(()=>{})
       }
     }

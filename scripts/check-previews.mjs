@@ -181,10 +181,10 @@ export async function checkPreviews({page:p,errors},origin,movie){
   await p.waitForSelector('#download[href]')
   await p.click('#format')
   assert.equal(await p.locator('.cinema .still').count(),1)
-  await p.getByRole('option',{name:'Smaller MP4'}).click()
+  await p.getByRole('option',{name:'Compress'}).click()
   await p.waitForSelector('#download[href]',{timeout:30000})
   assert.match(await p.getAttribute('#download','download'),/-126p\.mp4$/)
   assert.deepEqual(errors,[])
   await p.close()
-  console.log('Passed independent pages, source directory, preview history, images, audio, PDF, ZIP, text, Office fallback, rejection, 75% frame and smaller MP4.')
+  console.log('Passed independent pages, source directory, preview history, images, audio, PDF, ZIP, text, Office fallback, rejection, 75% frame and video compression.')
 }

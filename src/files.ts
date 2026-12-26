@@ -3,8 +3,11 @@ const types: Record<string, string> = {
   avif:'image/avif', bmp:'image/bmp', mp4:'video/mp4', webm:'video/webm', mov:'video/quicktime',
   mkv:'video/x-matroska', m4v:'video/mp4', mp3:'audio/mpeg', m4a:'audio/mp4', ogg:'audio/ogg',
   flac:'audio/flac', aac:'audio/aac', wav:'audio/wav', opus:'audio/ogg', pdf:'application/pdf',
-  zip:'application/zip', txt:'text/plain', csv:'text/csv', md:'text/markdown', json:'application/json',
+  zip:'application/zip', txt:'text/plain', csv:'text/csv', tsv:'text/tab-separated-values',
+  md:'text/markdown', markdown:'text/markdown', json:'application/json', ico:'image/x-icon',
+  apng:'image/apng', jpe:'image/jpeg', oga:'audio/ogg', aif:'audio/aiff', aiff:'audio/aiff',
 }
+const sourceExtensions=new Set('log yaml yml toml ini xml html htm css js jsx tsx py rb rs sql sh srt vtt jsonl ndjson'.split(' '))
 export const extension = (name: string) => name.match(/\.([a-z\d_-]{1,16})$/i)?.[1].toLowerCase() || ''
 export function fileType(name: string, mime: string) {
   if (mime === 'application/ogg') return 'audio/ogg'
@@ -15,8 +18,9 @@ export function kindOf(file: File) {
   const type = fileType(file.name,file.type)
   if (type === 'application/pdf') return 'pdf'
   if (/^application\/(?:x-)?zip(?:-compressed)?$/.test(type)) return 'zip'
-  if (type.startsWith('text/') || type === 'application/json') return 'text'
-  if (/^image\/(png|gif|jpeg|avif|webp|bmp|apng|x-icon)$/.test(type)) return 'image'
+  if (type.startsWith('text/') || ['application/json','application/xml','application/javascript','application/x-markdown'].includes(type)
+    || (type==='application/octet-stream' && sourceExtensions.has(extension(file.name)))) return 'text'
+  if (/^image\/(png|gif|jpeg|avif|webp|bmp|apng|x-icon|vnd\.microsoft\.icon)$/.test(type)) return 'image'
   if (type.startsWith('audio/')) return 'audio'
   if (type.startsWith('video/')) return 'video'
   return 'file'

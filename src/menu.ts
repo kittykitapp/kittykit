@@ -8,6 +8,7 @@ export class Menu {
   private active = 0
   value = ''
   onChange?: (value: string) => void
+  repeatable=new Set<string>()
 
   constructor(id: string) {
     const button = this.button = document.querySelector<HTMLButtonElement>('#' + id)!
@@ -78,6 +79,7 @@ export class Menu {
   clear() {
     this.close()
     this.onChange = undefined
+    this.repeatable.clear()
     this.labels.clear()
     this.list.replaceChildren()
     this.select('')
@@ -93,7 +95,7 @@ export class Menu {
       width: width+'px', left: Math.max(12,Math.min(rect.left,innerWidth-width-12))+'px',
       top: above ? 'auto' : rect.bottom+8+'px',
       bottom: above ? innerHeight-rect.top+8+'px' : 'auto',
-      maxHeight: Math.min(innerWidth < 561 ? 229 : 358,(above ? rect.top : innerHeight-rect.bottom)-20)+'px',
+      maxHeight: Math.min(innerWidth < 561 ? 284 : 358,(above ? rect.top : innerHeight-rect.bottom)-20)+'px',
     })
     list.hidden = false
     list.showPopover?.()
@@ -125,7 +127,7 @@ export class Menu {
     const value = [...this.labels.keys()][index]
     this.close()
     this.button.focus({preventScroll:true})
-    if (value === this.value) return
+    if (value === this.value && !this.repeatable.has(value)) return
     this.select(value)
     this.onChange?.(value)
   }
