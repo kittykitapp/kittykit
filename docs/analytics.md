@@ -17,7 +17,9 @@ The hosted video app sends events to Firebase project `kittykit-225c0`, web stre
 
 ## Choice and delivery
 
-On a fresh hosted visit KittyKit checks the same origin’s Cloudflare country hint. An explicit US result enables measurement with a **Turn off** option. Other or unrecognized locations require **Allow**. An existing preference takes priority. Global Privacy Control and Do Not Track keep the tag off. No location from this check is stored. The default is an implementation choice, subject to regional review before launch.
+Hosted video builds enable analytics on first visit worldwide, without a region lookup. **Cookies** opens the privacy details. **Turn off** or **Keep on** saves a preference, and the **Privacy** control can change it later. Global Privacy Control and Do Not Track suppress the tag. Only an explicit acceptance emits `consent_granted`. The site default does not demonstrate consent.
+
+Review the [Google EU user consent policy](https://www.google.com/about/company/user-consent-policy/) and [regional requirements for analytics cookies](https://www.cnil.fr/fr/node/677) before a public rollout. Where prior consent is required, gate the tag before loading it.
 
 The notice and **Privacy** share one preference. Revoking removes the frame, discards unsent events and clears the app’s GA cookies. Previously sent events and Firebase’s installation record are separate. The allowlist in [analytics.ts](../src/analytics.ts) excludes URLs, post IDs, captions, clipboard contents, hostnames, filenames, raw errors and file data. Google receives device and network metadata and a Firebase installation ID when enabled. Ad storage, personalization and Google signals are disabled. The frame uses sanitized paths and manual page views. The external video providers are separate and necessarily see the requested link or ID.
 

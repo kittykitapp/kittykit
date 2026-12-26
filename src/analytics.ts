@@ -73,7 +73,6 @@ type Fields = Partial<Record<keyof typeof allowed,string>> & {link_total?:number
 type Payload = {event:string,params:Record<string,string|number>}
 let frame:HTMLIFrameElement|undefined
 let ready=false
-let checkingRegion=false
 let queue:Payload[]=[]
 let context:Fields={}
 let started=0
@@ -107,7 +106,7 @@ export function earned(ids:Stamp[]){
   if(notice)notice.textContent='Kitty Stamp earned · '+ids.map(id=>stamps[id][0]).join(', ')
 }
 export function begin(entry_method:string,link?:string) {
-  if(!frame && !checkingRegion)return
+  if(!frame)return
   let provider='device'
   if(link){
     try { provider=providerFor(new URL(link)) }
@@ -120,7 +119,7 @@ export function usingLocalFetcher(){
   if(frame)context.engine='on_device'
 }
 export function mediaContext(file:File,local=false) {
-  if(!frame && !checkingRegion)return
+  if(!frame)return
   const mb=file.size/(1024*1024)
   context.file_kind=kindOf(file)
   context.engine=local?'on_device':'browser'
@@ -144,7 +143,7 @@ export function failureReason(message:string) {
 }
 
 export function track(name:string,fields:Fields={}) {
-  if((!frame && !checkingRegion) || !events.has(name))return
+  if(!frame || !events.has(name))return
   const params:Payload['params']={
     screen_name:document.getElementById('local')?.hidden?'home':'download',
     display_mode:matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & {standalone?:boolean}).standalone?'installed':'browser',
@@ -165,7 +164,7 @@ export function track(name:string,fields:Fields={}) {
 }
 
 export function pageView(){
-  if(!frame && !checkingRegion)return
+  if(!frame)return
   const page=document.getElementById('local')!.hidden?'home':'download'
   if(page===lastPage)return
   lastPage=page
@@ -224,8 +223,7 @@ export function setupAnalytics(){
     document.body.append(frame)
     toggle.setAttribute('aria-pressed','true')
     toggle.textContent='Turn off analytics'
-    if(!checkingRegion)initialView()
-    checkingRegion=false
+    initialView()
   }
   window.addEventListener('message',e=>{
     if(e.origin!==location.origin||!frame||e.source!==frame.contentWindow||e.data!=='analytics-ready')return
@@ -239,7 +237,6 @@ export function setupAnalytics(){
       return
     }
     const clearCookies=!!frame||explicit
-    checkingRegion=false
     frame?.remove()
     frame=undefined
     ready=false
@@ -256,12 +253,7 @@ export function setupAnalytics(){
     }
   }
   watchUI()
-  if(videoEdition)return analyticsChoice(key,toggle,change,()=>{
-    // A share can arrive before the static host answers. Keep only sanitized
-    // packets in memory, then immediately discard them if consent is needed.
-    checkingRegion=true
-    initialView()
-  })
+  if(videoEdition)return analyticsChoice(key,toggle,change)
   toggle.textContent='Allow analytics'
   try{if(localStorage.getItem(key)==='yes')enable()}catch{}
   toggle.onclick=()=>{

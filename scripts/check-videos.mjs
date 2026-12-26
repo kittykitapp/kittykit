@@ -21,13 +21,14 @@ const mp4=await movie()
 const origin='https://kittykit.test'
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'content-type'}
 const browser=await chromium.launch()
-async function fixture(browser,region,privacy=false){
-  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'})
+async function fixture(browser,locale,privacy=false){
+  const page=await browser.newPage({locale,viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'})
   const calls=[],errors=[]
   page.setDefaultTimeout(9000)
   page.on('pageerror',e=>errors.push(e.message))
   await page.addInitScript(privacy=>{
-    Object.defineProperty(navigator,'globalPrivacyControl',{value:privacy})
+    Object.defineProperty(navigator,'globalPrivacyControl',{value:privacy==='gpc'})
+    Object.defineProperty(navigator,'doNotTrack',{value:privacy==='dnt'?'1':null})
     Object.defineProperty(navigator,'share',{value:async data=>{window.shared=data}})
     Object.defineProperty(navigator,'clipboard',{value:{readText:async()=>'Look! https://youtu.be/Abc12345678?si=privateParam'}})
   },privacy)
@@ -35,7 +36,7 @@ async function fixture(browser,region,privacy=false){
     const r=route.request(),u=new URL(r.url()),path=u.pathname
     if(u.protocol==='blob:'||u.protocol==='data:')return route.continue()
     if(u.origin===origin){
-      if(path==='/cdn-cgi/trace')return route.fulfill({contentType:'text/plain',body:'loc='+region+'\n'})
+      assert.notEqual(path,'/cdn-cgi/trace')
       if(path.startsWith('/api/'))throw Error('Unexpected app service')
       const file=resolve('dist','.'+(path==='/'?'/index.html':path))
       assert(file.startsWith(resolve('dist')+'/'))
@@ -68,16 +69,45 @@ async function fixture(browser,region,privacy=false){
   return {page,calls,errors}
 }
 
+// Bright controls retain their ink color as the pointer and keyboard move.
+async function checkButton(page,selector){
+  const button=page.locator(selector)
+  const color=()=>button.evaluate(el=>getComputedStyle(el).color)
+  await page.mouse.move(1,1)
+  const normal=await color()
+  assert(normal.match(/\d+/g).every(channel=>Number(channel)<80),selector+' needs dark text')
+  await button.focus()
+  assert.equal(await color(),normal,selector+' focus')
+  await button.hover()
+  assert.equal(await color(),normal,selector+' hover')
+  await page.mouse.down()
+  assert.equal(await color(),normal,selector+' pressed')
+  await page.mouse.move(1,1)
+  await page.mouse.up()
+}
+
 try{
-  const {page:p,calls,errors}=await fixture(browser,'FR')
+  const {page:p,calls,errors}=await fixture(browser,'fr-FR')
   await p.goto(origin+'/?utm_source=producthunt&unknown=privateQuery')
   await p.waitForSelector('#analyticsChoice:not([hidden])')
-  assert.equal(await p.locator('#file,#picker,#entry .handoff,#siteList,iframe').count(),0)
-  assert.deepEqual(calls,[])
-  await p.click('#analyticsChoice button:last-child')
-  await p.waitForSelector('iframe#kittykit-analytics',{state:'attached'})
+  assert.equal(await p.locator('#file,#picker,#entry .handoff,#siteList').count(),0)
+  assert.deepEqual(await p.locator('#analyticsChoice button').allInnerTexts(),['Cookies','Turn off','Keep on'])
   const tracker=p.frameLocator('#kittykit-analytics')
   const events=()=>tracker.locator('html').evaluate(()=>window.events)
+  await p.waitForFunction(()=>document.querySelector('#kittykit-analytics')?.contentWindow.events?.length)
+  const beforeChoice=await events()
+  assert(beforeChoice.some(([name])=>name==='page_view'))
+  assert(!beforeChoice.some(([name])=>name==='consent_granted'))
+  await checkButton(p,'#analyticsChoice div button:last-child')
+  await p.click('#analyticsChoice>button')
+  await checkButton(p,'#closePrivacy')
+  await p.click('#closePrivacy')
+  await p.click('#analyticsChoice div button:last-child')
+  await p.click('#install')
+  await checkButton(p,'#finishSetup')
+  await p.click('#finishSetup')
+  await checkButton(p,'#go')
+  await checkButton(p,'#total')
   await p.click('#share')
   assert.deepEqual(await p.evaluate(()=>window.shared),{title:'KittyKit',url:'https://kittykit.app/'})
   await p.click('.perch')
@@ -86,6 +116,8 @@ try{
   await p.keyboard.press('Escape')
   await p.click('#paste')
   await p.waitForSelector('#download[href]')
+  await checkButton(p,'#download')
+  await checkButton(p,'#done')
   assert.equal(await p.locator('#sourceCredit').count(),1)
   assert.match(await p.innerText('#sourceCredit'),/WebDownloader/)
   assert.equal(await p.innerText('#total'),'1 link eaten')
@@ -117,6 +149,7 @@ try{
   await p.fill('form input','https://www.dailymotion.com/video/x12345')
   await p.click('#go')
   await p.waitForSelector('.unavailable')
+  await checkButton(p,'.unavailable button')
   assert.deepEqual(calls.slice(count),['api.dailymotion.com/video/x12345'])
   assert.equal(await p.innerText('#total'),'1 link eaten')
   await p.click('#done')
@@ -128,6 +161,7 @@ try{
   const match=name=>data.filter(([n])=>n===name).map(([,f])=>f)
   for(const name of ['consent_granted','share_tap','paste_tap','link_submit','source_result','link_ready','preview_open',
     'counter_recorded','open_error','format_open','format_select','export_ready','dashboard_view'])assert(match(name).length>0,name)
+  assert.equal(match('consent_granted').length,1)
   assert.equal(match('stamp_earned').length,4)
   assert.equal(match('link_ready').length,1)
   assert.equal(match('link_ready')[0].provider,'youtube')
@@ -153,14 +187,14 @@ try{
   assert.equal(calls.length,requests)
   assert.deepEqual(errors,[])
   await p.close()
-  console.log('Passed fallback, preview, MP4/MP3 downloads, nonpublic post rejection, stamps, stats, opt-in, event fields, redaction and opt-out.')
-  for(const [region,signal] of [['US',false],['US',true],['XX',false]]){
-    const {page,calls,errors}=await fixture(browser,region,signal)
+  console.log('Passed fallback, preview, MP4/MP3 downloads, nonpublic post rejection, stamps, stats, control contrast, event fields, redaction and opt-out.')
+  for(const [locale,signal] of [['en-US',false],['de-DE',false],['hi-IN',false],['en-GB','gpc'],['fr-FR','dnt']]){
+    const {page,calls,errors}=await fixture(browser,locale,signal)
     await page.goto(origin)
     if(!signal)await page.waitForSelector('#analyticsChoice:not([hidden])')
-    if(!signal && region==='US'){
+    if(!signal){
       await page.waitForSelector('#kittykit-analytics',{state:'attached'})
-      await page.click('#analyticsChoice button:first-child')
+      await page.click('#analyticsChoice div button:first-child')
       await page.reload()
       await page.waitForSelector('.videoMode')
       assert.equal(await page.locator('#analyticsChoice:visible').count(),0)
@@ -169,13 +203,13 @@ try{
     assert.deepEqual(errors,[])
     await page.close()
   }
-  console.log('Passed US default, persistent opt-out, Global Privacy Control and unknown location.')
+  console.log('Passed region-independent default, persistent opt-out, Global Privacy Control and Do Not Track.')
 }finally{await browser.close()}
 
 for(const engine of [chromium,firefox,webkit]){
   const b=await engine.launch()
   try{
-    const {page,errors}=await fixture(b,'GB')
+    const {page,errors}=await fixture(b,'en-GB')
     await page.goto(origin+'/#text='+encodeURIComponent('Watch https://video.example.com/clip.mp4'))
     await page.waitForSelector('#download[href]')
     assert.equal(new URL(page.url()).hash,'#/download')

@@ -16,8 +16,7 @@ form button{background:var(--ink);color:var(--pistachio);font:32px/1 var(--ui);p
 nav{justify-content:center;font-size:16px}
 nav a{text-decoration:none}
 b{font-size:12px;color:var(--pistachio)}
-a:hover,button:hover{color:white;text-decoration:underline}
-form button:hover{background:var(--plum)}
+footer a:hover,#share:hover{text-decoration:underline;text-underline-offset:4px}
 nav{padding:12px 0 25px;position:relative;margin-top:-42px;gap:26px}
 h2,h3{font:var(--title);margin:0}
 h3{font-size:36px;margin-top:52px;color:var(--pistachio)}
@@ -42,8 +41,6 @@ form button{background:var(--pistachio);color:var(--ink);border-radius:11px;padd
 nav{font:14px var(--ui);color:var(--plum)}
 b{color:var(--ink)}
 nav{margin:0;padding:30px 0}
-.study a:hover,.study button:hover{color:#714889}
-form button:hover{background:#d3df75}
 @media(max-width:650px){nav{font-size:13px}form{padding:8px 8px 8px 13px}form button{padding:6px 12px}header{padding:22px 6vw}.perch{width:81%}}
 @media(prefers-reduced-motion:reduce){.perch{transition:none}}
 
@@ -75,7 +72,6 @@ header h1 img.mini{width:24%;animation:tilt 6s infinite;transform-origin:bottom}
 .perch .bow{width:17%;left:18%;top:14%;rotate:-22deg;animation:tilt 5s infinite}
 .paw{transition:translate .16s ease-out}
 form button{background:#ffb6cd}
-form button:hover{background:#ff9bb8}
 .tool{padding:25px 0 4px}
 @keyframes tilt{0%,78%,100%{transform:rotate(0)}84%{transform:rotate(12deg)}93%{transform:rotate(-6deg)}}
 @media(max-width:600px){header h1{margin:0;width:154px}nav{padding:20px 0}.tool{padding-top:28px}}

@@ -1,7 +1,7 @@
 #kittyStats{width:min(454px,calc(100vw - 24px));max-height:min(90dvh,710px);padding:22px;overflow:hidden}
 #kittyStats[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr)}
 #kittyStats button{min-height:40px;margin:0;padding:0 14px;border-radius:12px;background:none;box-shadow:none;color:#d9d3e3}
-#kittyStats button:hover{color:white;background:#ffffff12}
+#kittyStats button:hover{background:#ffffff12}
 #kittyStats .sitesTop{gap:10px;margin-bottom:16px}
 #kittyStats .sitesTop small{color:var(--quiet);font-size:12px}
 #kittyStats .sitesTop button{padding:0;width:40px;background:#ffffff10;border-radius:50%;margin-left:auto}

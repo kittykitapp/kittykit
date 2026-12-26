@@ -24,7 +24,7 @@ dialog input{
 dialog :is(#skip,#consent){
   padding:0 8px;margin-left:8px;background:none;color:var(--quiet);box-shadow:none
 }
-dialog :is(#skip,#consent):hover{color:white;text-decoration:underline}
+dialog :is(#skip,#consent):hover{text-decoration:underline}
 #consent{margin:0;padding:0}
 #iosSetup h3{font-size:20px;margin-top:24px}
 #iosSetup summary{cursor:pointer;font:var(--control);margin:20px 0 0}
@@ -95,11 +95,10 @@ header{position:relative}
 }
 .study:has(#local:not([hidden])) #done{display:inline-flex}
 #done span{line-height:18px}
-.study #done:hover{text-decoration:none;color:var(--ink)}
 #done svg{display:block;flex:none;color:inherit;transition:transform .16s ease}
 #done:focus-visible{outline:2px solid #6b2357;outline-offset:4px}
 @media(hover:hover){
-  .study #done:hover{background:#ff66c7;text-decoration:none;color:var(--ink);transform:translateY(-2px);box-shadow:0 5px #302335}
+  #done:hover{background:#ff66c7;transform:translateY(-2px);box-shadow:0 5px #302335}
   #done:hover svg{transform:rotate(90deg)}
 }
 #done:active{transform:translateY(2px);box-shadow:0 1px #302335}
@@ -125,7 +124,6 @@ header{position:relative}
   border:1px solid transparent;border-radius:15px;white-space:nowrap;touch-action:manipulation
 }
 #fileInfo svg{color:var(--pink);flex:none}
-#fileInfo:hover{color:white;text-decoration:none}
 @media(hover:hover){#fileInfo:hover{background:#392f42}}
 #fileInfo[aria-expanded=true]{color:white;background:#493348;border-color:#8d557c}
 #fileInfo:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
@@ -516,7 +514,7 @@ body:has(.cinema.wide){overflow:hidden}
   .study .tool:has(#local .document){--preview-height:clamp(152px,100svh - 220px,196px)}
   .study.plain .tool:has(#local .document) .perch{width:132px}
 }
-#total:hover{text-decoration:none;color:var(--ink)}
+@media(hover:hover){#total:hover{filter:brightness(1.05)}}
 #total:focus-visible{outline:2px solid #492145;outline-offset:4px}
 
 /* A metadata check never creates a player or starts a media request. */

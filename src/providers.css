@@ -52,7 +52,7 @@
 .handoff input{flex:none;width:17px;height:17px;accent-color:var(--ink)}
 .adFreeFile:not([aria-busy]):before{animation:none;rotate:-12deg}
 .adFreeFile button{margin:20px 4px 0;min-height:46px;padding:0 18px;border-radius:14px;background:var(--lime);box-shadow:0 3px #859720;color:var(--ink);font:var(--control)}
-.adFreeFile button:hover{color:var(--ink);text-decoration:none;filter:brightness(1.08)}
+.adFreeFile button:hover{filter:brightness(1.08)}
 .adFreeFile button.secondary{background:#423b50;color:white;box-shadow:0 3px #201b29}
 .handoff input:focus-visible,.adFreeFile button:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
 .adFreeFile progress{
@@ -83,16 +83,18 @@
 .study footer:has(+#analyticsChoice:not([hidden])){background:transparent}
 #analyticsChoice:not([hidden]){
   display:flex;align-items:center;justify-content:center;align-self:center;gap:12px;
-  max-width:calc(100% - 24px);padding:6px 7px 6px 17px;margin:0 auto max(14px,env(safe-area-inset-bottom));
-  background:var(--shell);color:#fff8fe;border:1px solid #574762;border-radius:19px;
-  font:13px/1.35 var(--ui);box-shadow:0 3px #1b1621,0 8px 20px #241a371c
+  max-width:calc(100% - 20px);padding:5px 6px 5px 12px;margin:0 auto max(14px,env(safe-area-inset-bottom));
+  background:var(--shell);color:#fff8fe;border:1px solid #574762;border-radius:18px;
+  box-shadow:0 3px #1b1621,0 8px 20px #241a371c
 }
-#analyticsChoice div{display:flex;gap:5px;flex-shrink:0}
-#analyticsChoice button{font:600 13px var(--ui);color:#fff;background:#42394f;border-radius:12px;min-height:40px;padding:0 13px}
-#analyticsChoice button:last-child{background:var(--lime);color:var(--ink)}
+#analyticsChoice div{display:flex;gap:6px}
+#analyticsChoice button{font:600 13px var(--ui);min-height:40px;white-space:nowrap;border-radius:12px}
+#analyticsChoice>button{padding:0 5px;text-decoration:underline;text-underline-offset:3px}
+#analyticsChoice div button{color:var(--ivory);background:#42394f;min-width:78px;padding:0 12px}
+#analyticsChoice div button:last-child{background:var(--lime);color:var(--ink)}
 #analyticsChoice button:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
-@media(max-width:540px){
-  #analyticsChoice:not([hidden]){flex-direction:column;gap:8px;padding:11px 12px 10px;text-align:center;font-size:12px;text-wrap:balance}
-  #analyticsChoice div{width:100%;gap:8px}
-  #analyticsChoice button{flex:1}
+@media(hover:hover){
+  #analyticsChoice>button:hover{text-decoration-color:var(--pink)}
+  #analyticsChoice div button:hover{filter:brightness(1.09);transform:translateY(-1px)}
 }
+#analyticsChoice div button:active{transform:translateY(1px)}
