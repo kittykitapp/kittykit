@@ -19,13 +19,18 @@ if(videos){
   const host=process.env.KITTYKIT_SHORTCUT_HOST || 'merged.kittykit-direct-trial.pages.dev'
   if(!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host))throw Error('Expected a hostname for KITTYKIT_SHORTCUT_HOST')
   const shortcut=`shortcuts/${host}/Send-to-KittyKit.shortcut`
+  // Keep extra edge-injected beacons out of the app and its analytics frame.
+  // Leave asset compression and caching alone for binary files and scripts.
+  let headers=['/','/analytics','/privacy','/terms','/about','/measure'].map(path=>
+    path+'\n  Cache-Control: public, max-age=0, must-revalidate, no-transform\n').join('\n')
   try{
     await mkdir(join(root,'shortcuts',host),{recursive:true})
     await copyFile(join('output',shortcut),join(root,shortcut))
-    await writeFile(root+'_headers',`/${shortcut}\n  Content-Type: application/octet-stream\n  Content-Disposition: attachment; filename="Send to KittyKit.shortcut"\n`)
+    headers+=`\n/${shortcut}\n  Content-Type: application/octet-stream\n  Content-Disposition: attachment; filename="Send to KittyKit.shortcut"\n`
   }catch(error){
     if(error.code!=='ENOENT'||process.env.KITTYKIT_SHORTCUT_HOST)throw error
   }
+  await writeFile(root+'_headers',headers)
   let shell=await readFile(root+'index.html','utf8')
   if(process.argv.includes('--traffic')){
     const {trafficSnapshot}=await import('./traffic.mjs')
@@ -53,6 +58,7 @@ const files = (await readdir(root, { recursive: true, withFileTypes: true }))
   .map(entry => relative(root, join(entry.parentPath, entry.name)).replaceAll('\\', '/')).sort()
 const template = await readFile('src/sw.js', 'utf8')
 const digest = createHash('sha256').update(template)
+if(videos)digest.update(await readFile(root+'_headers'))
 for (const file of files) digest.update(file).update(await readFile(root + file))
 await writeFile(root + 'sw.js', template
   .replace('__VERSION__', digest.digest('hex').slice(0, 16))
