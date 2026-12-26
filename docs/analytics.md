@@ -38,11 +38,11 @@ The paw and leaderboard are independent of the GA4 snapshot. A snapshot includes
 
 ## Choice and delivery
 
-Hosted video builds enable analytics on first visit worldwide, without a region lookup. **Cookies** opens the privacy details. **Turn off** or **Keep on** saves a preference, and the **Privacy** control can change it later. Global Privacy Control and Do Not Track suppress the tag. Only an explicit acceptance emits `consent_granted`. The site default does not demonstrate consent.
+Hosted video builds enable analytics on first visit worldwide, without a region lookup. **Menu → Analytics cookies** and the **Privacy** control share the same saved preference. Global Privacy Control and Do Not Track suppress the tag. Only an explicit acceptance emits `consent_granted`. The site default does not demonstrate consent.
 
 Review the [Google EU user consent policy](https://www.google.com/about/company/user-consent-policy/) and [regional requirements for analytics cookies](https://www.cnil.fr/fr/node/677) before a public rollout. Where prior consent is required, gate the tag before loading it.
 
-The notice and **Privacy** share one preference. Revoking removes the frame, discards unsent events and clears the app’s GA cookies. Previously sent events and Firebase’s installation record are separate. The allowlist in [analytics.ts](../src/analytics.ts) excludes URLs, post IDs, captions, clipboard contents, hostnames, filenames, raw errors and file data. Google receives device and network metadata and a Firebase installation ID when enabled. Ad storage, personalization and Google signals are disabled. The frame uses sanitized paths and manual page views. The external video providers are separate and necessarily see the requested link or ID.
+Revoking removes the frame, discards unsent events and clears the app’s GA cookies. Previously sent events and Firebase’s installation record are separate. The allowlist in [analytics.ts](../src/analytics.ts) excludes URLs, post IDs, captions, clipboard contents, hostnames, filenames, raw errors and file data. Google receives device and network metadata and a Firebase installation ID when enabled. Ad storage, personalization and Google signals are disabled. The frame uses sanitized paths and manual page views. The external video providers are separate and necessarily see the requested link or ID.
 
 ## Reporting setup
 
@@ -68,5 +68,5 @@ File sharing reports `share_mode` (manual or auto), output format and the browse
 | Playback | `player_play`, `player_pause`, `player_finish`, `player_seek`, `player_mute`, `player_unmute`, `player_progress`, `player_fullscreen`, `player_exit_fullscreen`, `player_error` |
 | Documents | `reader_expand`, `reader_collapse`, `reader_page`, `reader_zoom`, `archive_search` |
 | App sharing and shortcuts | `share_tap`, `share_result`, `file_share_tap`, `file_share_result`, `auto_share_change`, `shortcut_tap`, `shortcut_prompt`, `shortcut_result`, `shortcut_instructions`, `shortcut_download`, `app_installed` |
-| Navigation and kitty | `footer_open`, `dialog_close`, `cat_pet`, `cat_high_five`, `cat_chase` |
+| Navigation and kitty | `menu_open`, `menu_link`, `footer_open`, `dialog_close`, `cat_pet`, `cat_high_five`, `cat_chase` |
 | Link total | `counter_view`, `counter_tap`, `counter_recorded`, `counter_error` |

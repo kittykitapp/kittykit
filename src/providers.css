@@ -1,9 +1,9 @@
-.providerMode :is(#sources,#stats){
+.providerMode #sources{
   display:inline-flex;align-items:center;gap:5px;color:var(--ink);
   min-height:44px;font:inherit;font-weight:600;white-space:nowrap
 }
-.providerMode :is(#sources,#stats):focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:6px}
-.providerMode :is(#sources,#stats):hover{text-decoration:underline;text-underline-offset:4px}
+.providerMode #sources:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:6px}
+.providerMode #sources:hover{text-decoration:underline;text-underline-offset:4px}
 @media(max-width:420px){.providerMode footer nav{gap:clamp(12px,5vw,20px);font-size:13px}}
 @media(max-width:359px){
   .providerMode header{gap:7px}
@@ -91,25 +91,7 @@
 }
 
 .videoMode footer{justify-content:center}
-.videoMode footer nav{justify-content:center}
-.study footer:has(+#analyticsChoice:not([hidden])){background:transparent}
-#analyticsChoice:not([hidden]){
-  display:flex;align-items:center;justify-content:center;align-self:center;gap:12px;
-  max-width:calc(100% - 20px);padding:5px 6px 5px 12px;margin:0 auto 14px;
-  background:var(--shell);color:#fff8fe;border:1px solid #574762;border-radius:18px;
-  box-shadow:0 3px #1b1621,0 8px 20px #241a371c
-}
-#analyticsChoice div{display:flex;gap:6px}
-#analyticsChoice button{font:600 13px var(--ui);min-height:40px;white-space:nowrap;border-radius:12px}
-#analyticsChoice>button{padding:0 5px;text-decoration:underline;text-underline-offset:3px}
-#analyticsChoice div button{color:var(--ivory);background:#42394f;min-width:78px;padding:0 12px}
-#analyticsChoice div button:last-child{background:var(--lime);color:var(--ink)}
-#analyticsChoice button:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
-@media(hover:hover){
-  #analyticsChoice>button:hover{text-decoration-color:var(--pink)}
-  #analyticsChoice div button:hover{filter:brightness(1.09);transform:translateY(-1px)}
-}
-#analyticsChoice div button:active{transform:translateY(1px)}
+
 
 /* A loop on the same peeking cat keeps her paws planted on the rim. */
 .videoMode .tool:has(.adFreeFile[aria-busy=true]) .perch::after{

@@ -16,7 +16,8 @@ export async function firstPaint(root,html){
   // Make the very first response paintable before styles, scripts or full
   // artwork arrive. Each layer uses the same clip path at both resolutions.
   const preload='<link rel="preload" href="art/peek.webp" as="image" fetchpriority="high">'
-  const preview='<style id="kitten">.perch img:not(.bow),.panelKitty .fur{aspect-ratio:2;background:url(data:image/webp;base64,'+
+  // Never flash the legacy toolbar while the video app is loading.
+  const preview='<style>body:not(.videoMode) :is(.social,footer){visibility:hidden}</style><style id="kitten">.perch img:not(.bow),.panelKitty .fur{aspect-ratio:2;background:url(data:image/webp;base64,'+
     tiny.toString('base64')+') center/100% 100% no-repeat}</style>'
   html=html.replace('<title>',preload+'<title>')
     .replaceAll('art/peek.png','art/peek.webp')

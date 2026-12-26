@@ -53,7 +53,10 @@
 <div id="entry">
 <form novalidate tabindex="-1"><button type="button" id="file" title="Open a file from this device" aria-label="Open a file from this device">+</button><input type="text" inputmode="url" autocapitalize="off" aria-label="Link" autocomplete="off" spellcheck="false" required placeholder="Paste any URL" aria-describedby="feedback"><button id="go" type="submit" aria-label="Open link"><svg aria-hidden="true" width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.35"><path d="M3.5 12h16M13 5l7 7-7 7"/></svg></button></form>
 <div id="feedback" role="status" aria-live="polite"></div>
-<button id="autoShare" type="button" role="switch" aria-checked="false" hidden><span aria-hidden="true"></span>Open Share for pasted videos</button>
+<button id="autoShare" type="button" role="switch" aria-checked="false" aria-labelledby="shareSetting" aria-describedby="shareHint" hidden>
+  <span><strong id="shareSetting">Share pasted videos</strong><small id="shareHint">Opens the share sheet when ready. You may need to tap Share.</small></span>
+  <span aria-hidden="true"></span>
+</button>
 <input type="file" id="picker" hidden>
 </div>
 <section id="local" aria-label="Download" tabindex="-1" hidden>

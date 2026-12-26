@@ -46,7 +46,7 @@ const events = new Set([
   'player_fullscreen','player_exit_fullscreen','player_progress','reader_expand','reader_collapse',
   'reader_page','reader_zoom','reader_source','reader_preview','archive_search','share_tap','share_result','file_share_tap','file_share_result','auto_share_change','shortcut_tap','shortcut_prompt',
   'shortcut_result','shortcut_instructions','app_installed',
-  'footer_open','dialog_close','cat_pet','cat_high_five','cat_chase','counter_view','counter_recorded',
+  'menu_open','menu_link','footer_open','dialog_close','cat_pet','cat_high_five','cat_chase','counter_view','counter_recorded',
   'shortcut_download','source_attempt','source_result','source_retry','transfer_result','backup_started','audio_retry',
   'directory_open','cover_preview','frame_preview','dashboard_open','dashboard_view','stamp_earned','sample_tap','counter_error','counter_tap','consent_granted','app_error',
 ])
@@ -197,9 +197,9 @@ function watchUI(){
     if(Object.hasOwn(clicks,el.id))track(clicks[el.id])
     if(el.hasAttribute('data-paste-link'))track('another_link')
     if(el.closest('#signedShortcut'))track('shortcut_download')
-    if(el instanceof HTMLAnchorElement && el.closest('footer')){
+    if(el instanceof HTMLAnchorElement && el.closest('footer,#siteMenu')){
       const section=el.dataset.page || footer[el.hash]
-      if(section)track('footer_open',{section})
+      if(section)track(el.closest('footer')?'footer_open':'menu_link',{section})
     }
   },true)
   const sections:Record<string,string>={shortcut:'shortcut',shareBox:'share',fileShareHelp:'file_share',choices:'choices',privacy:'privacy'}

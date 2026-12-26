@@ -20,7 +20,7 @@ function setupAppleSharing() {
   const message = el('setupMessage')
   const path = '/shortcuts/' + host + '/Send-to-KittyKit.shortcut'
   download.onclick=()=>{
-    message.textContent='Open the file and tap Add Shortcut.'
+    message.textContent='Open the file and tap Add Shortcut. Then open a post, tap Share and choose Send to KittyKit.'
     signed.hidden=true
     el('finishSetup').focus()
   }
@@ -107,8 +107,8 @@ export function setupShortcut(){
       help('Send to KittyKit','Add KittyKit to your Share menu.')
       void appleSetup?.()
     }else if(phone){
-      help('Share to KittyKit',retry?'Choose Install. Allow a scan if asked.'
-        :nativeReady()?'Install to share links with KittyKit.':'In Chrome, tap ⋮ and choose Install.')
+      help('Share to KittyKit',retry?'Choose Install to add KittyKit. Allow a scan if prompted.'
+        :nativeReady()?'Install to share links with KittyKit.':'In Chrome, open the ⋮ menu and tap Add to Home screen, then Install.')
     }else{
       help('Bookmark KittyKit',safari && !localFile
         ?'For a Dock icon, use File → Add to Dock.'
@@ -121,7 +121,7 @@ export function setupShortcut(){
     prompt=undefined
     refresh()
     if(phone && !location.hash && !document.body.dataset.page && !document.querySelector('dialog[open]:not(#shortcut)')){
-      help('Share to KittyKit','In your app, tap Share → KittyKit.')
+      help('Share to KittyKit','Open a post, tap Share and choose KittyKit.')
     }else dialog.close()
   }
   async function install(){

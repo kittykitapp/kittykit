@@ -706,22 +706,6 @@ body:has(.cinema.wide){overflow:hidden}
 #sourceCredit{margin:3px auto 10px;color:#e8def2;text-align:center;font:500 13px/1.4 var(--ui)}
 #sourceCredit:empty{display:none}
 
-/* Home shares KittyKit. The result shares just the selected file. */
-.study:has(#local:not([hidden])) #share{display:none}
-#autoShare{
- position:absolute;left:50%;translate:-50% 0;margin-top:10px;min-height:44px;
- display:flex;align-items:center;gap:9px;white-space:nowrap;font:600 13px var(--ui);
- color:#372740;touch-action:manipulation
-}
-#feedback:not(:empty)~#autoShare{display:none}
-#autoShare span{
- display:flex;align-items:center;background:#554561;width:34px;height:21px;
- border-radius:20px;padding:3px;box-shadow:inset 0 2px 3px #18112444
-}
-#autoShare span:before{content:'';width:15px;height:15px;border-radius:50%;background:#fff8fc;box-shadow:0 1px 2px #21132866}
-#autoShare[aria-checked=true] span{background:var(--lime);outline:1px solid #45314f}
-#autoShare[aria-checked=true] span:before{translate:13px;background:#302335}
-#autoShare:focus-visible{outline:2px solid #892b6a;outline-offset:3px;border-radius:9px}
 #fileActions{display:flex;align-items:center;gap:11px;grid-column:1/-1}
 #fileActions:not(:has(#download[href])){display:none}
 #shareFile{
@@ -735,7 +719,7 @@ body:has(.cinema.wide){overflow:hidden}
 #shareFile:focus-visible,#shareFile.needsTap{outline:2px solid white;outline-offset:3px}
 #shareFile:active{transform:translateY(1px);box-shadow:inset 0 2px #ffb8e2,0 1px #a32e78}
 @media(prefers-reduced-motion:no-preference){
- #shareFile,#autoShare span:before{transition:transform .15s,translate .15s,box-shadow .15s}
+ #shareFile{transition:transform .15s,translate .15s,box-shadow .15s}
 }
 @media(hover:hover){
  #shareFile:hover{color:#251228;filter:brightness(1.06)}
@@ -763,13 +747,9 @@ body:has(.cinema.wide){overflow:hidden}
  #local:has(.document.expanded) #shareFile span{display:none}
 }
 @media(max-width:425px){
- header:has(#install[data-mode=shortcut]) h1{width:clamp(86px,100vw - 284px,119px)}
+ header:has(#install[data-mode=shortcut]) h1{width:clamp(86px,100vw - 235px,135px)}
  header:has(#install[data-mode=shortcut]) .social{gap:8px}
 }
 @media(max-width:380px){
- .social:has(#install[data-mode=shortcut]) #share{font-size:11px;gap:4px}
  .social #install[data-mode=shortcut]{padding-inline:9px;font-size:11px}
-}
-@media(max-width:353px){
- .social:has(#install[data-mode=shortcut]) #share svg{display:none}
 }

@@ -63,6 +63,7 @@ try{
   })
   await sharing.reload()
   await sharing.setViewportSize({width:320,height:640})
+  await sharing.click('#menuButton')
   assert.equal(await sharing.innerText('#share'),'Share Kitty')
   assert((await sharing.locator('#share span').boundingBox()).width>40)
   await sharing.click('#share')
@@ -80,6 +81,7 @@ try{
     }})
   })
   await cancelled.reload()
+  await cancelled.click('#menuButton')
   assert.equal(await cancelled.innerText('#share'),'Share Kitty')
   await cancelled.click('#share')
   assert.deepEqual(await cancelled.evaluate(()=>window.shared),{title:'KittyKit',url:'https://kittykit.app/'})
@@ -96,7 +98,7 @@ try{
   assert.equal(await ios.innerText('#setupMessage'),'Add KittyKit to your Share menu.')
   const [shortcut]=await Promise.all([ios.waitForEvent('download'),ios.click('#signedShortcut a')])
   assert.equal(shortcut.suggestedFilename(),'Send to KittyKit.shortcut')
-  assert.equal(await ios.innerText('#setupMessage'),'Open the file and tap Add Shortcut.')
+  assert.match(await ios.innerText('#setupMessage'),/Add Shortcut.*Share.*Send to KittyKit/)
   await ios.click('#finishSetup')
   const plain=target.split('?')[0]
   const caption='📌 Go to https://example.org or watch this\n「'+plain+'」。 Amazing!'
@@ -139,7 +141,7 @@ try{
   const inspector=await android.context().newCDPSession(android)
   for(const bottom of [24,48,0]){
     await inspector.send('Emulation.setSafeAreaInsetsOverride',{insets:{bottom,top:0,left:0,right:0}})
-    const gap=await android.evaluate(()=>innerHeight-document.querySelector('footer nav').getBoundingClientRect().bottom)
+    const gap=await android.evaluate(()=>innerHeight-document.querySelector('footer a').getBoundingClientRect().bottom)
     assert(gap>=bottom,'Navigation overlaps the footer')
   }
   await inspector.detach()
@@ -187,7 +189,7 @@ try{
   await android.click('#install')
   await android.waitForSelector('#shortcut[open]')
   assert(await android.evaluate(()=>window.didPrompt))
-  assert.match(await android.innerText('#setupMessage'),/Share → KittyKit/)
+  assert.match(await android.innerText('#setupMessage'),/Share and choose KittyKit/)
   assert.equal(await android.isHidden('#install'),true)
   await android.close()
   console.log('Passed Android setup, native prompt, share target, automatic preview and one-time inbox cleanup.')

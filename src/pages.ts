@@ -1,3 +1,4 @@
+import {siteMenu} from './site-menu'
 import {mountDashboard} from './dashboard'
 import {singleFile} from './build'
 import {pageView,track} from './analytics'
@@ -67,11 +68,23 @@ function about(){
     <p>We built KittyKit so you can get back to that moment as easily as you can share it.</p>
     <h2>From a link to your next project</h2>
     <p>Share a post with KittyKit or paste a link. Kitty checks the available sources for a copy you can preview. Pick a format and save it when you’re ready. You can also open a file with + and convert it right in your browser.</p>
-    <details class="setupGuide">
-      <summary>Share to KittyKit from your phone</summary>
-      <p><strong>iPhone or iPad</strong> · On the home page, tap Set Up, then Get Shortcut. Open the file and tap Add Shortcut. In your app, tap Share → Send to KittyKit.</p>
-      <p><strong>Android</strong> · In Chrome, tap Install on Android. If you see Add to Home screen, choose Install. Open KittyKit once, then tap Share → KittyKit in your app.</p>
-    </details>
+    <section class="setupGuide" aria-labelledby="guideTitle">
+      <h2 id="guideTitle">Share a link from your phone</h2>
+      <div class="phoneChoice" role="group" aria-label="Choose your phone">
+        <button type="button" aria-controls="appleSteps">iPhone or iPad</button>
+        <button type="button" aria-controls="androidSteps">Android</button>
+      </div>
+      <ol id="appleSteps">
+        <li><span>On your iPhone or iPad, tap <strong>Set Up</strong> at the top of KittyKit, then <strong>Get Shortcut</strong>.</span></li>
+        <li><span>Open the downloaded file and tap <strong>Add Shortcut</strong>.</span></li>
+        <li><span>Open a post you want to save. Tap <strong>Share</strong> and choose <strong>Send to KittyKit</strong>.</span></li>
+      </ol>
+      <ol id="androidSteps">
+        <li><span>Open KittyKit in Chrome on your phone and tap <strong>Install on Android</strong>.</span></li>
+        <li><span>Tap <strong>Install</strong>, then open KittyKit once.</span></li>
+        <li><span>Open a post you want to save. Tap <strong>Share</strong> and choose <strong>KittyKit</strong>.</span></li>
+      </ol>
+    </section>
     <h2>Keep the creator in the picture</h2>
     <p>Save your own work and anything you have permission to download. When someone else’s work inspires you, keep their name and the original link with it. Before you use it in a project, check the license or ask the creator.</p>
     <div class="makers"><h2>Meet the makers</h2>
@@ -118,6 +131,18 @@ function terms(){
     <p>See ${link('privacy','Privacy')} for what happens when you share a link and how to change your cookie choice.</p></div>`
 }
 
+function setupGuide(article:HTMLElement){
+  const buttons=article.querySelectorAll<HTMLButtonElement>('.phoneChoice button')
+  function choose(selected:HTMLButtonElement){
+    for(const button of buttons){
+      button.setAttribute('aria-pressed',String(button===selected))
+      document.getElementById(button.getAttribute('aria-controls')!)!.hidden=button!==selected
+    }
+  }
+  for(const button of buttons)button.onclick=()=>choose(button)
+  choose(buttons[/Android/i.test(navigator.userAgent)?1:0])
+}
+
 export function setupPages(){
   const style=document.createElement('style')
   style.textContent=css
@@ -129,7 +154,7 @@ export function setupPages(){
   const tracking=document.getElementById('tracking')!
   const prefs=tracking.querySelector('p')!
   prefs.innerHTML=`${out('Google Analytics for Firebase','firebase.google.com/support/privacy')} uses cookies and an installation ID to measure visits, referral categories, device and approximate region, link types, sources tried, file size ranges, playback, errors and button taps. A Download tap doesn’t tell us whether you saved the file. We exclude pasted links, filenames and file contents from events. With analytics on, we count links by domain and local files by format. The leaderboard shows domains only. Both sets of totals are publicly accessible. Firebase receives the domain or format and standard connection details. The counters store only totals. Detailed reports stay private. ${out('How Google uses this data','policies.google.com/technologies/partner-sites')}.`
-  tracking.insertAdjacentHTML('afterbegin','<h2>Cookies and analytics</h2><p>Analytics is on by default. We switch it off if you ask us to or your browser sends Global Privacy Control or Do Not Track. We remember your choice in this browser. Turning it off stops future events and clears the site’s analytics cookies. It won’t delete past events.</p>')
+  tracking.insertAdjacentHTML('afterbegin','<h2>Cookies and analytics</h2><p>You can change Analytics cookies in the menu or below. Analytics is on by default. We switch it off if you ask us to or your browser sends Global Privacy Control or Do Not Track. We remember your choice in this browser. Turning it off stops future events and clears the site’s analytics cookies. It won’t delete past events.</p>')
   const parking=document.createElement('div')
   parking.hidden=true
   document.body.append(parking)
@@ -147,16 +172,15 @@ export function setupPages(){
   view.hidden=true
   view.innerHTML=`<div class="storyWrap"><div class="storyHead">
     <a class="brand" href="./" aria-label="KittyKit home"></a>
-    <div class="storyActions">
-      <a id="closePrivacy" href="./" data-return><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Back</a>
-      <a class="bright" href="./" data-paste-link>Paste a Link</a>
-    </div></div>
-    <nav aria-label="KittyKit pages">${names.map(n=>link(n)).join('')}</nav>
+    </div>
     <article tabindex="-1"></article></div>`
   document.body.append(view)
   view.querySelector('.brand')!.append(...Array.from(app.querySelectorAll('h1 img'),img=>img.cloneNode()))
+  const menu=siteMenu(app,link('about','two humans'))
+  const storyHead=view.querySelector<HTMLElement>('.storyHead')!
   const article=view.querySelector('article')!
   let last:Page|undefined
+  menu.render(null)
   let trigger:HTMLElement|undefined
   let dashboard:AbortController|undefined
   function render(){
@@ -164,15 +188,12 @@ export function setupPages(){
     if(last===page)return
     dashboard?.abort()
     last=page
+    menu.render(page?storyHead:null,page)
     view.hidden=!page
     app.hidden=!!page
     document.body.dataset.page=page || ''
     if(page){
       app.querySelector<HTMLMediaElement>('video,audio')?.pause()
-      for(const item of view.querySelectorAll('nav a')){
-        if(item.getAttribute('data-page')===page)item.setAttribute('aria-current','page')
-        else item.removeAttribute('aria-current')
-      }
       document.title=pages[page]+' · KittyKit'
       parking.append(tracking)
       article.replaceChildren()
@@ -182,7 +203,10 @@ export function setupPages(){
       }
       else article.innerHTML=({about,privacy,terms})[page]()
       if(page==='privacy')article.querySelector('#cookiePlace')!.append(tracking)
-      if(page==='about')article.querySelector('.storyCat')!.append(app.querySelector('.fur')!.cloneNode())
+      if(page==='about'){
+        article.querySelector('.storyCat')!.append(app.querySelector('.fur')!.cloneNode())
+        setupGuide(article)
+      }
       article.focus({preventScroll:true})
       window.scrollTo(0,0)
     }else{
@@ -202,13 +226,13 @@ export function setupPages(){
     }
     const page=names.find(n=>a.dataset.page===n)!
     if(!last){
-      trigger=a
+      trigger=a.closest('#siteMenu')?menu.trigger:a
       history.pushState({kittyPage:true},'',path(page))
     }else history.replaceState(history.state,'',path(page))
     render()
   })
   document.addEventListener('keydown',event=>{
-    if(last==='analytics' && event.key==='Escape' && !document.querySelector('dialog[open]'))view.querySelector<HTMLElement>('#closePrivacy')!.click()
+    if(last==='analytics' && !event.defaultPrevented && event.key==='Escape' && !document.querySelector('dialog[open]'))document.getElementById('closePrivacy')!.click()
   })
   window.addEventListener('popstate',render)
   window.addEventListener('hashchange',render)
