@@ -1,6 +1,6 @@
 import { socialPost } from './social'
 import { driveFile, dropboxFile } from './drive'
-import {videoEdition} from './build'
+import {adFreeEdition,videoEdition} from './build'
 
 type Shared = {link:string, method:string}
 const keys = ['url','text','title']
@@ -85,7 +85,10 @@ function bestLink(fields:string[],method?:string):Shared|undefined {
           best={link,method:method || 'shared_'+keys[index]}
           score=rank
         }
-        if(rank===3 || (exact && index===0 && rank===2))return best
+        // The classic file tool accepts extensionless download URLs in the
+        // dedicated share field. Its caption can contain an unrelated post.
+        const explicitFile=!adFreeEdition && !method
+        if(rank===3 || (exact && index===0 && (rank===2 || explicitFile)))return best
       }
       if(found || !/%[\da-f]{2}/i.test(text))break
       text=decodeLayer(text)
