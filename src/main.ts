@@ -1,8 +1,10 @@
+import {adFreeEdition, singleFile, videoEdition} from './build'
 import './ui.js'
+import {setupProviders} from './providers'
 import {incoming, shortcutInput} from './platform'
 import {begin,setupAnalytics,track} from './analytics'
 import {encode} from './prepare'
-import {kindOf} from './files'
+import {validate} from './files'
 import {openLink,showFile} from './preview'
 import type {Output} from './media'
 import {onDevice,type Variants} from './device'
@@ -10,31 +12,12 @@ import {onDevice,type Variants} from './device'
 declare global {
   interface Window {
     openKittyAsset:(link:string,signal:AbortSignal,status:(s:string)=>void)=>Promise<{file:File, preview?:Output, variants?:Variants}>
-    openKittyFile:(file:File,preview?:Output,variants?:Variants)=>void
+    openKittyFile:(file:File,preview?:Output,variants?:Variants)=>AbortSignal|void
     kittyWarn:(message:string)=>void
   }
 }
 window.openKittyFile=showFile
-async function validate(file:File,signal:AbortSignal){
-  const kind=kindOf(file)
-  if(!file.size)throw Error('That file is empty.')
-  if(!['image','audio','video'].includes(kind))return
-  const player=document.createElement(kind==='image'?'img':kind==='audio'?'audio':'video')
-  signal.throwIfAborted()
-  const url=URL.createObjectURL(file)
-  try{
-    await new Promise<void>((resolve,reject)=>{
-      const fail=()=>reject(Error('That file won’t open. Try another link.'))
-      const ready=()=>{ signal.removeEventListener('abort', fail); resolve() }
-      signal.addEventListener('abort',fail,{once:true})
-      player.onerror=()=>{signal.removeEventListener('abort',fail);fail()}
-      if(player instanceof HTMLImageElement)player.onload=ready
-      else player.onloadedmetadata=ready
-      player.src=url
-    })
-  }finally{player.removeAttribute('src');URL.revokeObjectURL(url)}
-}
-window.openKittyAsset=async(link,signal,progress)=>{
+async function openAsset(link:string,signal:AbortSignal,progress:(s:string)=>void){
   const {download}=await import('./retrieve')
   const timeout=AbortSignal.timeout(180000)
   const request=AbortSignal.any([signal,timeout])
@@ -60,23 +43,56 @@ window.openKittyAsset=async(link,signal,progress)=>{
     throw error
   }
 }
-if(import.meta.env.MODE==='trial'){
-  document.querySelector('#privacy p')!.append(' The preview counter lasts for this tab.')
-  if(import.meta.env.VITE_SAMPLE_RESOLVER==='enabled'){
-    document.querySelector('#privacy p')!.append(' The Airrack test checks one fixed video through Cloudflare.')
-  }
-}else setupAnalytics()
-const portable = import.meta.env.MODE==='trial' || import.meta.env.MODE === 'standalone' || import.meta.env.MODE === 'design-kit'
-const localPreview = ['localhost','127.0.0.1'].includes(location.hostname) && location.pathname.startsWith('/preview/')
+setupProviders()
+const trial = import.meta.env.MODE === 'trial'
+if (!adFreeEdition) {
+  window.openKittyAsset=openAsset
+  if(trial){
+    document.querySelector('#privacy p')!.append(' The preview counter lasts for this tab.')
+    if(import.meta.env.VITE_SAMPLE_RESOLVER==='enabled'){
+      document.querySelector('#privacy p')!.append(' The Airrack test checks one fixed video through Cloudflare.')
+    }
+  }else setupAnalytics()
+}
+const portable = trial || singleFile || import.meta.env.MODE === 'design-kit'
+const localHost = ['localhost','127.0.0.1'].includes(location.hostname)
+const localPreview = localHost && location.pathname.startsWith('/preview/')
 if(import.meta.env.PROD && !localPreview && !portable && 'serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw.js').catch(()=>window.kittyWarn('Sharing isn’t available. Reopen KittyKit online.'))
+  navigator.serviceWorker.register('./sw.js').then(registration=>{
+    if(videoEdition && localHost)watchLocalBuild(registration)
+  }).catch(()=>window.kittyWarn('Sharing isn’t available. Reopen KittyKit online.'))
+}
+
+// Rebuilding the local PWA replaces the worker, but an open tab keeps
+// running its old link parser. Never interrupt a share, preview or export.
+function watchLocalBuild(registration:ServiceWorkerRegistration){
+  const entry=document.getElementById('entry')!
+  const input=entry.querySelector('input')!
+  let controller=navigator.serviceWorker.controller
+  let changed=false
+  const refreshIfIdle=()=>{
+    if(document.hidden || entry.hidden || input.value || location.hash || location.search ||
+       document.querySelector('dialog[open]') || document.getElementById('feedback')?.textContent)return
+    if(changed)location.reload()
+  }
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    if(controller)changed=true
+    controller=navigator.serviceWorker.controller
+    refreshIfIdle()
+  })
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)return
+    if(changed)refreshIfIdle()
+    else void registration.update().catch(()=>{ /* Keep the offline build. */ })
+  })
 }
 async function readShare(){
   if(location.hash==='#/download')return
   try{
-    const data=shortcutInput() ?? await incoming()
-    if(!data)return
+    const data=shortcutInput() ?? (singleFile ? undefined : await incoming())
+    if(!data || location.hash==='#/download')return
     if(data instanceof File){
+      if(videoEdition)return window.kittyWarn('Share a video link to convert it.')
       begin('shared_file')
       track('share_received')
       return window.openKittyFile(data)
@@ -87,7 +103,7 @@ async function readShare(){
     await openLink(data.link)
   }catch(error){window.kittyWarn((error as Error).message)}
 }
-if (!portable) {
+if (!portable || adFreeEdition) {
   void readShare()
   window.addEventListener('hashchange',readShare)
 }

@@ -1,9 +1,21 @@
-import { publicPost } from './links'
+import { socialPost } from './social'
+import { driveFile, dropboxFile } from './drive'
+import {videoEdition} from './build'
+
+function recognizable(link:string){
+  try{
+    const url=new URL(link)
+    return socialPost(url)?.url || (driveFile(url) || (videoEdition && dropboxFile(url)) ? link : undefined)
+  }catch{return}
+}
 
 export function extractLink(text: string) {
+  // Copying a rich-text message may include both the visible URL and
+  // its Markdown destination. Treat them as one link, not one long path.
+  text = text.replace(/\[(https?:\/\/[^\s\]]+)\]\(\1\)/gi, '$1')
   const links = (text.match(/https?:\/\/[^\s<>"'\u200b-\u200f\ufeff]+/ig) ?? [])
     .map(url => url.replace(/[,.!;)\]？！。…’”»]+$/, ''))
-  return links.find(link => publicPost(link)) ?? links[0] ?? ''
+  return links.find(recognizable) ?? links[0] ?? ''
 }
 
 // Prefer the explicit URL field. Android apps also put links in text or title.
@@ -14,7 +26,7 @@ function sharedLink(fields:string[],method?:string):Shared {
     let text = field.trim()
     for (let pass = 0; pass < 3 && text && text.length <= 16384; pass++) {
       const link = extractLink(text)
-      if (link) return {link:publicPost(link)?.url ?? link,method:method || ['shared_url','shared_text','shared_title'][index]}
+      if (link) return {link:recognizable(link) ?? link,method:method || ['shared_url','shared_text','shared_title'][index]}
       if (!/%[\da-f]{2}/i.test(text)) break
       text = text.replace(/(?:%[\da-f]{2})+/gi, chunk => {
         try { return decodeURIComponent(chunk) } catch { return chunk }
@@ -53,10 +65,10 @@ export async function incoming(): Promise<Shared | File | undefined> {
   if (/^[\da-f-]{36}$/.test(id)) {
     const key = new URL('inbox/' + id, document.baseURI)
     const item = await cache.match(key)
-    if (item) {
-      await cache.delete(key)
+    if (item && await cache.delete(key)) {
       const fileName = item.headers.get('X-KittyKat-File')
       if (fileName) {
+        if(videoEdition)throw Error('Share a video link to convert it.')
         const content = await item.blob()
         const name = decodeURIComponent(fileName)
         return new File([content], name, { type: content.type })

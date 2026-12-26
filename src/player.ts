@@ -33,7 +33,7 @@ function icon(button: HTMLButtonElement, name: keyof typeof paths, label: string
   button.title = label
 }
 
-export function videoPlayer(video: HTMLVideoElement, tool: HTMLElement, signal: AbortSignal) {
+export function videoPlayer(video: HTMLVideoElement, tool: HTMLElement, signal: AbortSignal, hasSound=true) {
   const frame = document.createElement('div')
   frame.className = 'cinema waiting'
   frame.setAttribute('role','group')
@@ -58,7 +58,9 @@ export function videoPlayer(video: HTMLVideoElement, tool: HTMLElement, signal: 
   seek.min = '0'
   seek.step = '0.01'
   seek.setAttribute('aria-label','Seek')
-  controls.append(play,time,seek,sound,full)
+  controls.append(play,time,seek)
+  if(hasSound)controls.append(sound)
+  controls.append(full)
   frame.append(video,controls)
   let timer = 0
   let wasFull = false

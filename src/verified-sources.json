@@ -1,0 +1,62 @@
+[
+  {
+    "platform": "Reddit",
+    "via": "FFX",
+    "scope": "Public photo posts",
+    "samples": [
+      {
+        "url": "https://www.reddit.com/r/astrophotography/comments/1fj0z12/",
+        "bytes": 425733
+      },
+      {
+        "url": "https://www.reddit.com/r/astrophotography/comments/1jyiin0/",
+        "bytes": 580705
+      }
+    ]
+  },
+  {
+    "platform": "LinkedIn",
+    "via": "FFX",
+    "scope": "Public photo posts",
+    "samples": [
+      {
+        "url": "https://www.linkedin.com/posts/european-space-agency_hubble-activity-6995306143900147712-x2KR",
+        "bytes": 80538
+      },
+      {
+        "url": "https://www.linkedin.com/posts/friends-of-nasa_nasa-esa-esaeuclid-activity-7199454858926579712-k21M",
+        "bytes": 83736
+      }
+    ]
+  },
+  {
+    "platform": "Bluesky",
+    "via": "FFX",
+    "scope": "Public photo posts",
+    "samples": [
+      {
+        "url": "https://bsky.app/profile/esa.int/post/3n4ugt6qah22q",
+        "bytes": 793150
+      },
+      {
+        "url": "https://bsky.app/profile/transport.esa.int/post/3n57d3xecyk2x",
+        "bytes": 447154
+      }
+    ]
+  },
+  {
+    "platform": "Wikimedia Commons",
+    "via": "Wikimedia",
+    "scope": "Original images",
+    "samples": [
+      {
+        "url": "https://commons.wikimedia.org/wiki/File:Example.jpg",
+        "bytes": 9022
+      },
+      {
+        "url": "https://commons.wikimedia.org/wiki/File:PNG_transparency_demonstration_1.png",
+        "bytes": 224566
+      }
+    ]
+  }
+]

@@ -8,7 +8,7 @@ dialog{
 dialog::backdrop{background:#23193642;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 dialog h3{font:var(--title);letter-spacing:-.4px;color:inherit;margin:0;overflow-wrap:anywhere}
 dialog p,dialog li{color:var(--quiet);margin:12px 0 0;overflow-wrap:anywhere}
-dialog button{
+dialog button,#signedShortcut a{
   display:inline-flex;align-items:center;justify-content:center;min-height:44px;
   margin-top:20px;padding:0 20px;font:var(--control);text-decoration:none;
   background:var(--lime);color:#211829;border-radius:14px;box-shadow:inset 0 2px #efff92,0 3px #859720
@@ -26,9 +26,11 @@ dialog :is(#skip,#consent){
 }
 dialog :is(#skip,#consent):hover{color:white;text-decoration:underline}
 #consent{margin:0;padding:0}
+#iosSetup h3{font-size:20px;margin-top:24px}
 #iosSetup summary{cursor:pointer;font:var(--control);margin:20px 0 0}
 #iosSetup ol{padding-left:20px}
 #copyPrefix{background:#48344b;color:#ffd5ef;margin-top:10px;box-shadow:none}
+#nativeInstall:not([hidden])~#finishSetup{background:#443b50;box-shadow:none;color:white}
 button,.options,.options [role=option]{-webkit-tap-highlight-color:transparent}
 .menu,.options,.options [role=option]{appearance:none;-webkit-appearance:none;user-select:none;-webkit-user-select:none}
 .menu:focus:not(:focus-visible),.options [role=option]:focus{outline:none}

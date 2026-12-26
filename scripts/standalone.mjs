@@ -1,10 +1,13 @@
+import {adFreeHTML} from './ad-free.mjs'
 // One local HTML file, including the full browser converter. No web service
 // or CORS exception is needed to load the app or open a file from disk.
 import {build} from 'vite'
 import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises'
 import {gzipSync} from 'node:zlib'
 
-const mode='standalone'
+const videos=process.argv.includes('--videos')
+const providers=videos || process.argv.includes('--providers')
+const mode=videos?'videos-standalone':providers?'providers-standalone':'standalone'
 // A file:// worker can have a different opaque origin from its parent.
 // Send the compressed bytes as a data URL and unpack inside the worker.
 // This avoids a fetch of a blob URL created by the parent tab.
@@ -84,5 +87,6 @@ const scripts=[
 ].join('\n')
 html=html.replace('<script type="module" src="/src/main.ts"></script>',()=>scripts)
 await mkdir('output',{recursive:true})
-await writeFile('output/KittyKit.html',html)
-console.log('Standalone KittyKit · output/KittyKit.html · '+(Buffer.byteLength(html)/1048576).toFixed(1)+' MiB')
+const destination=process.argv.includes('--default')?'output/KittyKit.html':videos?'output/KittyKit-Video.html':providers?'output/KittyKit-Providers.html':'output/KittyKit.html'
+await writeFile(destination,providers ? adFreeHTML(html,videos) : html)
+console.log('Standalone KittyKit · '+destination+' · '+(Buffer.byteLength(html)/1048576).toFixed(1)+' MiB')

@@ -1,11 +1,12 @@
-import type {Format} from './media'
+import {convert, converterURL, type Format} from './media'
 
-// Load the encoder only for the selected export or a file the browser can't play.
+// Keep the loader in the open tab across builds. The FFmpeg worker and WASM
+// are still started only when a preview or selected export needs conversion.
 export async function encode(file: File, target: Format | 'preview' | 'join', signal: AbortSignal,
   report: (label: string, percent?: number) => void, resolution?: number, audioFile?:File) {
   if (import.meta.env.MODE === 'design-kit') throw Error('Open the KittyKit app to convert video or audio.')
-  const {convert, converterURL} = await import('./media')
   signal.throwIfAborted()
+  report('Loading converter…')
   const wasm = await converterURL(signal)
   try {
     return await convert({file, resolution, audioFile}, target, wasm, signal, (pct, label) => {

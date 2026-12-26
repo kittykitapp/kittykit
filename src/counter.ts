@@ -1,6 +1,7 @@
+import {adFreeEdition, singleFile} from './build'
 import {track} from './analytics'
 // The counter has no access to the source link, media bytes or file names.
-const study = import.meta.env.MODE === 'trial' || import.meta.env.MODE === 'design-kit' || import.meta.env.MODE === 'standalone'
+const study = import.meta.env.MODE === 'trial' || import.meta.env.MODE === 'design-kit' || singleFile || adFreeEdition
 const total = document.getElementById('total')!
 let live: EventSource | undefined
 let latest = -1
@@ -17,7 +18,6 @@ function stop() {
   live = undefined
 }
 function listen() {
-  if (study) return
   if (document.hidden || !navigator.onLine) return stop()
   if (live || !('EventSource' in window)) return
   live = new EventSource('/api/count')
@@ -26,15 +26,17 @@ function listen() {
     if (live?.readyState === EventSource.CLOSED) stop()
   }
 }
-window.addEventListener('online',listen)
-window.addEventListener('offline',stop)
-window.addEventListener('pagehide',stop)
-window.addEventListener('pageshow',listen)
-document.addEventListener('visibilitychange',listen)
 if (study) {
   total.title = 'Links opened in this tab'
   report(0)
-} else listen()
+} else {
+  window.addEventListener('online',listen)
+  window.addEventListener('offline',stop)
+  window.addEventListener('pagehide',stop)
+  window.addEventListener('pageshow',listen)
+  document.addEventListener('visibilitychange',listen)
+  listen()
+}
 
 export function countLink() {
   if (study) return report(latest + 1)

@@ -41,3 +41,23 @@ export function filename(url: URL, type: string, disposition: string) {
     ({'application/x-zip-compressed':'zip','application/octet-stream':'bin'} as Record<string,string>)[type]
   return (name.slice(0,140) || 'KittyKit') + (inferred ? '.' + inferred : '')
 }
+
+export async function validate(file:File,signal:AbortSignal){
+  const kind=kindOf(file)
+  if(!file.size)throw Error('That file is empty.')
+  if(!['image','audio','video'].includes(kind))return
+  const player=document.createElement(kind==='image'?'img':kind==='audio'?'audio':'video')
+  signal.throwIfAborted()
+  const url=URL.createObjectURL(file)
+  try{
+    await new Promise<void>((resolve,reject)=>{
+      const fail=()=>reject(Error('That file won’t open. Try another link.'))
+      const ready=()=>{ signal.removeEventListener('abort', fail); resolve() }
+      signal.addEventListener('abort',fail,{once:true})
+      player.onerror=()=>{signal.removeEventListener('abort',fail);fail()}
+      if(player instanceof HTMLImageElement)player.onload=ready
+      else player.onloadedmetadata=ready
+      player.src=url
+    })
+  }finally{player.removeAttribute('src');URL.revokeObjectURL(url)}
+}

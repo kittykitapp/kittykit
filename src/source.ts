@@ -2,8 +2,10 @@ export const limit = 256 * 1024 * 1024
 export const tooLarge = 'That’s over my 256 MiB limit. Try a smaller file.'
 export type Report = (text: string) => void
 
-export async function request(url: URL, signal: AbortSignal, redirect: RequestRedirect = 'follow') {
+export async function request(url: URL, signal: AbortSignal, redirect: RequestRedirect = 'follow', body?: URLSearchParams | string) {
   const response = await fetch(url, {
+    method: body === undefined ? 'GET' : 'POST', body,
+    headers: typeof body === 'string' ? {'Content-Type':'application/json'} : undefined,
     signal, redirect, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store',
   }).catch(() => {
     signal.throwIfAborted()
@@ -30,12 +32,18 @@ export async function read(source: Source, signal: AbortSignal, cap: number, mes
   }
   let received = 0
   let last = -1
+  let lastReport = 0
   const stream = body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
     transform(chunk, controller) {
       received += chunk.byteLength
       if (received > cap) throw Error(message)
       const percent = size > 0 ? Math.min(99, Math.floor(received / size * 100)) : 0
-      if (percent !== last && report) report(percent ? 'Fetching your file… ' + percent + '%' : 'Fetching your file…')
+      // Active chunked transfers can have no Content-Length. Keep the
+      // progress watchdog alive even while the displayed percent is unchanged.
+      if (report && (percent !== last || performance.now()-lastReport >= 3000)) {
+        lastReport = performance.now()
+        report(percent ? 'Fetching your file… ' + percent + '%' : 'Fetching your file…')
+      }
       last = percent
       controller.enqueue(chunk)
     },

@@ -65,19 +65,21 @@ export function fromLookup(lookup: Lookup, data: string) {
   return files.list()
 }
 
-export function discover(html: string, source: URL, jsonOnly = false): Candidate[] {
+export function discover(html: string, source: URL, jsonOnly = false, videoOnly = false): Candidate[] {
   const files = collect(source)
   const template = document.createElement('template')
   if (!jsonOnly) template.innerHTML = html
   const root = template.content
   const base = address(root.querySelector('base[href]')?.getAttribute('href'), source, source) ?? source
-  for (const item of root.querySelectorAll('video[src], audio[src], video > source[src], audio > source[src], a[download][href]')) {
+  const selectors=videoOnly?'video[src], video > source[src]':'video[src], audio[src], video > source[src], audio > source[src], a[download][href]'
+  for (const item of root.querySelectorAll(selectors)) {
     if (!/text\/html/i.test(item.getAttribute('type') || '')) {
       files.add(item.getAttribute(item.localName === 'a' ? 'href' : 'src'), base)
     }
   }
   for (const meta of root.querySelectorAll('meta[content]')) {
     const key = meta.getAttribute('property') || meta.getAttribute('name') || ''
+    if(videoOnly && /^og:audio/i.test(key))continue
     if (/^(og:(video|audio)(:url|:secure_url)?|twitter:player:stream)$/i.test(key)) {
       files.add(meta.getAttribute('content'), base)
     }
@@ -91,7 +93,8 @@ export function discover(html: string, source: URL, jsonOnly = false): Candidate
       const obj = pending.pop()
       if (!obj || typeof obj !== 'object') continue
       const types = [obj['@type']].flat()
-      if (types.some(t => typeof t === 'string' && /^(?:https?:\/\/schema\.org\/)?(Video|Audio|Media)Object$/i.test(t))) {
+      const allowed=videoOnly?/^(?:https?:\/\/schema\.org\/)?VideoObject$/i:/^(?:https?:\/\/schema\.org\/)?(Video|Audio|Media)Object$/i
+      if (types.some(t => typeof t === 'string' && allowed.test(t))) {
         for (const value of [obj.contentUrl].flat()) files.add(value, base)
       }
       for (const value of Object.values(obj)) {
@@ -103,7 +106,7 @@ export function discover(html: string, source: URL, jsonOnly = false): Candidate
   if (jsonOnly) structured(html)
   for (const item of root.querySelectorAll('script[type="application/ld+json" i]')) structured(item.textContent || '')
   // Plain links are weaker signals than sources declared by a player or publisher.
-  if (!files.list().length) {
+  if (!videoOnly && !files.list().length) {
     for (const item of root.querySelectorAll('a[href], link[rel="enclosure"][href]')) {
       const href = item.getAttribute('href')!
       if (/\.(mp[34]|m4[av]|web[mp]|m3u8|wav|flac|ogg|mov|mkv|aac|jpe?g|avif|png|gif|pdf|zip|epub|docx?|xlsx?|pptx?|txt|csv)(?:[?#]|$)/i.test(href)) {
