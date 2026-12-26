@@ -164,7 +164,7 @@ field.oninput=event=>{
   field.dataset.entry='manual'
   // Some mobile keyboards expose only the input event.
   if(event.inputType==='insertFromPaste' && !field.readOnly && field.value.trim()){
-    submitPaste(field.value)
+    submitPaste(event.data || field.value)
     return
   }
   clearFeedback()
@@ -173,8 +173,8 @@ field.oninput=event=>{
 }
 function submitPaste(text,method='paste'){
   const raw=text.trim()
-  // Leave a bare URL byte-for-byte intact, including signed query punctuation.
-  field.value=/^https?:\/\/\S+$/i.test(raw) ? raw : extractLink(raw) || raw
+  // Parse before the single-line input can swallow line breaks in a caption.
+  field.value=extractLink(raw) || raw
   field.dataset.entry=method
   if(videoEdition && !reduced.matches){
     const r=$('#file').getBoundingClientRect()
@@ -183,7 +183,7 @@ function submitPaste(text,method='paste'){
   form.requestSubmit()
 }
 field.onpaste = event=>{
-  const text=event.clipboardData?.getData('text/plain')
+  const text=event.clipboardData?.getData('text/plain') || event.clipboardData?.getData('text/uri-list')?.replace(/^#.*$/gm,'')
   if(!text?.trim() || field.readOnly)return
   event.preventDefault()
   if(videoEdition)return submitPaste(text)
@@ -374,7 +374,7 @@ form.onsubmit=async e=>{
   clearFeedback()
   clearTimeout(timer)
   $('.reaction').textContent=''
-  const value=field.value.trim()
+  const value=extractLink(field.value) || field.value.trim()
   begin(field.dataset.entry||'manual',value||'invalid')
   track('link_submit')
   if(!value)return warn('Psst… paste a link first.')
@@ -388,7 +388,6 @@ form.onsubmit=async e=>{
   if(!/^https?:\/\/[^/\s]/i.test(value)||/[\s\\]/.test(value)||(!url.hostname.includes('.') && !url.hostname.includes(':') && url.hostname!=='localhost')){
     return warn('Is that the whole link? Try copying it again.')
   }
-  field.value=''
   delete field.dataset.entry
   return openLink(url.href,()=>{
     if(videoEdition || reduced.matches || innerHeight<560)return

@@ -2,56 +2,82 @@ import { socialPost } from './social'
 import { driveFile, dropboxFile } from './drive'
 import {videoEdition} from './build'
 
-function recognizable(link:string){
+type Shared = {link:string, method:string}
+const keys = ['url','text','title']
+const filePath = /\.(mp4|mov|webm|mp3|wav|m4a|ogg|aac|flac|png|jpe?g|gif|webp|avif|bmp|pdf|zip|csv|tsv|txt|json|md|markdown|docx|xlsx|pptx)$/i
+
+function priority(link:string){
   try{
     const url=new URL(link)
-    return socialPost(url)?.url || (driveFile(url) || (videoEdition && dropboxFile(url)) ? link : undefined)
-  }catch{return}
+    if(url.protocol!=='https:' && (videoEdition || url.protocol!=='http:'))return 0
+    if(url.username || url.password || !url.hostname.includes('.') && !url.hostname.includes(':') && url.hostname!=='localhost')return 0
+    if(socialPost(url) || driveFile(url) || (videoEdition && dropboxFile(url)))return 3
+    return filePath.test(url.pathname)?2:1
+  }catch{return 0}
 }
 
-function usable(value:string){
-  try{
-    const url=new URL(value)
-    return (url.protocol==='https:' || (!videoEdition && url.protocol==='http:')) && !url.username && !url.password
-  }catch{return false}
+// Remove message delimiters, keeping balanced parentheses in filenames and
+// punctuation in signatures. Only decode an outer wrapper, never a URL's query.
+function unwrap(value:string){
+  // Count pairs just once, even if a message contains many closing brackets.
+  const excess=new Map(['()', '[]', '{}'].map(([open,close])=>[close,value.split(close).length-value.split(open).length]))
+  let link=value.replace(/[.,;:!?！？。，…’”»）】》」\p{Extended_Pictographic}\uFE0F\u200D]+$/gu,'')
+  while(link){
+    const close=link.slice(-1)
+    const count=excess.get(close) || 0
+    if(count<=0)break
+    excess.set(close,count-1)
+    link=link.slice(0,-1).replace(/[’”»）】》」]+$/u,'')
+  }
+  return link
 }
 
-export function extractLink(text: string) {
-  // Copying a rich-text message may include both the visible URL and
-  // its Markdown destination. Treat them as one link, not one long path.
-  text = text.replace(/\[(https?:\/\/[^\s\]]+)\]\(\1\)/gi, '$1')
-  const links = (text.match(/https?:\/\/[^\s<>"'\u200b-\u200f\ufeff]+/ig) ?? [])
-    .map(value => {
-      let link=value.replace(/[,.!;？！。…’”»）】]+$/,'')
-      // Keep balanced punctuation in file paths, strip only enclosing brackets.
-      for(const [open,close] of [['(',')'],['[',']']]){
-        const excess=link.split(close).length-link.split(open).length
-        if(excess>0 && link.endsWith(close))link=link.slice(0,-Math.min(excess,link.match(/[)\]]+$/)![0].length))
+function bestLink(fields:string[],method?:string):Shared|undefined {
+  let best:Shared|undefined,score=0
+  for(const [index,field] of fields.entries()){
+    let text=field.trim()
+    if(text.length>65536)continue
+    for(let pass=0;pass<3 && text;pass++){
+      // Rich text can put the same address in both halves of a Markdown link.
+      text=text.replace(/\[(https?:\/\/[^\s\]]+)\]\(\1\)/gi,'$1')
+        .replace(/[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g,' ').trim()
+      const matches=text.matchAll(/(?:https?:\/\/|www\.|(?:youtu\.be|youtube\.com|instagram\.com|tiktok\.com)\/)[^\s<>"'`\\]+/gi)
+      let found=false
+      for(const match of matches){
+        const raw=match[0]
+        const bare=!/^https?:/i.test(raw)
+        if(bare && match.index && /[\w@.\/:]/.test(text[match.index-1]))continue
+        const value=bare?'https://'+raw:raw
+        const cleaned=unwrap(value)
+        // A complete address can end in a literal ! or other signed character.
+        // For a post permalink, remove punctuation if needed to identify its ID.
+        const exact=raw===text
+        const link=exact && (value===cleaned || priority(cleaned)!==3) ? value : cleaned
+        const rank=priority(link)
+        if(!rank)continue
+        found=true
+        if(rank>score){
+          best={link,method:method || 'shared_'+keys[index]}
+          score=rank
+        }
+        if(rank===3 || (exact && index===0 && rank===2))return best
       }
-      return link
-    })
-    .filter(usable)
-  const direct=links.find(link=>/\.(mp4|mov|webm|mp3|wav|m4a|flac|png|jpe?g|gif|webp|avif|pdf|zip|csv|tsv|txt|json|md|markdown|docx|xlsx|pptx)$/i.test(new URL(link).pathname))
-  return links.find(recognizable) ?? direct ?? links[0] ?? ''
-}
-
-// Prefer the explicit URL field. Android apps also put links in text or title.
-// Decode only wrapped shares. Decoding an extracted URL can break signed links.
-type Shared = {link:string, method:string}
-function sharedLink(fields:string[],method?:string):Shared {
-  for (const [index,field] of fields.entries()) {
-    let text = field.trim()
-    for (let pass = 0; pass < 3 && text && text.length <= 16384; pass++) {
-      // An explicit URL can contain punctuation that belongs to a signed query.
-      const exact=(index===0) && /^https?:\/\/[^\s<>"\u200b-\u200f]+$/i.test(text)
-      const link=exact && usable(text) ? text : extractLink(text)
-      if (link) return {link:recognizable(link) ?? link,method:method || ['shared_url','shared_text','shared_title'][index]}
-      if (!/%[\da-f]{2}/i.test(text)) break
-      text = text.replace(/(?:%[\da-f]{2})+/gi, chunk => {
-        try { return decodeURIComponent(chunk) } catch { return chunk }
+      if(found || !/%[\da-f]{2}/i.test(text))break
+      text=text.replace(/(?:%[\da-f]{2})+/gi,chunk=>{
+        try{return decodeURIComponent(chunk)}catch{return chunk}
       })
     }
   }
+  return best
+}
+
+export function extractLink(text:string){
+  return bestLink([text])?.link || ''
+}
+
+function sharedLink(fields:string[],method?:string):Shared {
+  const selected=bestLink(fields,method)
+  if(selected)return selected
   throw Error('No link in that share. Copy the link from the app and paste it here.')
 }
 
@@ -59,7 +85,6 @@ function sharedLink(fields:string[],method?:string):Shared {
 export function shortcutInput(): Shared | undefined {
   const page = new URL(location.href)
   const hash = new URLSearchParams(page.hash.slice(1))
-  const keys = ['url','text','title']
   const params = [hash,page.searchParams].find(p => keys.some(key=>p.has(key)))
   if (!params) return
   history.replaceState(null, '', page.pathname)

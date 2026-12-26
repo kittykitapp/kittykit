@@ -43,7 +43,7 @@ if(videoEdition){
     watchTotal((value,stale)=>{
       if(value!==undefined)report(value)
       else{
-        total.textContent=stale?'Kitty Stamps':'… links eaten'
+        total.textContent=stale?'Analytics':'… links eaten'
         total.hidden=false
       }
     })

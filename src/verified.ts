@@ -75,6 +75,13 @@ async function checkPlayback(file: File, signal: AbortSignal, retry: boolean, re
   player.preload='auto'
   player.muted=true
   if(player instanceof HTMLVideoElement)player.playsInline=true
+  if(retry){
+    // Some mobile WebKit decoders stop loading media detached from the page.
+    // Keep the second probe in the document without playing it or taking focus.
+    player.setAttribute('aria-hidden','true')
+    player.style.cssText='position:fixed;inset:0;width:1px;height:1px;opacity:0;pointer-events:none'
+    document.body.append(player)
+  }
   let poll=0
   const events=new AbortController()
   try{
@@ -130,6 +137,7 @@ async function checkPlayback(file: File, signal: AbortSignal, retry: boolean, re
     player.pause()
     player.removeAttribute('src')
     player.load()
+    player.remove()
     URL.revokeObjectURL(url)
   }
 }
@@ -204,6 +212,7 @@ export async function verifyResponse(source:Source,name:string,signal:AbortSigna
     throw Error('The host returned a page or an unsupported file.')
   }
   const data=await read(source,signal,fileLimit,tooLarge,report)
+  report.preview?.('complete')
   if(source.size && data.size!==source.size)throw Error(corrupt)
   const file=await checkedFile(data,source.type,name)
   if(expected && kindOf(file)!==expected)throw Error('The provider returned the wrong file type.')

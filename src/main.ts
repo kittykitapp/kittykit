@@ -1,3 +1,4 @@
+import './abort'
 import {adFreeEdition, singleFile, videoEdition} from './build'
 import './ui.js'
 import {clearAbandoned} from './scratch'
@@ -50,23 +51,25 @@ async function openAsset(link:string,signal:AbortSignal,progress:(s:string)=>voi
 setupProviders()
 const renderPage=videoEdition?setupPages():undefined
 if(videoEdition)void clearAbandoned()
-for(const brand of document.querySelectorAll<HTMLAnchorElement>('#home,.storyHead .brand')){
-  if(singleFile)brand.href=location.pathname
-  brand.onclick=event=>{
-    if(event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return
-    event.preventDefault()
-    const home=document.getElementById('entry')!
-    const editing=!home.hidden && !currentPage()
-    if(!editing){
-      history.replaceState(null,'',brand.href)
-      showEntry()
-      renderPage?.()
-    }
-    window.scrollTo(0,0)
-    const target=editing?home.querySelector('input')!:home.querySelector('form')!
-    target.focus({preventScroll:true})
+document.addEventListener('click',event=>{
+  const link=(event.target as Element).closest<HTMLAnchorElement>('#home,.storyHead .brand,[data-paste-link]')
+  if(!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return
+  event.preventDefault()
+  const home=document.getElementById('entry')!
+  const editing=!home.hidden && !currentPage()
+  if(!editing){
+    history.replaceState(null,'',singleFile?location.pathname:link.href)
+    showEntry()
+    renderPage?.()
   }
-}
+  window.scrollTo(0,0)
+  // Keep focus in the user gesture so mobile browsers can open the keyboard.
+  if(editing || link.hasAttribute('data-paste-link')){
+    const input=home.querySelector('input')!
+    input.focus({preventScroll:true})
+    if(input.value)input.select()
+  }else home.querySelector('form')!.focus({preventScroll:true})
+})
 const trial = import.meta.env.MODE === 'trial'
 if(videoEdition && !singleFile)setupAnalytics()
 if (!adFreeEdition) {

@@ -109,6 +109,7 @@ export function showEntry() {
   finish()
   panel.hidden = true
   entry.hidden = false
+  if(!openedLocally)entry.querySelector('input')!.value=''
   if(videoEdition)document.querySelector('#done span')!.textContent='Paste Another Link'
   pageView()
   document.title = 'KittyKit'
@@ -322,6 +323,9 @@ export async function openLink(link:string,chase?:()=>void|(()=>void)){
   if (!['https:','http:'].includes(url.protocol) || url.username || url.password) {
     throw Error('Share a public link without login details.')
   }
+  // Shares and keyboard submissions both put only the selected URL here.
+  // Keep it in memory for editing, never in page history or local storage.
+  entry.querySelector('input')!.value=url.href
   const post=publicPost(link)
   if (adFreeEdition || (!post && handlesLink(url))) {
     reset()

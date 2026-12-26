@@ -68,7 +68,7 @@ export async function checkPreviews({page:p,errors},origin,movie){
   await p.click('#closePrivacy')
   await p.click('#stats')
   await p.waitForSelector('.noLeaders')
-  assert.equal(await p.innerText('.noLeaders'),'Paste a Link ↗')
+  assert.equal(await p.innerText('.noLeaders'),'Paste a Link')
   assert.match(await p.innerText('.orbit'),/Links Opened/)
   assert.match(await p.innerText('.statsContent'),/20 active visitors[\s\S]+Canada/)
   await p.keyboard.press('Escape')
@@ -88,7 +88,16 @@ export async function checkPreviews({page:p,errors},origin,movie){
       assert.match(rel,/noreferrer/)
     }
   }
-  await p.click('#closePrivacy')
+  for(const [name,width] of [['privacy',320],['terms',375],['about',420],['analytics',900]]){
+    await p.setViewportSize({width,height:800})
+    await p.goto(origin+'/'+name)
+    await p.waitForSelector('.storyActions')
+    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name)
+    await p.click('.storyActions [data-paste-link]')
+    assert.equal(p.url(),origin+'/')
+    assert(await p.locator('#entry form input').evaluate(e=>e===document.activeElement))
+  }
+  await p.setViewportSize({width:390,height:844})
   async function open(key){
     await p.fill('form input','https://files.example.org/'+key)
     await p.click('#go')

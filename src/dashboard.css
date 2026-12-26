@@ -1,20 +1,3 @@
-.stamp{width:clamp(58px,16vw,76px);aspect-ratio:.94;display:grid;place-items:center;margin:0 auto 12px;rotate:-6deg;color:var(--paper);
-  background:radial-gradient(circle,currentColor 63%,transparent 67%) 0 0/12.5% 12.5%;position:relative;isolation:isolate}
-.stamp:before,.stamp:after{content:"";position:absolute;inset:6%;background:currentColor;z-index:-1}
-.stamp:after{inset:11%;border:1px dashed #29233488;border-radius:3px}
-.stamp svg{width:64%}
-.stamps li:nth-child(even) .stamp{rotate:6deg}
-.stamps li:not(.earned) .stamp{filter:grayscale(.68);opacity:.48}
-.stamps b,.stamps small{display:block;font-size:14px;color:white}
-.stamps small{font-size:12px;margin-top:4px;color:var(--quiet)}
-.stamps .earned small{color:var(--lime)}
-#total.newStamp:after{content:"";width:10px;height:10px;position:absolute;right:-1px;top:-2px;border-radius:50%;border:2px solid #2e2236;background:var(--pink)}
-#stampNotice{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-@media(prefers-reduced-motion:no-preference){
- .earned .stamp{animation:stampIt .32s ease-out}
- @keyframes stampIt{0%{scale:1.32;opacity:0}70%{scale:.93}100%{scale:1}}
-}
-
 body[data-page=analytics] .storyWrap{width:min(900px,100% - 40px);display:flex;flex-direction:column}
 body[data-page=analytics] .storyPage nav{order:2;justify-content:center;border:0;margin-top:22px}
 body[data-page=analytics] .storyPage article{padding:0}
@@ -67,18 +50,9 @@ body[data-page=analytics] .storyPage .storyHead{margin:0}
 .orbit svg{width:100%;height:100%;rotate:-90deg}
 .orbit strong{display:block;color:var(--ivory);font:700 32px/1.15 var(--ui);letter-spacing:-.04em}
 .orbit strong{max-width:138px;font-size:clamp(21px,3vw,30px);overflow-wrap:anywhere}
-.stampAlbum{width:min(440px,100% - 28px)}
-.stampAlbum .stamps{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:14px 6px;text-align:center;padding:0;margin:15px 0 8px}
-.stampAlbum button{width:100%}
-.stampProgress{display:flex;gap:4px}
-.stampProgress i{height:8px;width:16px;border-radius:5px;background:#ffffff24}
-.stampProgress .lit{background:#ff8acf}
-.stamps li:not(.earned) .stamp{filter:grayscale(.35);opacity:.72}
 @media(prefers-reduced-motion:no-preference){
  .rail i{animation:growRank .42s cubic-bezier(.2,.8,.2,1)}
  @keyframes growRank{from{transform:scaleX(0)}}
- .stamps li:hover .stamp{rotate:0deg;scale:1.05}
- .stamps .stamp{transition:rotate .2s,scale .2s}
 }
 @media(max-width:660px){
  body[data-page=analytics] .storyWrap{width:calc(100% - 24px)}
@@ -100,10 +74,8 @@ body[data-page=analytics] .storyPage .storyHead{margin:0}
  .ranks li{gap:7px;grid-template-columns:16px 29px minmax(70px,1.5fr) minmax(38px,.8fr) auto}
  .ranks b{font-size:13px}
  .ranks strong{font-size:14px}
- .stampProgress i{width:11px}
 }
 @media(max-width:374px){
  .ranks .rail{display:none}
  .ranks li{grid-template-columns:16px 29px 1fr auto}
- .stampAlbum .stamps{grid-template-columns:repeat(2,1fr)}
 }

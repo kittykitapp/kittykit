@@ -14,6 +14,10 @@ if(prototype) {
   await writeFile(root+'index.html',adFreeHTML(await readFile(root+'index.html','utf8'),videos,videos))
 }
 if(videos){
+  // Some share previews look up the conventional filenames without parsing the manifest.
+  for(const name of ['apple-touch-icon','apple-touch-icon-precomposed']){
+    await copyFile(join(root,'art/icon-180.png'),join(root,name+'.png'))
+  }
   // Only package signed workflows for the stable preview or a requested origin.
   // A release URL changes with each deployment, the installed Shortcut must not.
   const host=process.env.KITTYKIT_SHORTCUT_HOST || 'merged.kittykit-direct-trial.pages.dev'
@@ -39,7 +43,9 @@ if(videos){
     await writeFile(root+'index.html',shell)
   }
   for(const title of ['About','Privacy','Terms','Analytics']){
-    await writeFile(root+title.toLowerCase()+'.html',shell.replace('<title>KittyKit</title>',`<title>${title} · KittyKit</title>`))
+    await writeFile(root+title.toLowerCase()+'.html',shell
+      .replace('<title>KittyKit</title>',`<title>${title} · KittyKit</title>`)
+      .replace('property="og:url" content="https://kittykit.app/"',`property="og:url" content="https://kittykit.app/${title.toLowerCase()}"`))
   }
   const path=root+'manifest.webmanifest'
   const manifest=JSON.parse(await readFile(path,'utf8'))

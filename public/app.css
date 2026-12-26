@@ -45,7 +45,7 @@ button,.options,.options [role=option]{-webkit-tap-highlight-color:transparent}
 .menu,.options,.options [role=option]{appearance:none;-webkit-appearance:none;user-select:none;-webkit-user-select:none}
 .menu:focus:not(:focus-visible),.options [role=option]:focus{outline:none}
 #share{white-space:nowrap;min-height:44px}
-#pageRange input::selection{background:var(--pink);color:#211623}
+#shareBox input::selection,#pageRange input::selection{background:var(--pink);color:#211623}
 #pageRange div{display:flex;justify-content:flex-end;gap:12px}
 #pageRange button:first-child{background:#45364d;color:white;box-shadow:none}
 #rangeError{color:#ff9dd9}
@@ -61,6 +61,8 @@ button,.options,.options [role=option]{-webkit-tap-highlight-color:transparent}
   .printPreview table{width:100%;table-layout:fixed;overflow-wrap:anywhere}
   .printPreview tr{break-inside:avoid}
 }
+#shareTitle{display:flex;align-items:center;gap:13px}
+#shareTitle img{border-radius:15px}
 #share svg{margin-bottom:2px}
 #share.copied svg{display:none}
 #share.copied:before{content:"✓";font-size:18px}

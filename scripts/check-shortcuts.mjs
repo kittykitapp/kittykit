@@ -96,14 +96,30 @@ try{
   assert.equal(await ios.inputValue('#shortcutPrefix'),prefix)
   assert.equal(await ios.locator('#manualShortcut[open]').count(),0)
   await ios.click('#finishSetup')
-  for(const hash of ['#url='+encodeURIComponent(target),'#url='+target,'#text='+encodeURIComponent('See https://example.org and (https://assets.example.org/Shot(2).png).')]){
+  const plain=target.split('?')[0]
+  const caption='📌 Go to https://example.org or watch this\n「'+plain+'」。 Amazing!'
+  for(const [hash,expected] of [
+    ['#url='+encodeURIComponent(target),target],
+    ['#url='+target,target],
+    ['#text='+encodeURIComponent('Look at ('+target+').'),target],
+    ['#url='+encodeURIComponent(encodeURIComponent('Look '+plain)),plain],
+    ['#url='+encodeURIComponent(caption),plain],
+    ['#text='+encodeURIComponent('See https://example.org and ('+plain+').'),plain],
+    ['#title='+encodeURIComponent('See ['+plain+']('+plain+')'),plain],
+    ['#url='+encodeURIComponent('https://example.org')+'&text='+encodeURIComponent(caption),plain],
+  ]){
     await ios.goto(preview+'/?setup=ios'+hash)
     await ios.waitForSelector('#download[href]')
     assert.equal(ios.url(),preview+'/#/download')
+    assert.equal(await ios.inputValue('#entry form input'),expected)
     assert.equal(await ios.locator('dialog[open]').count(),0)
     await ios.click('#done')
     await ios.waitForURL(preview+'/')
   }
+  await ios.goto(preview+'/#text='+encodeURIComponent('Nothing here except a caption 😺'))
+  await ios.waitForSelector('#feedback.error')
+  assert.equal(await ios.inputValue('#entry form input'),'')
+  assert.equal(ios.url(),preview+'/')
   const ipad=await open(devices['Desktop Safari'],{platform:'MacIntel',touches:5,standalone:true},local+'/?setup=auto')
   await ipad.waitForSelector('#manualShortcut[open]')
   assert.equal(await ipad.inputValue('#shortcutPrefix'),local+'/#url=')
@@ -118,7 +134,7 @@ try{
   await android.evaluate(()=>navigator.serviceWorker.ready.then(()=>true))
   await android.reload()
   await android.waitForFunction(()=>!!navigator.serviceWorker.controller)
-  const fields=[{text:'See this (https://assets.example.org/Shot(2).png).'}, {url:target,text:'https://example.org'}, {title:encodeURIComponent('Look https://assets.example.org/Shot(2).png')}]
+  const fields=[{text:caption}, {url:'https://example.org',text:caption}, {text:'See this (https://assets.example.org/Shot(2).png).'}, {url:target,text:'https://example.org'}, {title:encodeURIComponent('Look https://assets.example.org/Shot(2).png')}]
   for(const share of fields){
     const id=await android.evaluate(async share=>{
       const data=new FormData()
@@ -130,6 +146,7 @@ try{
     await android.goto(local+'/?share='+id)
     await android.waitForSelector('#download[href]')
     assert.equal(android.url(),local+'/#/download')
+    assert.equal(await android.inputValue('#entry form input'),share.url===target?target:plain)
     assert.equal(await android.evaluate(async()=>(await (await caches.open('kittykat-inbox')).keys()).length),0)
     await android.click('#done')
     await android.waitForURL(local+'/')
@@ -171,14 +188,44 @@ try{
     assert.equal(await p.getAttribute('#bookmarkHome','href'),local+'/')
     await p.close()
   }
+  const desktop=await open()
+  for(const method of ['manual','paste','insertFromPaste','uri-list']){
+    await desktop.locator('#entry form input').evaluate((input,{method,caption,plain})=>{
+      if(method==='manual'){
+        input.value='Here is a link ('+plain+'). Enjoy!'
+        input.form.requestSubmit()
+      }else if(method==='insertFromPaste'){
+        input.value=caption
+        input.dispatchEvent(new InputEvent('input',{inputType:'insertFromPaste',data:caption}))
+      }else{
+        const clipboardData=new DataTransfer()
+        if(method==='uri-list')clipboardData.setData('text/uri-list','# https://example.org\r\n'+plain)
+        else clipboardData.setData('text/plain',caption)
+        input.dispatchEvent(new ClipboardEvent('paste',{clipboardData,cancelable:true}))
+      }
+    },{method,caption,plain})
+    await desktop.waitForSelector('#download[href]')
+    assert.equal(await desktop.inputValue('#entry form input'),plain)
+    await desktop.click('#done')
+    await desktop.waitForURL(local+'/')
+    assert.equal(await desktop.inputValue('#entry form input'),'')
+  }
+  await desktop.close()
+  console.log('Passed desktop captions, keyboard paste, URI lists and input cleanup.')
   const safari=await open(devices['Desktop Safari'],{platform:'MacIntel'})
-  assert.equal(await safari.innerText('#install'),'Add to Dock')
+  assert.equal(await safari.innerText('#install'),'Bookmark')
+  await safari.click('#install')
+  assert.match(await safari.innerText('#shortcut'),/Add to Dock/)
   const chrome=await open({},{install:'available'})
   await chrome.click('#install')
+  await chrome.waitForSelector('#bookmarkHelp')
+  assert.equal(await chrome.evaluate(()=>window.installCalled),undefined)
+  await chrome.click('#nativeInstall')
   assert(await chrome.evaluate(()=>window.installCalled))
   assert(await chrome.isHidden('#install'))
   const fallback=await open({},{install:'fail'})
   await fallback.click('#install')
+  await fallback.click('#nativeInstall')
   await fallback.waitForSelector('#bookmarkHelp')
   const pinned=await open(devices['Pixel 7'],{standalone:true})
   assert(await pinned.isHidden('#install'))

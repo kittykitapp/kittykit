@@ -101,12 +101,6 @@ export function providerFor(url:URL):Platform{
 }
 export function earned(ids:Stamp[]){
   for(const stamp_id of ids)track('stamp_earned',{stamp_id})
-  if(!ids.length)return
-  const total=document.getElementById('total')!
-  total.classList.add('newStamp')
-  total.title='Kitty Stamp earned · '+stamps[ids.at(-1)!][0]
-  const notice=document.getElementById('stampNotice')
-  if(notice)notice.textContent='Kitty Stamp earned · '+ids.map(id=>stamps[id][0]).join(', ')
 }
 export function begin(entry_method:string,link?:string) {
   if(!frame)return
@@ -200,6 +194,7 @@ function watchUI(){
     const el=(event.target as Element)?.closest('button,a')
     if(!el)return
     if(Object.hasOwn(clicks,el.id))track(clicks[el.id])
+    if(el.hasAttribute('data-paste-link'))track('another_link')
     if(el.closest('#signedShortcut'))track('shortcut_download')
     if(el instanceof HTMLAnchorElement && el.closest('footer')){
       const section=el.dataset.page || footer[el.hash]

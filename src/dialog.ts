@@ -92,12 +92,12 @@ export function setupShortcut(){
   el('bookmarkKeys').innerHTML='<kbd>'+(mac?'⌘':'Ctrl')+'</kbd> + <kbd>D</kbd>'
   let installed=false
   let prompt:Prompt|undefined
-  let useInstallAPI=!localFile && !apple && typeof nav.install==='function'
+  let useInstallAPI=!localFile && !apple && !phone && typeof nav.install==='function'
   const nativeReady=()=>!!prompt || useInstallAPI
   function refresh(){
     button.hidden=!apple && (installed || standalone.matches || !!nav.standalone)
-    const mode=apple || phone || nativeReady()?'shortcut':safari && !localFile?'dock':'bookmark'
-    label.textContent=mode==='shortcut'?'Add Shortcut':mode==='dock'?'Add to Dock':'Bookmark'
+    const mode=apple || phone?'shortcut':'bookmark'
+    label.textContent=mode==='shortcut'?'Add Shortcut':'Bookmark'
     icon.innerHTML=mode==='bookmark'?'<path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4Z"/>':plus
     button.dataset.mode=mode
     button.draggable=mode==='bookmark'
@@ -117,10 +117,10 @@ export function setupShortcut(){
       void appleSetup?.()
     }else if(phone){
       help('Share to KittyKit','In Chrome, tap ⋮ → Add to Home screen → Install. Open KittyKit once, then choose Share → KittyKit from another app. A simple bookmark won’t appear in Share.')
-    }else if(button.dataset.mode==='dock'){
-      help('Add to Dock','In Safari, choose File → Add to Dock, then click Add. You can also bookmark this page with ⌘D.')
     }else{
-      help('Bookmark KittyKit','Press these keys together, then choose the bookmarks toolbar as the folder.',true)
+      help('Bookmark KittyKit',safari && !localFile
+        ?'Press these keys to save a bookmark. For a Dock icon, choose File → Add to Dock in Safari.'
+        :'Press these keys together, then choose your bookmarks toolbar as the folder.',true)
     }
   }
   function added(){
@@ -143,6 +143,7 @@ export function setupShortcut(){
         await event.prompt()
         if((await event.userChoice).outcome!=='accepted'){
           track('shortcut_result',{action_result:'cancel'})
+          if(phone)showSetup()
           return
         }
       }else await nav.install!()
@@ -172,7 +173,8 @@ export function setupShortcut(){
     })
   }
   refresh()
-  button.onclick=native.onclick=install
+  button.onclick=()=>phone && prompt ? install() : showSetup()
+  native.onclick=install
   el('finishSetup').onclick=()=>dialog.close()
   const incoming=page.hash || ['share','url','text','title'].some(key=>page.searchParams.has(key))
   if(setupLink && !button.hidden && !incoming)showSetup()

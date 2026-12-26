@@ -11,7 +11,7 @@ export function publicPost(input: string): Post | undefined {
 
   if (['youtube.com', 'music.youtube.com', 'youtube-nocookie.com', 'youtu.be'].includes(host)) {
     const id = host === 'youtu.be' ? pathname.match(/^\/([\w-]+)\/?$/)?.[1]
-      : pathname === '/watch' ? searchParams.get('v')
+      : /^\/watch\/?$/.test(pathname) ? searchParams.get('v')
       : pathname.match(/^\/(?:shorts|embed|live)\/([\w-]+)\/?$/)?.[1]
     if (id && /^[\w-]{11}$/.test(id)) {
       return { platform: 'YouTube', url: 'https://www.youtube.com/watch?v=' + id, id }
@@ -19,7 +19,7 @@ export function publicPost(input: string): Post | undefined {
   }
   if (host === 'instagram.com' || host === 'instagr.am') {
     const post = pathname.match(/^\/(?:[\w.]+\/)?(reels?|p|tv)\/([\w-]{5,32})\/?$/)
-    const share = pathname.match(/^\/share\/(?:reel\/)?([\w-]{4,64})\/?$/)
+    const share = pathname.match(/^\/share\/(?:(?:reels?|p|tv)\/)?([\w-]{4,64})\/?$/)
     if (share) return { platform: 'Instagram', url: 'https://www.instagram.com' + pathname, id: share[1], short: true }
     if (post) {
       const kind = post[1] === 'reels' ? 'reel' : post[1]

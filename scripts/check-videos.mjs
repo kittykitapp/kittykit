@@ -110,8 +110,7 @@ async function checkSharedCounter(){
   const board='https://kittykit-225c0-default-rtdb.firebaseio.com/leaderboard/total.json*'
   await page.route(board,r=>r.abort(),{times:1})
   await page.goto(origin)
-  await page.getByRole('button',{name:'Kitty Stamps'}).waitFor()
-  await page.click('#stats')
+  await page.getByRole('button',{name:'Analytics',exact:true}).click()
   await page.click('.stale button')
   await page.waitForSelector('.orbit strong')
   assert.equal(await page.innerText('.orbit strong'),'3')
@@ -143,11 +142,13 @@ async function checkSharedCounter(){
   assert.equal(await page.locator('.ranks strong').first().getAttribute('title'),'2,600,000')
   await page.click('#closePrivacy')
   await page.click('#total')
-  assert.equal(await page.locator('.stamps .earned').count(),0)
+  await page.waitForSelector('.ranks')
+  assert.equal(page.url(),origin+'/analytics')
+  assert.equal(await page.locator('dialog[open]').count(),0)
   assert.deepEqual(writes,[])
   assert.deepEqual(errors,[])
   await page.close()
-  console.log('Passed shared paw count, recovery, opt-out and independent stamp progress.')
+  console.log('Passed shared paw count, recovery, opt-out and counter navigation.')
 }
 
 // Bright controls retain their ink color as the pointer and keyboard move.
@@ -210,9 +211,8 @@ try{
   await p.click('#share')
   assert.deepEqual(await p.evaluate(()=>window.shared),{title:'KittyKit',url:'https://kittykit.app/'})
   await p.click('.perch')
-  await p.click('#total')
-  assert.equal(await p.locator('.stamps .earned').count(),1)
-  await p.keyboard.press('Escape')
+  const progress=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('kittykit.activity.v1')).earned.length)
+  assert.equal(await progress(),1)
   await p.locator('#entry form input').evaluate(input=>{
     const clipboardData=new DataTransfer()
     clipboardData.setData('text/plain','Look! https://youtu.be/Abc12345678?si=privateParam')
@@ -242,7 +242,7 @@ try{
   await p.waitForSelector('#download[download$=".mp3"][href]',{timeout:30000})
   assert((await save()).length>500)
   await p.click('#done')
-  await p.click('#stats')
+  await p.click('#total')
   assert.equal(p.url(),origin+'/analytics')
   assert.doesNotMatch(await p.innerText('article'),/My activity|Kitty Stamps|sources|coverage|connections/i)
   await p.waitForSelector('.ranks')
@@ -252,9 +252,7 @@ try{
   assert.match(await p.innerText('.orbit'),/Links Opened/)
   assert.equal(await p.locator('[data-board]').count(),0)
   await p.keyboard.press('Escape')
-  await p.click('#total')
-  assert.equal(await p.locator('.stamps .earned').count(),4)
-  await p.keyboard.press('Escape')
+  assert.equal(await progress(),4)
   const count=calls.length
   await p.fill('form input','https://www.dailymotion.com/video/x12345')
   await p.click('#go')
@@ -284,6 +282,7 @@ try{
     'counter_recorded','open_error','format_open','format_select','export_ready','dashboard_view'])assert(match(name).length>0,name)
   assert.equal(match('consent_granted').length,1)
   assert.equal(match('stamp_earned').length,4)
+  assert.equal(match('counter_tap').length,1)
   assert.deepEqual(writes,[['domains','youtu_be'],['files','txt']])
   assert.deepEqual(match('local_open').map(f=>f.input_format),['txt'])
   assert.deepEqual(match('dashboard_view').map(f=>f.section),['domains'])
@@ -318,8 +317,7 @@ try{
   assert.doesNotMatch(await p.innerText('article'),/local files|TXT/i)
   assert.deepEqual(writes,[['domains','youtu_be'],['files','txt']])
   await p.keyboard.press('Escape')
-  await p.click('#total')
-  assert.equal(await p.locator('.earned').count(),4)
+  assert.equal(await progress(),4)
   assert.equal(calls.length,requests)
   assert.deepEqual(errors,[])
   await p.close()
@@ -342,6 +340,53 @@ try{
   console.log('Passed region-independent default, persistent opt-out, Global Privacy Control and Do Not Track.')
 }finally{await browser.close()}
 
+
+// Feed captions through the real routing and playback checks. Only the public
+// post URL can leave the page. Simulate an unavailable provider on both sites.
+async function checkPostShares(engine,b){
+  const {page,errors,writes}=await fixture(b,'en-US','gpc')
+  const requests=[]
+  if(engine===webkit)await page.addInitScript(()=>Object.defineProperty(AbortSignal,'any',{value:undefined,writable:true}))
+  await page.route(/^https:\/\/(?:save\.brianrianrehan\.com|backend1\.tioo\.eu\.org|apiku\.irengcloud\.com|clipdrop-ten-sage\.vercel\.app)\//,route=>route.abort())
+  await page.route('https://crrvvh33-hteeg.hf.space/**',route=>{
+    const url=new URL(route.request().url())
+    if(url.pathname==='/s')return route.fulfill({headers,contentType:'video/mp4',body:mp4})
+    const post=decodeURIComponent(url.pathname.slice('/ffx/'.length))
+    requests.push(post)
+    if(post.includes('instagram.com'))return route.abort()
+    return route.fulfill({headers,json:{ok:true,type:'video',links:[{kind:'video',url:url.origin+'/s?t=sample&sig=sample'}]}})
+  })
+  const permalink='https://www.instagram.com/p/Abc12345678/'
+  const cdn='https://scontent-iad6-1.cdninstagram.com/o1/v/preview.mp4'
+  await page.route('https://dowdstagram.com/api/embed**',route=>{
+    requests.push(new URL(route.request().url()).searchParams.get('url'))
+    return route.fulfill({headers,json:{success:true,id:'Abc12345678',type:'p',instagramUrl:permalink,media:[{type:'video',url:cdn}]}})
+  })
+  await page.route(cdn,route=>route.fulfill({headers,contentType:'video/mp4',body:mp4}))
+  const reel='https://www.instagram.com/reel/Abc12345678/?igsh=private'
+  const short='https://youtu.be/Abc12345678?si=private'
+  for(const [caption,link,expected] of [
+    ['Watch this! https://example.org\n🎞️ (“'+reel+'”).\u200b #creator',reel,permalink],
+    ['I found this 📺\n'+short+'\nvia https://example.org',short,'https://www.youtube.com/watch?v=Abc12345678'],
+  ]){
+    requests.length=0
+    await page.goto(origin+'/#url='+encodeURIComponent(caption))
+    await page.waitForSelector('#download[href],.unavailable')
+    assert.equal(await page.inputValue('#entry form input'),link)
+    assert.equal(await page.locator('.unavailable').count(),0,await page.innerText('#media'))
+    assert(requests.length && requests.every(url=>url===expected),JSON.stringify(requests))
+    assert.equal(page.url(),origin+'/#/download')
+    const bytes=await page.locator('#download').evaluate(async a=>Array.from(new Uint8Array(await (await fetch(a.href)).arrayBuffer())))
+    assert.deepEqual(Buffer.from(bytes),mp4)
+    await page.click('#done')
+    await page.waitForURL(origin+'/')
+  }
+  assert.deepEqual(errors,[])
+  assert.deepEqual(writes,[])
+  await page.close()
+  console.log('Passed Instagram and YouTube caption selection, provider fallback and MP4 bytes in '+engine.name())
+}
+
 for(const engine of [chromium,firefox,webkit]){
   const b=await engine.launch()
   try{
@@ -353,5 +398,6 @@ for(const engine of [chromium,firefox,webkit]){
     assert.equal(await page.innerText('#total'),'1 link eaten')
     assert.deepEqual(errors,[])
     console.log('Passed shared video preview in '+engine.name())
+    await checkPostShares(engine,b)
   }finally{await b.close()}
 }

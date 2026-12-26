@@ -5,10 +5,12 @@
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Share a link with KittyKit to preview, convert and save a copy.">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://kittykit.app/">
 <meta property="og:site_name" content="KittyKit">
 <meta property="og:title" content="KittyKit">
 <meta property="og:description" content="Share a link with KittyKit to preview, convert and save a copy.">
 <meta property="og:image" content="https://kittykit.app/art/kittykit-share.jpg">
+<meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1024">
 <meta property="og:image:height" content="1024">
 <meta property="og:image:alt" content="KittyKit’s striped cat with glowing lime eyes">
@@ -17,6 +19,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="art/icon-180.png">
 <link rel="icon" type="image/png" sizes="32x32" href="art/icon-32.png">
 <link rel="icon" type="image/png" sizes="48x48" href="art/icon-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="art/icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="preload" href="art/pounce.png" as="image">
 <link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/kit.css"><link rel="stylesheet" href="/app.css"></head>
@@ -134,7 +137,7 @@
   <button id="nativeInstall" hidden>Add Shortcut</button>
   <button id="finishSetup">Got It</button>
 </dialog>
-<dialog id="shareBox" aria-labelledby="shareTitle"><h3 tabindex="-1" autofocus id="shareTitle">Share Kitty</h3><p>Copy this address to share KittyKit.</p><input readonly aria-label="KittyKit address" value="https://kittykit.app/"> <button>Close</button></dialog>
+<dialog id="shareBox" aria-labelledby="shareTitle"><h3 tabindex="-1" autofocus id="shareTitle"><img src="art/icon-192.png" alt="" width="52" height="52">Share Kitty</h3><p>Copy this address to share KittyKit.</p><input readonly aria-label="KittyKit address" value="https://kittykit.app/"> <button>Close</button></dialog>
 <dialog id="choices" aria-labelledby="choiceTitle">
 <h3 tabindex="-1" autofocus id="choiceTitle"></h3><p></p><button class="menu" role="combobox" aria-label="File" id="pickSource"></button>
 <button id="fetchSource">Open</button>
