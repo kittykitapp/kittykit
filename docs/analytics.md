@@ -4,13 +4,13 @@
 
 The public **Analytics** page shows measured opens across browsers. **Domains** counts a link once when its file opens, including direct file links. Trying a backup, converting, playing and saving add no extra opens. The browser reduces a hostname such as `cdn.photos.example.co.uk` to `example.co.uk` with the public suffix list. IP addresses and hostnames without an ICANN suffix are excluded. Distinct short domains can rank separately.
 
-The app still counts a file opened from the picker or share sheet once under its input format. The dashboard only requests domain totals. Aggregate format counts remain readable through the database query. [Format detection](../src/input-format.ts) uses a fixed list, groups JPEG with JPG and puts unknown types under Other. The browser never sends file contents, names or arbitrary suffixes to the counter. The paw count and stamp progress stay on the device. The app no longer maintains daily personal charts.
+The app still counts a file opened from the picker or share sheet once under its input format. The dashboard only requests domain totals. Aggregate format counts remain readable through the database query. [Format detection](../src/input-format.ts) uses a fixed list, groups JPEG with JPG and puts unknown types under Other. The browser never sends file contents, names or arbitrary suffixes to the counter. The hosted paw counter and the Analytics chart use one shared Firebase result. Only stamp progress, including the personal count for Nine Lives, stays on this device. The app no longer maintains daily personal charts.
 
 ### Shared counters
 
 KittyKit and the Pages preview share the US Realtime Database in Firebase project `kittykit-225c0`. [The counter client](../src/leaderboard.ts) sends an atomic increment under `leaderboard/domains` or `leaderboard/files` with credentials and referrer omitted. Dots in a domain become underscores. A visitor who turns off analytics or sends GPC or DNT can read the public rankings without adding to them. Local development and standalone builds skip the database. Offline opens and failed writes are not replayed. Counts start when the integration ships.
 
-[Database rules](../database.rules.json) restrict writes to numeric increments of one per valid key. They deny deletion, arbitrary values and reads of the database root. Indexed queries return up to 50 top values per query. The chart labels the sum as a top 50 total when the query fills up. The page refreshes every 30 seconds while visible. These are approximate popularity rankings. Public clients can repeat increments or submit plausible domain keys. Check abuse and Spark usage before a large rollout.
+[Database rules](../database.rules.json) restrict writes to numeric increments of one per valid key. They deny deletion, arbitrary values and reads of the database root. Indexed queries return up to 50 top values per query. The chart labels the sum as a top 50 total when the query fills up. The paw and chart refresh together after domain writes, when the tab becomes visible, on reconnect and every 30 seconds while visible. A failed read keeps the last result or shows the stamp button if there is no result. These are approximate popularity rankings. Public clients can repeat increments or submit plausible domain keys. Check abuse and Spark usage before a large rollout.
 
 Run `npm run test:videos` to exercise a simulated database and SDK. To check the deployed rule set locally, start the Firebase Realtime Database emulator on loopback, then run `KITTY_EMULATOR_PORT=9000 node scripts/check-rankings.mjs` with its port and the built app. The test uses a fresh demo namespace. Keep the rules in sync with the format list.
 
@@ -24,7 +24,7 @@ With a numeric GA4 property ID in `GA4_PROPERTY_ID` and a short-lived access tok
 
 [The reporting script](../scripts/traffic.mjs) uses the [Google Analytics Data API](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runReport) for the hostname `kittykit.app`. It requests 30 calendar days ending yesterday, using UTC to choose the date strings. GA interprets dates in the property’s time zone. Public fields are the dates, active users, `link_ready` count and up to five country codes with at least ten active users each. An incomplete report fails the build. Publishing a new report requires a new build. The regular build and the standalone file skip the GA4 reporting API.
 
-The local paw counter stays independent. A snapshot includes only measured traffic and can lag. Visitors who turn off analytics can still earn stamps.
+The paw and leaderboard are independent of the GA4 snapshot. A snapshot includes only measured traffic and can lag. Visitors who turn off analytics can still earn stamps.
 
 | Question | Measurement |
 | --- | --- |

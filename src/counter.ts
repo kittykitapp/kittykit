@@ -1,6 +1,7 @@
 import {adFreeEdition, singleFile, videoEdition} from './build'
 import {record,type Platform} from './activity'
 import {track,earned} from './analytics'
+import {boardEnabled,watchDomains} from './leaderboard'
 // The counter has no access to the source link, media bytes or file names.
 const study = import.meta.env.MODE === 'trial' || import.meta.env.MODE === 'design-kit' || singleFile || adFreeEdition
 const total = document.getElementById('total')!
@@ -14,8 +15,9 @@ function localCount(){
 }
 let live: EventSource | undefined
 let latest = -1
+let personal=0
 function report(value: unknown) {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value < latest) return
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value===latest || (!boardEnabled && value < latest)) return
   if (latest<0)track('counter_view',{link_total:value})
   total.dataset.count=String(value)
   latest = value
@@ -36,9 +38,19 @@ function listen() {
   }
 }
 if(videoEdition){
-  total.title='Your links eaten · Kitty Stamps'
-  report(localCount())
-  window.addEventListener('storage',event=>{if(event.key===localKey)report(localCount())})
+  personal=localCount()
+  if(boardEnabled){
+    watchDomains((stats,stale)=>{
+      if(stats)report(stats.total)
+      else{
+        total.textContent=stale?'Kitty Stamps':'… links eaten'
+        total.hidden=false
+      }
+    })
+  }else{
+    report(personal)
+    window.addEventListener('storage',event=>{if(event.key===localKey)report(localCount())})
+  }
 } else if (study) {
   total.title = 'Links opened in this tab'
   report(0)
@@ -53,10 +65,11 @@ if(videoEdition){
 
 export function countLink(site?:Platform) {
   if(videoEdition){
-    report(Math.max(latest,localCount())+1)
+    personal=Math.max(personal,localCount())+1
+    if(!boardEnabled)report(personal)
     track('counter_recorded')
-    earned(record('open',site,latest))
-    try{localStorage.setItem(localKey,String(latest))}catch{/* Keep the in-memory total. */}
+    earned(record('open',site,personal))
+    try{localStorage.setItem(localKey,String(personal))}catch{/* Keep the in-memory total. */}
     return
   }
   if (study) return report(latest + 1)

@@ -28,7 +28,10 @@ function increment(board:Board,key:string){
     if(!response.ok)throw Error('Counter unavailable')
   }).catch(()=>track('counter_error',{section:board,reason:'network'}))
   pending.set(board,request)
-  void request.finally(()=>{if(pending.get(board)===request)pending.delete(board)})
+  void request.finally(()=>{
+    if(pending.get(board)===request)pending.delete(board)
+    if(board==='domains')void refreshDomains()
+  })
 }
 export function recordDomain(url:URL){
   if(!boardEnabled || !analyticsEnabled())return
@@ -42,7 +45,7 @@ export function recordLocal(file:File){
   if(boardEnabled)increment('files',input_format)
 }
 
-export async function readBoard(board:Board,signal:AbortSignal):Promise<Row[]>{
+async function readBoard(board:Board,signal:AbortSignal):Promise<Row[]>{
   await pending.get(board)
   signal.throwIfAborted()
   const query=new URLSearchParams({orderBy:'"$value"',limitToLast:'50'})
@@ -64,4 +67,44 @@ export async function readBoard(board:Board,signal:AbortSignal):Promise<Row[]>{
     }
   }
   return rows.sort((a,b)=>b.value-a.value || a.label.localeCompare(b.label))
+}
+
+// One visible-tab poll feeds both the paw button and the leaderboard. Never
+// estimate this total from personal stamp progress or an unconfirmed write.
+export type DomainStats={rows:Row[],total:number}
+type Listener=(stats:DomainStats|undefined,stale:boolean)=>void
+const listeners=new Set<Listener>()
+let stats:DomainStats|undefined
+let stale=false
+let request:AbortController|undefined
+let timer:number|undefined
+
+export async function refreshDomains(){
+  request?.abort()
+  window.clearTimeout(timer)
+  if(!boardEnabled || document.hidden)return
+  const job=request=new AbortController()
+  try{
+    const rows=await readBoard('domains',job.signal)
+    if(job.signal.aborted)return
+    stats={rows,total:rows.reduce((sum,row)=>sum+row.value,0)}
+    stale=false
+  }catch{
+    if(job.signal.aborted)return
+    stale=true
+  }
+  timer=window.setTimeout(refreshDomains,30000)
+  for(const listener of listeners)listener(stats,stale)
+}
+
+export function watchDomains(listener:Listener,signal?:AbortSignal){
+  if(!boardEnabled || signal?.aborted)return
+  if(!listeners.size){
+    document.addEventListener('visibilitychange',refreshDomains)
+    window.addEventListener('online',refreshDomains)
+    void refreshDomains()
+  }
+  listeners.add(listener)
+  signal?.addEventListener('abort',()=>listeners.delete(listener),{once:true})
+  listener(stats,stale)
 }

@@ -88,7 +88,7 @@ function privacy(){
     <p>When you tap + to open a file, KittyKit reads it on your device. It doesn’t upload it to a source. Shared files can wait in the browser’s local inbox until you open them.</p>
     <p>For links, your browser reads the file to build a preview. It can receive the whole file before you tap Download. Conversions run here, and KittyKit uses temporary browser storage for larger files. Closing the preview clears the working copy. An interrupted session can leave temporary files until the next visit or until you clear site data. Files you save stay wherever you put them.</p>
     ${singleFile?'':`<p>Kitty checks for subtitles inside the file. If you choose Transcribe, your browser downloads a speech model from ${out('Hugging Face','huggingface.co/privacy')} and may cache it for next time. The model host can see your IP address. Your audio and transcript stay on your device.</p>`}
-    <p>This browser keeps your links eaten count and your progress toward Kitty Stamps. It doesn’t keep a list of links. Clearing site data removes your local counts, preferences and offline app files.</p>
+    <p>This browser keeps a personal link count for Kitty Stamps. On the website, the paw shows the same shared total as Analytics. It doesn’t keep a list of links. Clearing site data removes your local counts, preferences and offline app files.</p>
     <div id="cookiePlace"></div>
     ${singleFile?'':`<h2>Hosting</h2><p>${out('Cloudflare','www.cloudflare.com/privacypolicy/')} serves the website and can receive standard request data, including your IP address. KittyKit doesn’t run a server that stores your downloads.</p>`}
     </div>`

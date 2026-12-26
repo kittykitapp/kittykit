@@ -31,6 +31,11 @@ async function open(options={},settings={},address=local){
   },settings)
   await p.route('https://**/*',async route=>{
     const u=new URL(route.request().url())
+    if(u.hostname==='kittykit-225c0-default-rtdb.firebaseio.com'){
+      assert.equal(route.request().method(),'GET')
+      assert.equal(u.pathname,'/leaderboard/domains.json')
+      return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{example_org:3}})
+    }
     if(u.origin===preview){
       if(u.pathname.startsWith('/shortcuts/')){
         assert.equal(u.pathname,'/shortcuts/merged.kittykit-direct-trial.pages.dev/Send-to-KittyKit.shortcut')

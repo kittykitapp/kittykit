@@ -1,6 +1,6 @@
 import {activity,stamps,type Stamp} from './activity'
 import {track} from './analytics'
-import {boardEnabled,readBoard,type Row} from './leaderboard'
+import {boardEnabled,watchDomains,refreshDomains,type DomainStats,type Row} from './leaderboard'
 import styles from './dashboard.css?inline'
 
 const designs:Record<Stamp,[string,string]>={
@@ -51,6 +51,8 @@ export function setupDashboard(){
   notice.setAttribute('role','status')
   document.body.append(notice)
   const total=document.getElementById('total')!
+  const title=boardEnabled?'Global links eaten · Kitty Stamps':'Your links eaten · Kitty Stamps'
+  total.title=title
   const album=document.createElement('dialog')
   album.className='stampAlbum'
   album.setAttribute('aria-labelledby','stampTitle')
@@ -58,7 +60,7 @@ export function setupDashboard(){
   total.onclick=()=>{
     track('counter_tap')
     total.classList.remove('newStamp')
-    total.title='Your links eaten · Kitty Stamps'
+    total.title=title
     album.innerHTML=stampPanel()+'<button>Done</button>'
     album.querySelector('button')!.onclick=()=>album.close()
     album.showModal()
@@ -82,8 +84,7 @@ function leaders(rows:Row[]){
     (items.length>6?`<details class="moreRows"><summary><span>Show all ${items.length}</span><span>Show less</span></summary><ol class="ranks">${items.slice(6).join('')}</ol></details>`:'')
 }
 
-function ring(rows:Row[]){
-  const total=sum(rows)
+function ring({rows,total}:DomainStats){
   let offset=0
   const slices=rows.slice(0,5)
   if(rows.length>5)slices.push({label:'Remaining',value:sum(rows.slice(5))})
@@ -101,12 +102,13 @@ function ring(rows:Row[]){
     <div><strong>${num(total)}</strong>Links Opened</div></div></div>`
 }
 
-function boardView(rows:Row[]){
+function boardView(stats:DomainStats){
+  const {rows}=stats
   const empty=`<div class="noLeaders"><img alt="" src="art/pad.svg">
     <a class="bright" href="./" data-return>Paste a Link ↗</a></div>`
   return `<div class="twin"><section>
     ${rows.length?`<div class="rankLabels"><span>Domain</span><span>Opens</span></div>${leaders(rows)}`:empty}
-    </section>${ring(rows)}</div>`
+    </section>${ring(stats)}</div>`
 }
 
 // The optional private build step delivers a separate, dated GA4 snapshot.
@@ -127,53 +129,37 @@ export function mountDashboard(article:HTMLElement,signal:AbortSignal){
     <div class="ranking" aria-live="polite"></div>${snapshot()}</div></div></div>`
   article.querySelector('.reportKitty')!.append(document.querySelector('.perch .fur')!.cloneNode())
   const content=article.querySelector<HTMLElement>('.ranking')!
-  let request:AbortController|undefined
-  let timer:number|undefined
-  let previous=''
-  function stop(){
-    request?.abort()
-    window.clearTimeout(timer)
-  }
-  async function update(){
-    stop()
-    if(!boardEnabled){
-      content.innerHTML='<p class="fine">This copy of KittyKit isn’t connected to the global leaderboard.</p>'
-      return
-    }
-    if(document.hidden || signal.aborted)return
-    const job=request=new AbortController()
-    if(!previous)content.innerHTML='<p class="fine loadingRanks">Counting paws…</p>'
-    try{
-      const rows=await readBoard('domains',job.signal)
-      if(job.signal.aborted)return
-      const data=JSON.stringify(rows)
-      if(data!==previous){
-        const expanded=content.querySelector('details')?.open
-        const focused=content.querySelector('summary:focus')
-        content.innerHTML=boardView(rows)
-        const more=content.querySelector('details')
-        if(more && expanded)more.open=true
-        if(focused)more?.querySelector('summary')?.focus({preventScroll:true})
-        previous=data
+  if(!boardEnabled){
+    content.innerHTML='<p class="fine">This copy of KittyKit isn’t connected to the global leaderboard.</p>'
+  }else{
+    let previous=''
+    content.innerHTML='<p class="fine loadingRanks">Counting paws…</p>'
+    content.onclick=e=>{if((e.target as Element).closest('.stale button'))void refreshDomains()}
+    watchDomains((stats,stale)=>{
+      if(stats){
+        const data=JSON.stringify(stats.rows)
+        if(data!==previous){
+          const expanded=content.querySelector('details')?.open
+          const focused=content.querySelector('summary:focus')
+          content.innerHTML=boardView(stats)
+          const more=content.querySelector('details')
+          if(more && expanded)more.open=true
+          if(focused)more?.querySelector('summary')?.focus({preventScroll:true})
+          previous=data
+        }
       }
-      content.querySelector('.stale')?.remove()
-    }catch{
-      if(job.signal.aborted)return
-      if(!previous)content.replaceChildren()
-      if(!content.querySelector('.stale'))content.insertAdjacentHTML('beforeend',
-        `<div class="stale fine">${previous?'Showing the last counts.':'Kitty couldn’t reach the leaderboard.'} <button>Try again</button></div>`)
-    }
-    timer=window.setTimeout(update,30000)
+      if(!stale)content.querySelector('.stale')?.remove()
+      else if(!content.querySelector('.stale')){
+        if(!stats)content.replaceChildren()
+        content.insertAdjacentHTML('beforeend',
+          `<div class="stale fine">${stats?'Showing the last counts.':'Kitty couldn’t reach the leaderboard.'} <button>Try again</button></div>`)
+      }
+    },signal)
   }
-  content.onclick=e=>{if((e.target as Element).closest('.stale button'))void update()}
-  document.addEventListener('visibilitychange',update,{signal})
-  window.addEventListener('online',update,{signal})
-  signal.addEventListener('abort',stop,{once:true})
   // The first navigation may precede analytics setup on a direct page load.
   queueMicrotask(()=>{
     if(signal.aborted)return
     track('dashboard_open')
     track('dashboard_view',{section:'domains'})
-    void update()
   })
 }

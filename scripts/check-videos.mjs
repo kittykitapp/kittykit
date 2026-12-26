@@ -84,7 +84,42 @@ async function fixture(browser,locale,privacy=false){
     errors.push('Unexpected '+u.hostname)
     return route.abort()
   })
-  return {page,calls,errors,writes}
+  return {page,calls,errors,writes,counts}
+}
+
+async function checkSharedCounter(){
+  const {page,counts,writes,errors}=await fixture(browser,'en-US','gpc')
+  await page.addInitScript(()=>localStorage.setItem('kittykit.linksEaten','1'))
+  counts.domains={example_org:2,example_com:1}
+  const board='https://kittykit-225c0-default-rtdb.firebaseio.com/leaderboard/domains.json*'
+  await page.route(board,r=>r.abort(),{times:1})
+  await page.goto(origin)
+  await page.getByRole('button',{name:'Kitty Stamps'}).waitFor()
+  await page.click('#stats')
+  await page.click('.stale button')
+  await page.waitForSelector('.orbit strong')
+  assert.equal(await page.innerText('.orbit strong'),'3')
+  await page.click('#closePrivacy')
+  assert.equal(await page.innerText('#total'),'3 links eaten')
+
+  // Subsequent reads update both views, even for a visitor who opted out.
+  counts.domains.example_org=12
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+  await page.waitForSelector('#total[data-count="13"]')
+  await page.click('#stats')
+  assert.equal(await page.innerText('.orbit strong'),'13')
+  await page.route(board,r=>r.abort(),{times:1})
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+  await page.waitForSelector('.stale')
+  assert.equal(await page.innerText('.orbit strong'),'13')
+  await page.click('#closePrivacy')
+  assert.equal(await page.innerText('#total'),'13 links eaten')
+  await page.click('#total')
+  assert.equal(await page.locator('.stamps .earned').count(),0)
+  assert.deepEqual(writes,[])
+  assert.deepEqual(errors,[])
+  await page.close()
+  console.log('Passed shared paw count, recovery, opt-out and independent stamp progress.')
 }
 
 // Bright controls retain their ink color as the pointer and keyboard move.
@@ -105,6 +140,7 @@ async function checkButton(page,selector){
 }
 
 try{
+  await checkSharedCounter()
   const privatePreview=await fixture(browser,'en-US','gpc')
   await checkPreviews(privatePreview,origin,mp4)
   assert.deepEqual(privatePreview.writes,[])
@@ -269,6 +305,7 @@ for(const engine of [chromium,firefox,webkit]){
     await page.goto(origin+'/#text='+encodeURIComponent('Watch https://video.example.com/clip.mp4'))
     await page.waitForSelector('#download[href]')
     assert.equal(new URL(page.url()).hash,'#/download')
+    await page.waitForSelector('#total[data-count="1"]',{state:'attached'})
     assert.equal(await page.innerText('#total'),'1 link eaten')
     assert.deepEqual(errors,[])
     console.log('Passed shared video preview in '+engine.name())

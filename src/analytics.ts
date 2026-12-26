@@ -222,7 +222,7 @@ export function setupAnalytics(){
   function initialView(){
     pageView()
     const counter=document.getElementById('total')
-    if(counter && !counter.hidden && !document.body.dataset.page)track('counter_view',{link_total:Number(counter.dataset.count)})
+    if(counter?.dataset.count!==undefined && !counter.hidden && !document.body.dataset.page)track('counter_view',{link_total:Number(counter.dataset.count)})
   }
   const enable=()=>{
     if(frame)return
