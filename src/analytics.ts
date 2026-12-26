@@ -15,7 +15,7 @@ function trafficSource(){
   // Classify the referring site in memory. Never forward raw referrers or campaign values.
   const page=new URL(location.href)
   if(page.searchParams.has('share'))return 'share_target'
-  if(/^#(url|text|title)=/.test(page.hash))return 'shortcut'
+  if(/^#(url|text|title|share64)=/.test(page.hash))return 'shortcut'
   const sources:Record<string,string>={
     'google.com':'google','bing.com':'bing','duckduckgo.com':'duckduckgo','youtube.com':'youtube',
     'instagram.com':'instagram','tiktok.com':'tiktok','reddit.com':'reddit','facebook.com':'facebook',
@@ -45,10 +45,10 @@ const events = new Set([
   'player_play','player_pause','player_finish','player_seek','player_mute','player_unmute','player_error',
   'player_fullscreen','player_exit_fullscreen','player_progress','reader_expand','reader_collapse',
   'reader_page','reader_zoom','reader_source','reader_preview','archive_search','share_tap','share_result','shortcut_tap','shortcut_prompt',
-  'shortcut_result','shortcut_instructions','shortcut_setup','shortcut_copy','app_installed',
+  'shortcut_result','shortcut_instructions','app_installed',
   'footer_open','dialog_close','cat_pet','cat_high_five','cat_chase','counter_view','counter_recorded',
   'shortcut_download','source_attempt','source_result','source_retry','transfer_result','backup_started','audio_retry',
-  'directory_open','frame_preview','dashboard_open','dashboard_view','stamp_earned','sample_tap','counter_error','counter_tap','consent_granted','app_error',
+  'directory_open','cover_preview','frame_preview','dashboard_open','dashboard_view','stamp_earned','sample_tap','counter_error','counter_tap','consent_granted','app_error',
 ])
 const allowed = {
   entry_method:['manual','paste','clipboard','sample','picker','shared_file','shared_url','shared_text','shared_title','shortcut','query'],
@@ -159,7 +159,7 @@ export function track(name:string,fields:Fields={}) {
   }
   if(name==='player_progress' && [25,50,75].includes(fields.progress_pct!))params.progress_pct=fields.progress_pct!
   if(!videoEdition && name.startsWith('counter_') && Number.isSafeInteger(fields.link_total) && fields.link_total!>=0)params.link_total=fields.link_total!
-  if(started && ['link_ready','open_error','open_cancel'].includes(name))params.speed_band=elapsed(started)
+  if(started && ['link_ready','open_error','open_cancel','cover_preview','frame_preview'].includes(name))params.speed_band=elapsed(started)
   const packet={event:name,params}
   if(!ready){if(queue.length<64)queue.push(packet);return}
   frame?.contentWindow?.postMessage(packet,location.origin)
@@ -187,7 +187,6 @@ export function finish(){
 function watchUI(){
   const clicks:Record<string,string>={
     share:'share_tap',install:'shortcut_tap',file:'file_tap',done:'another_link',
-    copyPrefix:'shortcut_copy',
   }
   const footer:Record<string,string>={'#terms':'terms','#privacy':'privacy','#about':'about'}
   document.addEventListener('click',event=>{
@@ -205,9 +204,6 @@ function watchUI(){
   document.querySelectorAll('dialog').forEach(el=>el.addEventListener('close',()=>track('dialog_close',{section:sections[el.id]||'notice'})))
   document.querySelector('form input')?.addEventListener('focus',()=>track('link_focus'))
   document.querySelector('form input')?.addEventListener('paste',()=>track('link_paste'))
-  document.getElementById('manualShortcut')?.addEventListener('toggle',e=>{
-    if((e.target as HTMLDetailsElement).open)track('shortcut_setup')
-  })
   window.addEventListener('appinstalled',()=>track('app_installed'))
   window.addEventListener('online',()=>track('app_online'))
   window.addEventListener('offline',()=>track('app_offline'))

@@ -52,7 +52,7 @@ The notice and **Privacy** share one preference. Revoking removes the frame, dis
 
 ## Event reference
 
-`screen_name` identifies home, download, about, privacy, analytics or terms. `frame_preview` means a real still was decoded. `preview_open` means the result was opened. `directory_open` counts expanded source groups. The + button records `file_tap` and a choice records `file_chosen`. A file received from the share sheet uses `shared_file`. Some setup events are specific to classic builds.
+`screen_name` identifies home, download, about, privacy, analytics or terms. `cover_preview` means a thumbnail appeared. `frame_preview` means an actual video frame was decoded. Both include the elapsed time band from submission. Neither increments Links Eaten. `preview_open` means the result was opened. `directory_open` counts expanded source groups. The + button records `file_tap` and a choice records `file_chosen`. A file received from the share sheet uses `shared_file`. Some setup events are specific to classic builds.
 
 | Interaction | Explicit events |
 | --- | --- |
@@ -61,10 +61,10 @@ The notice and **Privacy** share one preference. Revoking removes the frame, dis
 | Routing | `sample_tap`, `source_attempt`, `source_result`, `source_retry`, `backup_started`, `transfer_result`, `audio_retry` |
 | Stats and stamps | `dashboard_open`, `dashboard_view`, `stamp_earned` |
 | File choice | `source_prompt`, `source_select`, `source_cancel` |
-| Preview | `frame_preview`, `metadata_ready`, `preview_tap`, `preview_open`, `preview_close`, `preview_unavailable`, `another_link`, `details_open`, `details_close` |
+| Preview | `cover_preview`, `frame_preview`, `metadata_ready`, `preview_tap`, `preview_open`, `preview_close`, `preview_unavailable`, `another_link`, `details_open`, `details_close` |
 | Export | `format_open`, `format_select`, `export_ready`, `export_error`, `export_cancel`, `save_tap` |
 | Playback | `player_play`, `player_pause`, `player_finish`, `player_seek`, `player_mute`, `player_unmute`, `player_progress`, `player_fullscreen`, `player_exit_fullscreen`, `player_error` |
 | Documents | `reader_expand`, `reader_collapse`, `reader_page`, `reader_zoom`, `archive_search` |
-| App sharing and shortcuts | `share_tap`, `share_result`, `shortcut_tap`, `shortcut_prompt`, `shortcut_result`, `shortcut_instructions`, `shortcut_setup`, `shortcut_copy`, `shortcut_download`, `app_installed` |
+| App sharing and shortcuts | `share_tap`, `share_result`, `shortcut_tap`, `shortcut_prompt`, `shortcut_result`, `shortcut_instructions`, `shortcut_download`, `app_installed` |
 | Navigation and kitty | `footer_open`, `dialog_close`, `cat_pet`, `cat_high_five`, `cat_chase` |
 | Link total | `counter_view`, `counter_tap`, `counter_recorded`, `counter_error` |

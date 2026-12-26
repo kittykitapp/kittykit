@@ -69,6 +69,9 @@ function about(){
     <p>Share a post with KittyKit or paste a link. Kitty checks the available sources for a copy you can preview. Pick a format and save it when you’re ready. You can also open a file with + and convert it right in your browser.</p>
     <h2>Keep the creator in the picture</h2>
     <p>Save your own work and anything you have permission to download. When someone else’s work inspires you, keep their name and the original link with it. Before you use it in a project, check the license or ask the creator.</p>
+    <div class="makers"><h2>Meet the makers</h2>
+      <div>${out('Ameya Kulkarni','www.linkedin.com/in/ameya-kulkarni-/')}${out('Nirbhay Pherwani','www.linkedin.com/in/nirbhaypherwani/')}</div>
+    </div>
     <a class="bright" href="./" data-paste-link>Try KittyKit</a>
     </div>`
 }
@@ -77,7 +80,7 @@ function privacy(){
     <p>When you paste or share a link, KittyKit starts checking it right away. Use a public link you’re comfortable sharing with other services.</p>
     <div class="paper">
     <h2>How links are handled</h2>
-    <p>For a social post, your browser can send the public address or post ID to several sources at once. If they can’t find the file, a backup may get it too. Each service you reach can see your IP address and request details. It may log them or keep temporary copies under its own rules. For example, ${out('WebDownloader',services.WebDownloader)} describes operational records and file cleanup. ${out('ClipDrop',services.ClipDrop)} says it may cache results in memory for up to ten minutes. ${out('Domainee','domainee.dev/privacy')} collects request metadata.</p>
+    <p>For a social post, your browser can send the public address or post ID to several sources at once. If they can’t find the file, a backup may get it too. Your browser may also ask YouTube for a thumbnail using the video ID, or RapidCDN for an Instagram cover. Each service you reach can see your IP address and request details. It may log them or keep temporary copies under its own rules. For example, ${out('WebDownloader',services.WebDownloader)} describes operational records and file cleanup. ${out('ClipDrop',services.ClipDrop)} says it may cache results in memory for up to ten minutes. ${out('Domainee','domainee.dev/privacy')} collects request metadata.</p>
     <p>For a direct link, your browser asks the site for the file. It may also contact a media host named on that page. Google Drive and Dropbox sharing keys go to the storage provider. Keep private links and passwords out of KittyKit.</p>
     <h2>Sources by platform</h2>
     <p>Open a platform to see its policy and the sources KittyKit can try. Some sources publish only a project page or technical documentation. We link those where we couldn’t verify a separate policy.</p>
@@ -86,7 +89,7 @@ function privacy(){
     <p>${out('Redirect Check','www.redirectcheck.org/terms')} and ${out('Domainee','domainee.dev/privacy')} can expand short links. ${out('PLC Directory','plc.directory/')} helps locate a Bluesky account’s server. File hosts include the publisher, RapidCDN (d.rapidcdn.app), RapidCloud (d.rapidcloud.online), ${out('CloudFront','aws.amazon.com/privacy/')}, ${out('Dropbox','www.dropbox.com/privacy')} and ${out('Google Drive','policies.google.com/privacy')}. RapidCDN and RapidCloud are delivery addresses without public pages at those addresses.</p></details></div>
     <h2>What stays on your device</h2>
     <p>When you tap + to open a file, KittyKit reads it on your device. It doesn’t upload it to a source. Shared files can wait in the browser’s local inbox until you open them.</p>
-    <p>For links, your browser reads the file to build a preview. It can receive the whole file before you tap Download. Conversions run here, and KittyKit uses temporary browser storage for larger files. Closing the preview clears the working copy. An interrupted session can leave temporary files until the next visit or until you clear site data. Files you save stay wherever you put them.</p>
+    <p>The iPhone shortcut passes shared text and links to your browser in the part of the address after #. KittyKit removes it from the address bar and picks out one link. For links, your browser reads the file to build a preview. It can receive the whole file before you tap Download. Conversions run here, and KittyKit uses temporary browser storage for larger files. Closing the preview clears the working copy. An interrupted session can leave temporary files until the next visit or until you clear site data. Files you save stay wherever you put them.</p>
     ${singleFile?'':`<p>Kitty checks for subtitles inside the file. If you choose Transcribe, your browser downloads a speech model from ${out('Hugging Face','huggingface.co/privacy')} and may cache it for next time. The model host can see your IP address. Your audio and transcript stay on your device.</p>`}
     <p>This browser keeps a local count and progress for milestones like your first preview. On the website, the paw shows the same shared total as Analytics. It doesn’t keep a list of links. Clearing site data removes your local counts, preferences and offline app files.</p>
     <div id="cookiePlace"></div>
@@ -112,6 +115,9 @@ export function setupPages(){
   const style=document.createElement('style')
   style.textContent=css
   document.head.append(style)
+  const pinHeader=()=>document.body.classList.toggle('scrolled',window.scrollY>2)
+  window.addEventListener('scroll',pinHeader,{passive:true})
+  pinHeader()
   const app=document.querySelector<HTMLElement>('.study')!
   const tracking=document.getElementById('tracking')!
   const prefs=tracking.querySelector('p')!

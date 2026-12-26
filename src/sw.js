@@ -11,7 +11,7 @@ const local = ['127.0.0.1','localhost'].includes(self.location.hostname)
 self.addEventListener('install', event => {
   event.waitUntil((async()=>{
     const cache=await caches.open(version)
-    await cache.addAll([...cached].filter(url=>!optional(url)).map(url => new Request(url, { cache: 'reload' })))
+    await cache.addAll([...cached].filter(url=>!optional(url)).map(url => new Request(url, { cache: 'reload', priority: 'low' })))
     // A second local review tab should not keep the old home page active.
     if(local)await self.skipWaiting()
   })())

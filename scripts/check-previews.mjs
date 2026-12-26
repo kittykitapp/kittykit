@@ -65,6 +65,11 @@ export async function checkPreviews({page:p,errors},origin,movie){
   await p.goto(origin+'/about')
   assert.equal(await p.innerText('article h1').then(s=>s.replace(/\s+/g,' ')),'Save the spark.')
   assert.match(await p.innerText('article'),/permission to download/)
+  const makers=await p.locator('.makers a').evaluateAll(items=>items.map(a=>[a.textContent,a.href,a.target,a.rel]))
+  assert.deepEqual(makers,[
+    ['Ameya Kulkarni','https://www.linkedin.com/in/ameya-kulkarni-/','_blank','noopener noreferrer'],
+    ['Nirbhay Pherwani','https://www.linkedin.com/in/nirbhaypherwani/','_blank','noopener noreferrer'],
+  ])
   await p.click('#closePrivacy')
   await p.click('#stats')
   await p.waitForSelector('.noLeaders')
@@ -93,6 +98,9 @@ export async function checkPreviews({page:p,errors},origin,movie){
     await p.goto(origin+'/'+name)
     await p.waitForSelector('.storyActions')
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name)
+    await p.evaluate(()=>window.scrollTo(0,document.body.scrollHeight))
+    const top=await p.locator('.storyHead').evaluate(e=>e.getBoundingClientRect().top)
+    assert(Math.abs(top)<1 || await p.evaluate(()=>window.scrollY===0),name+' header '+top)
     await p.click('.storyActions [data-paste-link]')
     assert.equal(p.url(),origin+'/')
     assert(await p.locator('#entry form input').evaluate(e=>e===document.activeElement))

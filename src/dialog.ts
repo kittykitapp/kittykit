@@ -11,42 +11,30 @@ const android = /Android/i.test(ua) || platform === 'Android'
 const ios = /iPhone|iPad|iPod/i.test(ua) || platform === 'iOS'
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 function setupAppleSharing() {
-  const template = el('appleSetup') as HTMLTemplateElement
-  template.replaceWith(template.content)
-  const prefix = el('shortcutPrefix') as HTMLInputElement
-  const copy = el('copyPrefix')
-  const manual = el('manualShortcut') as HTMLDetailsElement
-  // Only copy the app address, excluding any incoming share.
+  // A signed workflow is tied to the hostname it opens.
   const preview=/^[a-z0-9-]+\.kittykit-direct-trial\.pages\.dev$/.test(location.hostname)
   const production=['www.kittykit.app','kittykit-app.pages.dev'].includes(location.hostname)
   const host=preview?'merged.kittykit-direct-trial.pages.dev':production?'kittykit.app':location.hostname
-  prefix.value=(preview||production?'https://'+host+'/':new URL('./', document.baseURI).href)+'#url='
-  copy.onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(prefix.value)
-      copy.textContent = 'Copied'
-    } catch {
-      prefix.focus()
-      prefix.select()
-      copy.textContent = 'Select and copy the address'
-    }
-  }
-
   const signed = el('signedShortcut')
   const download = signed.querySelector('a')!
+  const message = el('setupMessage')
+  const path = '/shortcuts/' + host + '/Send-to-KittyKit.shortcut'
+  download.onclick=()=>{
+    message.textContent='Open the file and tap Add Shortcut.'
+    signed.hidden=true
+    el('finishSetup').focus()
+  }
   return async () => {
-    // A signed workflow points to one HTTPS site. Never offer a copy for a retired tunnel.
+    // Stable builds already know which signed file shipped. Check other hosts
+    // only on demand, so a missing download never leads to an HTML fallback.
     const hosted = location.protocol === 'https:' && !location.port
-    const path = '/shortcuts/' + host + '/Send-to-KittyKit.shortcut'
-    const available = hosted && await fetch(path, {
+    const available = hosted && (signed.dataset.host===host || await fetch(path, {
       method: 'HEAD', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(5000),
     }).then(response => response.ok && response.headers.get('content-type')?.split(';')[0] === 'application/octet-stream')
-      .catch(() => false)
-    if(available)download.href=path
-    else download.removeAttribute('href')
-    el('shortcutCheck').hidden = true
+      .catch(() => false))
     signed.hidden = !available
-    if(!available)manual.open=true
+    if(available)download.href=path
+    else message.textContent='Shortcut unavailable. Paste a link instead.'
   }
 }
 
@@ -76,7 +64,6 @@ export function setupShortcut(){
   const mac=/Mac/i.test(platform) || /Macintosh/.test(ua)
   const safari=mac && /Version\/(1[7-9]|[2-9]\d)\..*Safari\//.test(ua) && !/Chrome|Edg|OPR/.test(ua)
   const appleSetup=apple?setupAppleSharing():null
-  if(!apple)el('appleSetup').remove()
   const home=new URL(localFile?location.pathname:'./',location.href)
   const bookmark=el('bookmarkHome') as HTMLAnchorElement
   bookmark.href=home.href
@@ -103,24 +90,27 @@ export function setupShortcut(){
     button.draggable=mode==='bookmark'
     button.title=button.draggable?'Drag to your bookmarks toolbar or click for the keyboard shortcut':''
     native.hidden=!nativeReady() || button.hidden
+    if(phone && dialog.open && !installed && prompt)el('setupMessage').textContent='Install to share links with KittyKit.'
   }
   function help(title:string,message:string,bookmarkHelp=false){
     el('setupTitle').textContent=title
     el('setupMessage').textContent=message
     el('bookmarkHelp').hidden=!bookmarkHelp
+    bookmark.parentElement!.hidden=!!message
     track('shortcut_instructions')
     if(!dialog.open)dialog.showModal()
   }
-  function showSetup(){
+  function showSetup(retry=false){
     if(apple){
-      help('Share to KittyKit','Choose Share → Send to KittyKit in another app. Kitty finds the link in the shared text and starts checking it right away.')
+      help('Share to KittyKit','Add KittyKit to your Share menu.')
       void appleSetup?.()
     }else if(phone){
-      help('Share to KittyKit','In Chrome, tap ⋮ → Add to Home screen → Install. Open KittyKit once, then choose Share → KittyKit from another app. A simple bookmark won’t appear in Share.')
+      help('Share to KittyKit',retry?'Choose Install. Allow a scan if asked.'
+        :nativeReady()?'Install to share links with KittyKit.':'In Chrome, tap ⋮ and choose Install.')
     }else{
       help('Bookmark KittyKit',safari && !localFile
-        ?'Press these keys to save a bookmark. For a Dock icon, choose File → Add to Dock in Safari.'
-        :'Press these keys together, then choose your bookmarks toolbar as the folder.',true)
+        ?'For a Dock icon, use File → Add to Dock.'
+        :'',true)
     }
   }
   function added(){
@@ -129,7 +119,7 @@ export function setupShortcut(){
     prompt=undefined
     refresh()
     if(phone && !location.hash && !document.body.dataset.page && !document.querySelector('dialog[open]:not(#shortcut)')){
-      help('Share to KittyKit','Open KittyKit once after installation. Then choose Share → KittyKit in a supported app. Kitty picks the link out of the message and starts checking it.')
+      help('Share to KittyKit','In your app, tap Share → KittyKit.')
     }else dialog.close()
   }
   async function install(){
@@ -143,7 +133,7 @@ export function setupShortcut(){
         await event.prompt()
         if((await event.userChoice).outcome!=='accepted'){
           track('shortcut_result',{action_result:'cancel'})
-          if(phone)showSetup()
+          if(phone)showSetup(true)
           return
         }
       }else await nav.install!()
@@ -155,7 +145,7 @@ export function setupShortcut(){
       if(!cancelled && !installed){
         useInstallAPI=false
         refresh()
-        showSetup()
+        showSetup(phone)
       }
     }finally{
       button.disabled=native.disabled=false

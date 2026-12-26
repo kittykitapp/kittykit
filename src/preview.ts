@@ -325,7 +325,7 @@ export async function openLink(link:string,chase?:()=>void|(()=>void)){
   }
   // Shares and keyboard submissions both put only the selected URL here.
   // Keep it in memory for editing, never in page history or local storage.
-  entry.querySelector('input')!.value=url.href
+  entry.querySelector('input')!.value=link
   const post=publicPost(link)
   if (adFreeEdition || (!post && handlesLink(url))) {
     reset()

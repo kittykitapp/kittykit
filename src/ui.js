@@ -364,7 +364,11 @@ if(videoEdition && typeof ResizeObserver!=='undefined'){
     const dy=previous===undefined ? 0 : previous+offset-y
     previous=y
     if(reduced.matches || Math.abs(dy)<2 || document.querySelector('.expanded,:fullscreen,.wide'))return
-    slide=tool.animate([{transform:'translateY('+Math.max(-120,Math.min(120,dy))+'px)'},{transform:'none'}],
+    // A large still can appear in a single frame. Keep its moving rim
+    // between the header and the footer even on a short screen.
+    const room=$('footer').getBoundingClientRect().top-$('#frame').getBoundingClientRect().bottom-8
+    const lift=Math.min(120,Math.max(0,tool.getBoundingClientRect().top-$('header').getBoundingClientRect().bottom))
+    slide=tool.animate([{transform:'translateY('+Math.max(-lift,Math.min(120,Math.max(0,room),dy))+'px)'},{transform:'none'}],
       {duration:320,easing:'cubic-bezier(.2,.72,.22,1)'})
   }).observe(tool)
 }
@@ -389,7 +393,7 @@ form.onsubmit=async e=>{
     return warn('Is that the whole link? Try copying it again.')
   }
   delete field.dataset.entry
-  return openLink(url.href,()=>{
+  return openLink(value,()=>{
     if(videoEdition || reduced.matches || innerHeight<560)return
     return fly()
   })

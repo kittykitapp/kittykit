@@ -1,3 +1,4 @@
+import {firstPaint} from './first-paint.mjs'
 import {adFreeHTML} from './ad-free.mjs'
 import { readdir, readFile, writeFile, unlink, mkdir, copyFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
@@ -25,23 +26,25 @@ if(videos){
   const shortcut=`shortcuts/${host}/Send-to-KittyKit.shortcut`
   // Keep extra edge-injected beacons out of the app and its analytics frame.
   // Leave asset compression and caching alone for binary files and scripts.
-  let headers=['/','/analytics','/privacy','/terms','/about','/measure'].map(path=>
+  let headers=['/','/analytics','/privacy','/terms','/about','/send','/measure'].map(path=>
     path+'\n  Cache-Control: public, max-age=0, must-revalidate, no-transform\n').join('\n')
+  let shell=await firstPaint(root,await readFile(root+'index.html','utf8'))
   try{
     await mkdir(join(root,'shortcuts',host),{recursive:true})
     await copyFile(join('output',shortcut),join(root,shortcut))
+    shell=shell.replace('id="signedShortcut"',`id="signedShortcut" data-host="${host}"`)
     headers+=`\n/${shortcut}\n  Content-Type: application/octet-stream\n  Content-Disposition: attachment; filename="Send to KittyKit.shortcut"\n`
   }catch(error){
     if(error.code!=='ENOENT'||process.env.KITTYKIT_SHORTCUT_HOST)throw error
   }
   await writeFile(root+'_headers',headers)
-  let shell=await readFile(root+'index.html','utf8')
   if(process.argv.includes('--traffic')){
     const {trafficSnapshot}=await import('./traffic.mjs')
     const publicData=await trafficSnapshot(process.env.GA4_PROPERTY_ID,process.env.GA4_READ_TOKEN)
     shell=shell.replace('<body>',`<body><script type="application/json" id="publicTotals">${JSON.stringify(publicData)}</script>`)
-    await writeFile(root+'index.html',shell)
   }
+  await writeFile(root+'index.html',shell)
+  await writeFile(root+'send.html',shell)
   for(const title of ['About','Privacy','Terms','Analytics']){
     await writeFile(root+title.toLowerCase()+'.html',shell
       .replace('<title>KittyKit</title>',`<title>${title} · KittyKit</title>`)
@@ -72,5 +75,5 @@ await writeFile(root + 'sw.js', template
     if(file==='index.html')return './'
     // Cache the canonical route, avoiding a redirected navigation response
     // on hosts that redirect /about.html to /about.
-    return videos ? file.replace(/^(about|privacy|terms|analytics)\.html$/, '$1') : file
+    return videos ? file.replace(/^(about|privacy|terms|analytics|send)\.html$/, '$1') : file
   }))))

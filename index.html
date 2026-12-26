@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>KittyKit</title>
-<meta name="theme-color" content="#9fb5ef">
+<meta name="theme-color" content="#c5cef6">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Share a link with KittyKit to preview, convert and save a copy.">
 <meta property="og:type" content="website">
@@ -108,34 +108,18 @@
 <dialog aria-labelledby="noticeTitle"><h3 tabindex="-1" autofocus id="noticeTitle"></h3><p></p><button>Close</button></dialog>
 <dialog id="shortcut" aria-labelledby="setupTitle">
   <h3 tabindex="-1" autofocus id="setupTitle">Add Shortcut</h3>
-  <p id="setupMessage"></p>
+  <p id="setupMessage" role="status"></p>
   <div id="bookmarkHelp" hidden>
     <div id="bookmarkKeys" aria-label="Keyboard shortcut"></div>
-    <p>Or drag <a id="bookmarkHome" href="./" draggable="true">KittyKit</a> to your bookmarks toolbar.</p>
+    <p>Drag <a id="bookmarkHome" href="./" draggable="true">KittyKit</a> to your bookmarks bar.</p>
   </div>
-  <template id="appleSetup">
-    <section id="iosSetup" aria-label="Share to KittyKit">
-      <p id="shortcutCheck" role="status">Checking the shortcut…</p>
-      <div id="signedShortcut" hidden>
-        <p>Open the download in Files and tap <strong>Add Shortcut</strong>.</p>
-        <a download="Send to KittyKit.shortcut">Get Shortcut</a>
-      </div>
-      <details id="manualShortcut">
-        <summary>Set Up Manually</summary>
-        <ol>
-          <li>In Shortcuts, create <strong>Send to KittyKit</strong>. Turn on <strong>Show in Share Sheet</strong> for URLs and text.</li>
-          <li>Add <strong>Get URLs from Input</strong> and select <strong>Shortcut Input</strong>.</li>
-          <li>Add <strong>URL Encode</strong> for those URLs.</li>
-          <li>Add <strong>URL</strong>. Paste the address below, then insert <strong>URL Encoded Text</strong> right after the equals sign.</li>
-          <li>Finish with <strong>Open URLs</strong> and save.</li>
-        </ol>
-        <input id="shortcutPrefix" readonly aria-label="Shortcut address">
-        <button id="copyPrefix">Copy Address</button>
-      </details>
-    </section>
-  </template>
-  <button id="nativeInstall" hidden>Add Shortcut</button>
-  <button id="finishSetup">Got It</button>
+  <div id="signedShortcut" hidden>
+    <a download="Send to KittyKit.shortcut">Get Shortcut</a>
+  </div>
+  <button id="nativeInstall" hidden>Install</button>
+  <button id="finishSetup" aria-label="Close">
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m5 5 10 10M15 5 5 15"/></svg>
+  </button>
 </dialog>
 <dialog id="shareBox" aria-labelledby="shareTitle"><h3 tabindex="-1" autofocus id="shareTitle"><img src="art/icon-192.png" alt="" width="52" height="52">Share Kitty</h3><p>Copy this address to share KittyKit.</p><input readonly aria-label="KittyKit address" value="https://kittykit.app/"> <button>Close</button></dialog>
 <dialog id="choices" aria-labelledby="choiceTitle">

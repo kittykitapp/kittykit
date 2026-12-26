@@ -32,12 +32,37 @@ function unwrap(value:string){
   return link
 }
 
+function decodeLayer(value:string){
+  return value.replace(/(?:%[\da-f]{2})+/gi,chunk=>{
+    try{return decodeURIComponent(chunk)}catch{return chunk}
+  })
+}
+
+// Recover a half-escaped post only when the original has no usable ID.
+// Never reinterpret a valid query, a signed file path or an embedded URL.
+function recoverPost(link:string){
+  if(!/^https:\/\/(?:[\w-]+\.)?(?:youtube\.com|youtu\.be|instagram\.com|tiktok\.com)\//i.test(link) ||
+     !/%(?:25|3f|3d|2f|26)/i.test(link) || priority(link)===3)return link
+  let candidate=link
+  for(let i=0;i<2;i++){
+    candidate=decodeLayer(candidate)
+    if(/[\s<>\\]/.test(candidate))break
+    if(priority(candidate)===3)return candidate
+  }
+  return link
+}
+
 function bestLink(fields:string[],method?:string):Shared|undefined {
   let best:Shared|undefined,score=0
   for(const [index,field] of fields.entries()){
     let text=field.trim()
     if(text.length>65536)continue
     for(let pass=0;pass<3 && text;pass++){
+      // Unwrap the outer share before looking for bare www hosts inside it.
+      if(!/https?:\/\//i.test(text) && /https?(?:%25|%3a|:%2f)/i.test(text)){
+        text=decodeLayer(text)
+        continue
+      }
       // Rich text can put the same address in both halves of a Markdown link.
       text=text.replace(/\[(https?:\/\/[^\s\]]+)\]\(\1\)/gi,'$1')
         .replace(/[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g,' ').trim()
@@ -52,7 +77,7 @@ function bestLink(fields:string[],method?:string):Shared|undefined {
         // A complete address can end in a literal ! or other signed character.
         // For a post permalink, remove punctuation if needed to identify its ID.
         const exact=raw===text
-        const link=exact && (value===cleaned || priority(cleaned)!==3) ? value : cleaned
+        const link=recoverPost(exact && (priority(value)===3 || priority(cleaned)!==3) ? value : cleaned)
         const rank=priority(link)
         if(!rank)continue
         found=true
@@ -63,9 +88,7 @@ function bestLink(fields:string[],method?:string):Shared|undefined {
         if(rank===3 || (exact && index===0 && rank===2))return best
       }
       if(found || !/%[\da-f]{2}/i.test(text))break
-      text=text.replace(/(?:%[\da-f]{2})+/gi,chunk=>{
-        try{return decodeURIComponent(chunk)}catch{return chunk}
-      })
+      text=decodeLayer(text)
     }
   }
   return best
@@ -84,12 +107,32 @@ function sharedLink(fields:string[],method?:string):Shared {
 // Fragments keep the share out of HTTP requests. Older shortcuts use a query.
 export function shortcutInput(): Shared | undefined {
   const page = new URL(location.href)
-  const hash = new URLSearchParams(page.hash.slice(1))
+  if(page.hash.startsWith('#share64=')){
+    // No form parsing here. A literal +, &, # or % belongs to the original
+    // message. Strip it from browser history before opening any provider.
+    history.replaceState(null,'','./')
+    let text:string
+    try{
+      const encoded=decodeURIComponent(page.hash.slice(9))
+      if(encoded.length>180000)throw Error()
+      const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
+      text=new TextDecoder('utf-8',{fatal:true}).decode(bytes)
+    }catch{throw Error('This share got cut off. Copy the original link and paste it here.')}
+    const split=text.lastIndexOf('\n\n')
+    return sharedLink(split<0?[text]:[text.slice(0,split),text.slice(split+2)],'shortcut')
+  }
+  const hash = new URLSearchParams(page.hash.slice(1).replace(/\+/g,'%2B'))
   const params = [hash,page.searchParams].find(p => keys.some(key=>p.has(key)))
   if (!params) return
   history.replaceState(null, '', page.pathname)
   // Some manually built Shortcuts concatenate a raw, already escaped address.
-  if(params===hash && /^#url=https?:\/\//i.test(page.hash))return sharedLink([page.hash.slice(5)],'shortcut')
+  if(params===hash && /^#url=/i.test(page.hash)){
+    const raw=page.hash.slice(5)
+    if(/^https?:\/\//i.test(raw))return sharedLink([raw.replace(/%(?:0a|0d)/gi,'\n')],'shortcut')
+    if(/^https?(?:%3a|%25|:%2f)/i.test(raw) && !/&(text|title)=/i.test(raw)){
+      return sharedLink([raw],'shortcut')
+    }
+  }
   return sharedLink(keys.map(key=>params.get(key)||''),params===hash?'shortcut':'query')
 }
 

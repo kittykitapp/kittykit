@@ -77,3 +77,27 @@
  .storyPage article>*{animation:storyEnter .32s cubic-bezier(.21,.7,.21,1) both}
  @keyframes storyEnter{from{opacity:0;transform:translateY(8px)}}
 }
+.makers{border-top:1px solid #ffffff28;margin-top:32px}
+.storyPage .makers h2{font-size:18px;margin:24px 0 4px}
+.makers div{display:flex;flex-wrap:wrap;gap:0 24px}
+.makers a{display:inline-flex;align-items:center;gap:8px;min-height:44px;font:600 16px var(--ui);text-underline-offset:4px}
+.makers a:before{content:'in';display:grid;place-items:center;width:19px;height:19px;border-radius:4px;background:#ff99db;color:var(--shell);font:700 15px/1 var(--ui);letter-spacing:-.04em}
+.makers a:after{content:'↗';font-size:15px}
+
+/* Keep the controls in normal flow so the player and its cat keep their room. */
+.study.plain{overflow:clip}
+.study.plain>header,.storyHead{
+  position:sticky;top:env(safe-area-inset-top,0px);z-index:7;isolation:isolate
+}
+.storyHead{padding:12px 0;margin-top:-12px;margin-bottom:2px}
+.storyPage .storyWrap>.storyHead{margin-top:-12px}
+.study.plain>header::before,.storyHead::before{
+  content:'';position:absolute;inset:calc(-1 * env(safe-area-inset-top,0px)) calc(50% - 50vw) 0;z-index:-1;pointer-events:none;opacity:0;
+  background:linear-gradient(110deg,#a2bced,#c4cdfd);box-shadow:0 1px #362b5026,0 4px 16px #2a194217
+}
+body.scrolled :is(.study.plain>header,.storyHead)::before{opacity:1}
+html:has(.study.plain){scroll-padding-top:126px}
+html:has(.storyPage:not([hidden])){scroll-padding-top:84px}
+@media(prefers-reduced-motion:no-preference){
+  .study.plain>header::before,.storyHead::before{transition:opacity .14s ease}
+}

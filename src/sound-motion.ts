@@ -27,6 +27,62 @@ export function soundMotion(media:HTMLMediaElement,frame:HTMLElement,tool:HTMLEl
   const pen=left.getContext('2d')!,mirror=right.getContext('2d')!
   let dpr=1,energy=0
   let ink:CanvasGradient,light:CanvasGradient
+  // Bass, voice and treble each tug one whisker. Keep the base anchored.
+  const pad=new Path2D('M9 19Q16 8 23 19Q31 30 20 28Q16 26 12 28Q1 30 9 19Z')
+  for(const [x,y,r] of [[5,13,-.4],[12,7,-.16],[21,7,.2],[28,13,.4]]){
+    pad.moveTo(x+3*Math.cos(r),y+3*Math.sin(r))
+    pad.ellipse(x,y,3,4.25,r,0,Math.PI*2)
+  }
+  function whiskers(){
+    if(!energy)return
+    const w=left.width/dpr,h=left.height/dpr
+    const narrow=w<30
+    const spread=Math.min(h*.25,Math.max(30,w*.52))
+    const beat=energy**2
+    pen.save()
+    pen.scale(dpr,dpr)
+    pen.translate(0,h*.54)
+    pen.lineJoin='round'
+    pen.lineCap='round'
+    for(let i=0;i<3;i++){
+      const band=[5,22,32][i]
+      let strength=0
+      for(let k=band-4;k<=band+4;k++)strength+=levels[k]/9
+      const phase=media.currentTime*4+i*1.4
+      const swing=Math.sin(phase)*(.04+.11*strength)
+      const root=(i-1)*spread*.25
+      const tip=spread*((i-1)*(.7+.36*strength+.14*beat)+swing)
+      const reach=w*(.59+strength*.22+energy*.14)*(i===1?1:.93)
+      const arch=spread*(-.29+.12*Math.sin(phase+.9)*energy)
+      const thickness=Math.min(3.8,w*.082)*(1+strength*.25)
+      const hair=new Path2D()
+      hair.moveTo(1,root-thickness)
+      hair.quadraticCurveTo(reach*.52,(tip+root)/2+arch-thickness,reach,tip)
+      hair.quadraticCurveTo(reach*.52,(tip+root)/2+arch+thickness,1,root+thickness)
+      hair.closePath()
+      pen.lineWidth=narrow?1:2.4
+      pen.strokeStyle='#fffdf8'
+      pen.stroke(hair)
+      pen.fillStyle=i===1?'#cf277e':'#37293d'
+      pen.fill(hair)
+    }
+    if(!narrow){
+      const size=Math.min(24,w*.33,spread*.56)*(.82+.26*beat)
+      pen.translate(w*.48,-spread*(1.32+.34*beat))
+      pen.rotate(.36+Math.sin(media.currentTime*3)*.15)
+      pen.scale(size/32,size/32)
+      pen.translate(-16,-16)
+      pen.lineWidth=5
+      pen.strokeStyle='#fffdf8'
+      pen.stroke(pad)
+      pen.lineWidth=1.8
+      pen.strokeStyle='#39253b'
+      pen.stroke(pad)
+      pen.fillStyle='#ff71b8'
+      pen.fill(pad)
+    }
+    pen.restore()
+  }
   // A few continuous contours bend together. Local spectral peaks pull the
   // nearest section out, while overall energy controls the width of the fan.
   const steps=96
@@ -34,8 +90,13 @@ export function soundMotion(media:HTMLMediaElement,frame:HTMLElement,tool:HTMLEl
   function draw(){
     const {width,height}=left
     pen.clearRect(0,0,width,height)
-    const narrow=!audio && width<32*dpr
-    const strands=narrow?3:audio?8:12
+    if(audio)ribbons(width,height)
+    else whiskers()
+    mirror.clearRect(0,0,width,height)
+    mirror.drawImage(left,0,0)
+  }
+  function ribbons(width:number,height:number){
+    const strands=8
     const phase=media.currentTime*3.6
     for(let i=0;i<=steps;i++){
       const t=i/steps,band=Math.abs(t*2-1)*(columns-1)
@@ -55,37 +116,30 @@ export function soundMotion(media:HTMLMediaElement,frame:HTMLElement,tool:HTMLEl
       const edge=line===0 || line===strands
       pen.strokeStyle=line===strands?light:ink
       pen.lineWidth=dpr*(edge?1.6:1)
-      pen.globalAlpha=edge ? .96 : narrow ? .7 : .45
+      pen.globalAlpha=edge ? .96 : .45
       pen.beginPath()
       for(let i=0;i<=steps;i++){
         const t=i/steps
         const angle=t*Math.PI*4-phase+depth*3.6
         const ripple=.76*Math.sin(angle)+.24*Math.sin(t*Math.PI*7+phase*.65+depth*2)
-        if(audio){
-          pen.lineTo(t*width,height*(.5+.49*shape[i]*ripple))
-        }else{
-          const offset=shape[i]*(.56+.44*ripple)
-          pen.lineTo(2*dpr+(width-4*dpr)*offset,t*height)
-        }
+        pen.lineTo(t*width,height*(.5+.49*shape[i]*ripple))
       }
       pen.stroke()
     }
-    mirror.clearRect(0,0,width,height)
-    mirror.drawImage(left,0,0)
   }
   function resize(){
     dpr=Math.min(2,window.devicePixelRatio)
     left.width=right.width=Math.max(1,Math.round(left.clientWidth*dpr))
     left.height=right.height=Math.max(1,Math.round(left.clientHeight*dpr))
     function gradient(colors:string[]){
-      const paint=pen.createLinearGradient(0,0,audio?left.width:0,audio?0:left.height)
+      const paint=pen.createLinearGradient(0,0,left.width,0)
       colors.forEach((color,i)=>paint.addColorStop(i/(colors.length-1),color))
       return paint
     }
-    ink=gradient(audio?['#f966c900','#ff78cc','#ffc4e1','#c6b4ff','#c6b4ff00']
-      :['#7051bf00','#6743b3','#c3258d','#7946b2','#7946b200'])
-    light=gradient(audio?['#fff0f800','#ffbae7','#fff7ec','#d8d1ff','#fff0f800']
-      :['#fff5ff00','#f6c3ff','#fff9fa','#ffc0e8','#fff5ff00'])
+    if(audio){
+      ink=gradient(['#f966c900','#ff78cc','#ffc4e1','#c6b4ff','#c6b4ff00'])
+      light=gradient(['#fff0f800','#ffbae7','#fff7ec','#d8d1ff','#fff0f800'])
+    }
     draw()
   }
   const observer=new ResizeObserver(resize)

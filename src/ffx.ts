@@ -97,7 +97,10 @@ export async function resolveFFX(post:SocialPost, signal:AbortSignal) {
     }
     video??=candidate
   }
-  return {urls:video?[video]:[],mp3}
+  const thumb=post.platform==='Instagram'?publicFile(data.cover):undefined
+  const cover=thumb?.origin==='https://d.rapidcdn.app' && thumb.pathname==='/thumb' &&
+    thumb.searchParams.get('token') && video?.origin===thumb.origin?thumb:undefined
+  return {urls:video?[video]:[],mp3,cover}
 }
 
 export async function fetchPost(post:SocialPost, signal:AbortSignal, report:Report){

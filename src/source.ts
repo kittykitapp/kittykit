@@ -1,5 +1,6 @@
 import {diskThreshold,storeStream,storageMessage} from './scratch'
 import {videoEdition} from './build'
+import {previewSample} from './preview-sample'
 
 // The classic in-memory pipeline and metadata readers remain bounded.
 export const limit = 256 * 1024 * 1024
@@ -31,7 +32,9 @@ export async function request(url: URL, signal: AbortSignal, redirect: RequestRe
   const type = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
   const encoding=response.headers.get('content-encoding')
   const size=encoding && encoding!=='identity' ? 0 : Number(response.headers.get('content-length'))
-  return {url: new URL(response.url), body: response.body, disposition: response.headers.get('content-disposition') || '', size: Number.isSafeInteger(size) && size>0 ? size : 0, type}
+  const ranges=body===undefined && response.headers.get('accept-ranges')?.toLowerCase()==='bytes' &&
+    (!encoding || encoding==='identity')
+  return {url: new URL(response.url), ranges, body: response.body, disposition: response.headers.get('content-disposition') || '', size: Number.isSafeInteger(size) && size>0 ? size : 0, type}
 }
 
 export type Source = Awaited<ReturnType<typeof request>>
@@ -43,26 +46,15 @@ export async function read(source: Source, signal: AbortSignal, cap: number, mes
     await body.cancel()
     throw Error(message)
   }
-  // One bounded prefix, even for chunked or multi-hundred MB responses.
-  const prefixSize=768*1024
-  let prefix=report?.preview && (!size || size>prefixSize) &&
-    /^(?:video\/(?:mp4|webm|quicktime)|application\/octet-stream)$/.test(source.type)
-    ? new Uint8Array(prefixSize) : undefined
+  const sample=report?.preview && (!size || size>128*1024) &&
+    (!source.type || /^(?:video\/(?:mp4|webm|quicktime|x-m4v)|application\/octet-stream)$/.test(source.type))
+    ? previewSample(source,signal,report.preview) : undefined
   let received = 0
   let last = -1
   let lastReport = 0
   const stream = body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
     transform(chunk, controller) {
-      if(prefix){
-        prefix.set(chunk.subarray(0,prefixSize-received),received)
-        if(received+chunk.byteLength>=prefixSize){
-          const magic=String.fromCharCode(...prefix.subarray(0,8))
-          if(magic.endsWith('ftyp') || magic.startsWith('\x1aE\xdf\xa3')){
-            report?.preview?.(new Blob([prefix],{type:magic.endsWith('ftyp')?'video/mp4':'video/webm'}))
-          }
-          prefix=undefined
-        }
-      }
+      sample?.push(chunk)
       received += chunk.byteLength
       if (received > cap) throw Error(message)
       const percent = size > 0 ? Math.min(99, Math.floor(received / size * 100)) : 0
@@ -82,7 +74,7 @@ export async function read(source: Source, signal: AbortSignal, cap: number, mes
     if(error instanceof Error && error.message===storageMessage)throw error
     signal.throwIfAborted()
     throw Error(received > cap ? message : 'The connection dropped before I got the whole file.')
-  })
+  }).finally(()=>sample?.stop())
   signal.throwIfAborted()
   if (!data.size) throw Error('That file is empty.')
   return data

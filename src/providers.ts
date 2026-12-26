@@ -221,7 +221,8 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
       else if(/MP4|converter/.test(text))title.textContent='Making your copy'
       else title.textContent='Kitty’s on the hunt'
     }
-    if(note.textContent!==text)note.textContent=text
+    const status=pane.querySelector('.earlyFrame')?text.replace('Fetching your file… ','Getting your file · '):text
+    if(note.textContent!==status)note.textContent=status
     if(!videoEdition)return
     const label=options?.source || (!post?publisher:'')
     if(label)info.querySelector('span')!.textContent=label
@@ -238,7 +239,7 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
       if(!current.aborted && pane.isConnected)restart=button('Retry now',retry)
     },12000)
   }
-  if(videoEdition)report.preview=firstFrame(pane,current)
+  if(videoEdition)report.preview=firstFrame(pane,current,post?.platform==='YouTube'?post.id:undefined)
   try{
     report('Opening the file…')
     if(videoEdition || (verificationBuild && post && sourcesFor(post.platform).length)){
@@ -258,7 +259,7 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
         if(!result.post)resolvedBy(directResolver,'direct')
         track('link_ready',{audio_mode:kindOf(file)!=='video'?undefined:hasAudioTrack(file)?'embedded':canExportMP3(file)?'separate':'silent'})
         countLink(providerFor(url))
-        recordDomain(url)
+        void recordDomain(url)
       }
       return
     }
@@ -275,11 +276,11 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
       el('done').click()
       return
     }
-    report.preview?.(null)
     info.remove()
     meter.hidden=true
     pane.removeAttribute('aria-busy')
     pane.classList.add('unavailable')
+    report.preview?.(null)
     title.textContent=videoEdition?'Kitty couldn’t open this link':'Couldn’t verify this file'
     note.textContent=current.aborted || (error instanceof Error && error.name==='TimeoutError')
       ?'The source took too long. Try again later.'
@@ -288,9 +289,10 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
     if(post && tried.size>=sourcesFor(post.platform).length)tried.clear()
     button(tried.size?'Try another source':'Retry',retry)
     if(videoEdition)button('Edit link',()=>{
-      el('done').click()
       const input=el('entry').querySelector('input')!
-      input.value=url.href
+      const original=input.value
+      el('done').click()
+      input.value=original
       input.select()
     }).className='secondary'
     if(!videoEdition)button('Choose a file',()=>el('picker').click()).className='secondary'

@@ -9,7 +9,6 @@ const server=createServer(sirv('dist',{dev:true}))
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
 const local='http://127.0.0.1:'+server.address().port
 const preview='https://fixture.kittykit-direct-trial.pages.dev'
-const prefix='https://merged.kittykit-direct-trial.pages.dev/#url='
 const browser=await chromium.launch()
 const photo=await readFile('public/art/icon-192.png')
 const target='https://assets.example.org/Shot(2).png?token=a%2Bb&sig=c+d!'
@@ -93,12 +92,17 @@ try{
   assert.equal(await ios.innerText('#install'),'Add Shortcut')
   await ios.click('#install')
   await ios.waitForSelector('#signedShortcut a[href]')
-  assert.equal(await ios.inputValue('#shortcutPrefix'),prefix)
-  assert.equal(await ios.locator('#manualShortcut[open]').count(),0)
+  assert.equal(await ios.locator('#shortcut details').count(),0)
+  assert.equal(await ios.innerText('#setupMessage'),'Add KittyKit to your Share menu.')
+  const [shortcut]=await Promise.all([ios.waitForEvent('download'),ios.click('#signedShortcut a')])
+  assert.equal(shortcut.suggestedFilename(),'Send to KittyKit.shortcut')
+  assert.equal(await ios.innerText('#setupMessage'),'Open the file and tap Add Shortcut.')
   await ios.click('#finishSetup')
   const plain=target.split('?')[0]
   const caption='📌 Go to https://example.org or watch this\n「'+plain+'」。 Amazing!'
   for(const [hash,expected] of [
+    ['#share64='+Buffer.from(target+'\n\n'+plain).toString('base64'),target],
+    ['#share64='+Buffer.from(caption).toString('base64'),plain],
     ['#url='+encodeURIComponent(target),target],
     ['#url='+target,target],
     ['#text='+encodeURIComponent('Look at ('+target+').'),target],
@@ -121,15 +125,26 @@ try{
   assert.equal(await ios.inputValue('#entry form input'),'')
   assert.equal(ios.url(),preview+'/')
   const ipad=await open(devices['Desktop Safari'],{platform:'MacIntel',touches:5,standalone:true},local+'/?setup=auto')
-  await ipad.waitForSelector('#manualShortcut[open]')
-  assert.equal(await ipad.inputValue('#shortcutPrefix'),local+'/#url=')
+  await ipad.waitForSelector('#shortcut[open]')
+  assert.match(await ipad.innerText('#setupMessage'),/Paste a link/)
+  assert(await ipad.isHidden('#signedShortcut'))
   await ipad.close()
   await ios.close()
-  console.log('Passed iOS shortcut download, manual iPad setup, raw and encoded signed links, and mixed captions.')
+  console.log('Passed iOS shortcut download, unsigned iPad fallback, raw and encoded signed links, and mixed captions.')
 
   const android=await open(devices['Pixel 7'])
+  // Keep both gesture and three-button areas free of controls.
+  const inspector=await android.context().newCDPSession(android)
+  for(const bottom of [24,48,0]){
+    await inspector.send('Emulation.setSafeAreaInsetsOverride',{insets:{bottom,top:0,left:0,right:0}})
+    const gap=await android.evaluate(()=>innerHeight-document.querySelector('footer nav').getBoundingClientRect().bottom)
+    assert(gap>=bottom,'Navigation overlaps the footer')
+  }
+  await inspector.detach()
+  assert(await android.evaluate(()=>document.querySelector('.fur').naturalWidth>0 && !document.querySelector('#kitten')))
+  assert((await readFile('dist/art/peek.webp')).length<128*1024,'Keep the first cat image lightweight')
   await android.click('#install')
-  assert.match(await android.innerText('#shortcut'),/Share → KittyKit/)
+  assert.match(await android.innerText('#shortcut'),/Chrome.*Install/)
   await android.click('#finishSetup')
   await android.evaluate(()=>navigator.serviceWorker.ready.then(()=>true))
   await android.reload()
@@ -153,6 +168,16 @@ try{
   }
   await android.evaluate(()=>{
     const event=new Event('beforeinstallprompt',{cancelable:true})
+    event.prompt=()=>{}
+    event.userChoice=Promise.resolve({outcome:'dismissed'})
+    window.dispatchEvent(event)
+  })
+  await android.click('#install')
+  await android.waitForSelector('#shortcut[open]')
+  assert.match(await android.innerText('#setupMessage'),/Allow a scan/)
+  await android.click('#finishSetup')
+  await android.evaluate(()=>{
+    const event=new Event('beforeinstallprompt',{cancelable:true})
     event.prompt=()=>{window.didPrompt=true}
     event.userChoice=Promise.resolve({outcome:'accepted'})
     window.dispatchEvent(event)
@@ -160,6 +185,7 @@ try{
   await android.click('#install')
   await android.waitForSelector('#shortcut[open]')
   assert(await android.evaluate(()=>window.didPrompt))
+  assert.match(await android.innerText('#setupMessage'),/Share → KittyKit/)
   assert.equal(await android.isHidden('#install'),true)
   await android.close()
   console.log('Passed Android setup, native prompt, share target, automatic preview and one-time inbox cleanup.')

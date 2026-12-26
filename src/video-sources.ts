@@ -10,7 +10,7 @@ import {hasAudioTrack,verifyResponse,verifyFile} from './verified'
 import {encode} from './prepare'
 
 export type VideoReport = ((text:string, options?:{allowRestart:boolean,source?:string})=>void) & Pick<Report,'preview'>
-type Offer = {urls:URL[],photos?:boolean,mp3?:URL,audioBody?:string,downloadBody?:string,soundtrack?:URL}
+type Offer = {urls:URL[],cover?:URL,photos?:boolean,mp3?:URL,audioBody?:string,downloadBody?:string,soundtrack?:URL}
 type Resolver = (post:SocialPost, signal:AbortSignal)=>Promise<Offer>
 type Source = {name:string, resolve:Resolver, fallback?:boolean}
 
@@ -454,6 +454,7 @@ async function transferVideo(post:SocialPost,label:string,offer:Offer,signal:Abo
     report(text,{allowRestart:label!=='WebDownloader',source:label})
   }
   progress.preview=report.preview
+  if(offer.cover)report.preview?.(offer.cover)
   // A quick lookup can still lead to a stalled file host. For direct
   // transfers the first chunk resets this shorter timer to the usual
   // progress watchdog. Server-side merge jobs need their preparation time.

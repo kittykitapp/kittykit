@@ -94,9 +94,12 @@ const portable = trial || singleFile || import.meta.env.MODE === 'design-kit'
 const localHost = ['localhost','127.0.0.1'].includes(location.hostname)
 const localPreview = localHost && location.pathname.startsWith('/preview/')
 if(import.meta.env.PROD && !localPreview && !portable && 'serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw.js').then(registration=>{
+  // Offline converters and readers are large. Keep the install off the first paint path.
+  const register=()=>navigator.serviceWorker.register('./sw.js').then(registration=>{
     if(videoEdition && localHost)watchLocalBuild(registration)
   }).catch(()=>window.kittyWarn('Sharing isn’t available. Reopen KittyKit online.'))
+  if(document.readyState==='complete')void register()
+  else window.addEventListener('load',register,{once:true})
 }
 
 // Rebuilding the local PWA replaces the worker, but an open tab keeps

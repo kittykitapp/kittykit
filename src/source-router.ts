@@ -45,7 +45,7 @@ async function trySite(post:Post,site:Site,signal:AbortSignal,report:Report){
     await body.cancel().catch(()=>{})
     throw error
   }
-  const blob=await read({body,size,type,url,disposition:''},access,size,tooLarge,report)
+  const blob=await read({body,size,type,url,disposition:'',ranges:false},access,size,tooLarge,report)
   if(blob.size!==size)throw Error('Incomplete file')
   const file=new File([blob],post.platform+'-'+post.id+'.'+types[type],{type})
   await validate(file,AbortSignal.any([access,AbortSignal.timeout(10000)]),true)

@@ -15,7 +15,10 @@ if (protocol !== 'https:' || port || ![origin, origin + '/'].includes(address)) 
 }
 // The device looks up only the file for its own host, even on a copied build.
 const destination = join('output', 'shortcuts', hostname, 'Send-to-KittyKit.shortcut')
-const prefix = origin + '/#url='
+// A dedicated entry point also reaches the current parser in tabs with an
+// older cached home page. The fragment isn't sent to the hosting service.
+const prefix = origin + '/send#share64='
+const text = randomUUID().toUpperCase()
 
 const links = randomUUID().toUpperCase()
 const encode = randomUUID().toUpperCase()
@@ -47,20 +50,38 @@ const workflow = {
     {
       WFWorkflowActionIdentifier: 'is.workflow.actions.detect.link',
       WFWorkflowActionParameters: {
-        UUID: links, WFInput: textField('', { Type: 'ExtensionInput' }),
+        UUID: links, WFInput: token({ Type: 'ExtensionInput' }),
       },
     },
     {
-      WFWorkflowActionIdentifier: 'is.workflow.actions.urlencode',
+      // Keep the unmodified input first. Rich text and Safari can expose
+      // a typed URL even if the visible text contains only a title.
+      WFWorkflowActionIdentifier: 'is.workflow.actions.gettext',
       WFWorkflowActionParameters: {
-        UUID: encode, WFEncodeMode: 'Encode', WFInput: textField('', output(links, 'URLs')),
+        UUID: text, WFTextActionText: {
+          WFSerializationType: 'WFTextTokenString',
+          Value: {
+            string: '\uFFFC\n\n\uFFFC',
+            attachmentsByRange: {
+              '{0, 1}': { Type: 'ExtensionInput' },
+              '{3, 1}': output(links, 'URLs'),
+            },
+          },
+        },
+      },
+    },
+    {
+      WFWorkflowActionIdentifier: 'is.workflow.actions.base64encode',
+      WFWorkflowActionParameters: {
+        UUID: encode, WFEncodeMode: 'Encode', WFBase64LineBreakMode: 'None',
+        WFInput: token(output(text, 'Text')),
       },
     },
     {
       WFWorkflowActionIdentifier: 'is.workflow.actions.url',
       WFWorkflowActionParameters: {
         UUID: url,
-        WFURLActionURL: textField(prefix, output(encode, 'URL Encoded Text')),
+        WFURLActionURL: textField(prefix, output(encode, 'Base64 Encoded')),
       },
     },
     {

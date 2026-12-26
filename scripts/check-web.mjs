@@ -166,7 +166,7 @@ try{
   await ios.route('https://www.instagram.com/**', route=>route.abort('failed'))
   await ios.goto(origin+'/?setup=ios')
   await ios.waitForSelector('#shortcut[open]')
-  assert.equal(await ios.inputValue('#shortcutPrefix'),origin+'/#url=')
+  assert.match(await ios.innerText('#setupMessage'),/Paste a link/)
   await ios.click('#finishSetup')
   await ios.goto(origin+'/#url='+encodeURIComponent('https://www.instagram.com/reel/abcdefghi/?tracking=secret'))
   await ios.waitForSelector('#offer:not([hidden])')

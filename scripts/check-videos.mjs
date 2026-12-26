@@ -42,7 +42,7 @@ async function fixture(browser,locale,privacy=false){
     if(u.origin===origin){
       assert.notEqual(path,'/cdn-cgi/trace')
       if(path.startsWith('/api/'))throw Error('Unexpected app service')
-      const file=resolve('dist','.'+(path==='/'?'/index.html':['/about','/privacy','/terms','/analytics'].includes(path)?path+'.html':path))
+      const file=resolve('dist','.'+(path==='/'?'/index.html':['/about','/privacy','/terms','/analytics','/send'].includes(path)?path+'.html':path))
       assert(file.startsWith(resolve('dist')+'/'))
       return route.fulfill({path:file})
     }
@@ -82,6 +82,11 @@ async function fixture(browser,locale,privacy=false){
       return route.fulfill({headers,contentType:'application/javascript',body:path.endsWith('firebase-app.js')?
         'export function initializeApp(config){return config}':
         'export const isSupported=async()=>true; export function initializeAnalytics(app,{config}){window.setup={id:app.measurementId,config};window.events=[];return app} export function logEvent(app,name,fields){window.events.push([name,fields])}'})
+    }
+    if(u.hostname==='i.ytimg.com'){
+      assert.equal(path,'/vi/Abc12345678/mqdefault.jpg')
+      assert(!u.search && !r.headers().referer && !r.headers().cookie)
+      return route.fulfill({headers,status:404})
     }
     if(u.hostname==='crrvvh33-hteeg.hf.space'){
       if(path==='/s')return route.fulfill({headers,contentType:'text/html',body:'Not a video'})
@@ -365,12 +370,24 @@ async function checkPostShares(engine,b){
   await page.route(cdn,route=>route.fulfill({headers,contentType:'video/mp4',body:mp4}))
   const reel='https://www.instagram.com/reel/Abc12345678/?igsh=private'
   const short='https://youtu.be/Abc12345678?si=private'
-  for(const [caption,link,expected] of [
+  const full='https://www.youtube.com/watch?list=abc&v=Abc12345678&si=a+b%2Bc%3D&t=90#chapter'
+  const watch='https://www.youtube.com/watch?v=Abc12345678'
+  const encoded=message=>'/send#share64='+Buffer.from(message,'utf8').toString('base64')
+  const instagram='https://www.instagram.com/reel/Abc12345678/?igsh=AB%2Fc+def%3D%3D&src=mobile'
+  for(const [caption,link,expected,path] of [
+    ['',full,watch,encoded('🐈 Watch https://example.org here! “'+full+'” 😸\n\nhttps://www.youtube.com/watch')],
+    ['',instagram,permalink,encoded('Look at this reel! 😸\n'+instagram+' more text\n\n'+permalink)],
+    ['',full,watch,encoded('A title without a link\n\n'+full)],
+    ['',full,watch,'/#url='+encodeURIComponent(encodeURIComponent(full))],
+    ['',full,watch,'/#url='+full],
+    ['',full,watch,'/#url=https://example.org%0A'+full],
+    ['',full,watch,'/#url='+encodeURIComponent(full).replace('%2B','+')],
+    ['',watch,watch,'/#url=https://www.youtube.com/watch%3Fv%3DAbc12345678'],
     ['Watch this! https://example.org\n🎞️ (“'+reel+'”).\u200b #creator',reel,permalink],
     ['I found this 📺\n'+short+'\nvia https://example.org',short,'https://www.youtube.com/watch?v=Abc12345678'],
   ]){
     requests.length=0
-    await page.goto(origin+'/#url='+encodeURIComponent(caption))
+    await page.goto(origin+(path || '/#url='+encodeURIComponent(caption)))
     await page.waitForSelector('#download[href],.unavailable')
     assert.equal(await page.inputValue('#entry form input'),link)
     assert.equal(await page.locator('.unavailable').count(),0,await page.innerText('#media'))

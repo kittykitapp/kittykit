@@ -1,4 +1,3 @@
-import {parse} from 'tldts'
 import {singleFile,videoEdition} from './build'
 import {analyticsEnabled,track} from './analytics'
 import {inputFormat} from './input-format'
@@ -12,13 +11,6 @@ const totalUrl=base+'/total.json'
 export const boardEnabled=videoEdition && !singleFile && hosted
 const options={credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error'} as const
 const plusOne={'.sv':{increment:1}}
-
-// Resolve the pasted hostname, never a resolver/CDN or an arbitrary last two
-// labels. Private hosting platforms roll up to their public parent domain.
-function publicDomain(host:string){
-  const {domain,isIcann}=parse(host,{extractHostname:false,allowPrivateDomains:false})
-  return isIcann && domain && domain.length<=253 && /^[a-z0-9.-]+$/.test(domain)?domain:''
-}
 
 async function increment(section:'domains'|'files',key:string){
   // The two increments commit together even if this domain isn't in the top 50.
@@ -34,9 +26,12 @@ async function increment(section:'domains'|'files',key:string){
     if(domain && !stream && !document.hidden)void readTotal()
   }catch{track('counter_error',{section,reason:'network'})}
 }
-export function recordDomain(url:URL){
+export async function recordDomain(url:URL){
   if(!boardEnabled || !analyticsEnabled())return
-  const domain=publicDomain(url.hostname.replace(/\.$/,''))
+  // The suffix list isn't needed to show the home page or live total.
+  const rules=await import('./public-domain').catch(()=>null)
+  if(!rules || !analyticsEnabled())return
+  const domain=rules.publicDomain(url.hostname.replace(/\.$/,''))
   if(domain)void increment('domains',domain.replaceAll('.','_'))
 }
 export function recordLocal(file:File){
@@ -131,6 +126,7 @@ async function readRows(signal:AbortSignal):Promise<Row[]>{
   const data:unknown=await response.json()
   if(data===null)return []
   if(typeof data!=='object' || Array.isArray(data))throw Error('Invalid ranking')
+  const {publicDomain}=await import('./public-domain')
   const rows:Row[]=[]
   for(const [key,value] of Object.entries(data)){
     if(!Number.isSafeInteger(value) || value<1)continue
