@@ -1,6 +1,6 @@
 # Video sources in KittyKit
 
-The default app accepts a public HTTPS video link. Open **Sources** for live examples. The [registry](../src/video-routes.json) contains two sample posts per supported social platform. Only named services implemented in [video-sources.ts](../src/video-sources.ts) and allowed for a matching platform can receive a post. Shared storage links take a separate, publisher-only path.
+The default app accepts a public HTTPS video link. Open **Sources** for live examples. The [registry](../src/video-routes.json) contains two sample posts per fully checked social platform. Beta routes appear without a sample button. Only named services implemented in [video-sources.ts](../src/video-sources.ts) and allowed for a matching platform can receive a post. Shared storage links take a separate, publisher-only path.
 
 ## Coverage
 
@@ -10,6 +10,9 @@ The default app accepts a public HTTPS video link. Open **Sources** for live exa
 | Instagram | 6 | [BTCH](https://github.com/hostinger-bot/btch-downloader), [IrengCloud](https://apiku.irengcloud.com/swagger.json), WebDownloader, FFX and [IG Linker](https://dowdstagram.com/), with ClipDrop as backup |
 | TikTok | 6 | [TikWM](https://www.tikwm.com/), Jawad Tech, WebDownloader, IrengCloud and [Video Downloader API](https://huggingface.co/spaces/asdffdgdf/video-downloader-api/blob/main/README.md), with [Void](https://ivoid.web.id/openapi.json) as backup |
 | Reddit native video posts | 1 | FFX |
+| Dailymotion and dai.ly (beta) | 1 | Dailymotion confirms public visibility before WebDownloader receives the cleaned link. |
+| Twitch clips (beta) | 2 | FFX, with ClipDrop as backup |
+| Pinterest video Pins and pin.it (beta) | 1 | WebDownloader |
 | X or Twitter | 6 | [FxTwitter](https://github.com/FxEmbed/FxEmbed/wiki/Status-Fetch-API), [VXTwitter](https://github.com/dylanpdx/BetterTwitFix/blob/main/api.md), WebDownloader, FFX, Video Downloader API and Video Redes (backup) |
 | PeerTube.fr local, downloadable videos | 3 | [PeerTube](https://docs.joinpeertube.org/api-rest-reference/api/models/videodetails.html), with MakerTube and InfoSec Video as backups |
 | Bluesky native videos | 6 | [Bluesky](https://docs.bsky.app/docs/api/app-bsky-feed-get-post-thread), FFX, [FxBluesky](https://api.fxbsky.app/2/openapi.json), [Slingshot](https://slingshot.microcosm.blue/openapi) and [ClipDrop](https://clipdrop-ten-sage.vercel.app/docs.html), with [Bluesky PDS](https://docs.bsky.app/docs/api/com-atproto-repo-get-record) as backup |
@@ -19,7 +22,21 @@ The default app accepts a public HTTPS video link. Open **Sources** for live exa
 | Dropbox shared videos | 1 | Dropbox’s file host |
 | Google Drive shared videos | 0 verified | A direct read is attempted with Google only. The checked links failed in Chrome. |
 
-The app has 40 combinations of platforms and lookup methods across 24 names, plus Dropbox. Nine combinations are backups. The counts include alternate publisher endpoints. Several may lead to the same file host, upstream service or operator. Some short share links supply too little information for every lookup.
+The app has 40 checked combinations and four beta combinations across 24 source names, plus Dropbox. Ten combinations are backups. The counts include alternate publisher endpoints. Several may lead to the same file host, upstream service or operator. Some short share links supply too little information for every lookup.
+
+### Twitch clips and Pinterest video Pins (beta)
+
+Twitch channel clip links and clips.twitch.tv shares use the same case-sensitive clip ID. FFX gets the cleaned clip link. KittyKit prefers a signed 720p H.264 rendition when available. ClipDrop can supply a backup whose source URL and thumbnail asset ID match the clip response. Both services use the same Twitch file host. Some backups use HEVC, which requires compatible playback on the device. This route covers individual clips only.
+
+For pin.it shares, Redirect Check or Domainee must return a recognized Pin, either directly or through Pinterest’s shortener with the same share code. KittyKit removes sender, invitation and tracking parameters before sending the canonical Pin URL to WebDownloader. The returned ID must match and the response must include an MP4 video option. Image galleries are excluded.
+
+Live checks covered Twitch metadata and file headers, Pinterest short links, and Pinterest format metadata. Preview and save checks used a generated clip. Full delivery and audio availability on the original videos remain unverified.
+
+### Dailymotion beta
+
+KittyKit extracts the ID from a video, embed or dai.ly link and asks Dailymotion to confirm a published, public recording without password protection. If this fails, the lookup stops. WebDownloader receives only the canonical video URL. Its reply must match the ID and list an MP4 with audio. Dailymotion's own [download URL feature](https://developers.dailymotion.com/docs/generate-download-urls) requires partner access.
+
+Two live metadata checks returned matching MP4 options. The browser preview, save and MP3 checks used a generated clip in place of the remote file. Live file delivery remains unverified.
 
 ## Does KittyKit use a headless browser?
 
@@ -46,7 +63,7 @@ The following describes the requests the app makes. Each provider controls its o
 | Bluesky | The public post thread, author identity and video content ID. | The author’s Bluesky storage server. |
 | FxBluesky | The post record and the video ID in its cache URL. | KittyKit uses the ID to get the original from Bluesky storage. |
 | Slingshot | The public post and the author’s storage address in parallel. | The author’s Bluesky storage server. |
-| ClipDrop | Public link and matching video details. | A LinkedIn or Mastodon file, a Bluesky file identified from a playlist, or an Instagram video. For Instagram, KittyKit can verify and combine separate audio and video tracks locally. |
+| ClipDrop | Public link and matching video details. | A LinkedIn or Mastodon file, a Twitch clip, a Bluesky file identified from a playlist, or an Instagram video. For Instagram, KittyKit can verify and combine separate audio and video tracks locally. |
 | Mastodon | Public status and video attachments. | The Mastodon.social file host. |
 | PeerTube | Local video details including the publisher’s download setting. | An eligible MP4 on PeerTube.fr. |
 | Wikimedia | Original file information for a Commons WebM page. | Wikimedia’s upload server. KittyKit converts WebM to MP4 on the device. |
@@ -121,19 +138,21 @@ Both enabled sources passed a repeat check in desktop Chrome with the other sour
 
 In a snapshot of [cobalt.directory](https://cobalt.directory/), 11 of 25 endpoints passed the directory’s YouTube check. Six reported an estimated size and five lacked size verification. All 11 advertised Turnstile. Meowing’s [Eulogy](https://cobalt.directory/instance/2982e7a2d3) and [Nuko](https://cobalt.directory/instance/f853971225) passed that check. [Yuuri](https://cobalt.directory/instance/2a8d9ec8d2) failed. The public status responses were checked directly. No video was submitted to these hosts.
 
-The [video registry](../src/video-routes.json) enables FFX for YouTube, Instagram, Reddit, X, Bluesky, LinkedIn, Mastodon.social and Wikimedia Commons. One TikTok sample failed because Chrome blocked a redirect to the file. FFX stays out of the TikTok race. The other five TikTok routes are listed above.
+The [video registry](../src/video-routes.json) enables FFX for YouTube, Instagram, Reddit, X, Bluesky, LinkedIn, Mastodon.social, Wikimedia Commons and Twitch clips. One TikTok sample failed because Chrome blocked a redirect to the file. FFX stays out of the TikTok race.
 
 ## From link to download
 
 1. KittyKit extracts the URL from paste or share text. For a recognized public post, it removes tracking parameters and starts the primary metadata lookups at once on the user's device. Each service can see the link or ID and the IP address. Network requests omit login credentials and referrers.
 2. The first valid offer wins. A service must supply an approved HTTPS video address or a checked MP4 format and a separate download endpoint. KittyKit cancels other browser requests and asks only the winner for media. There is no stored speed ranking. Cancellation cannot guarantee that a remote service stops work it already started. After a transfer failure, the browser automatically tries sources that have yet to fail. A partial transfer can consume data even if the file is discarded. **Retry** restarts the full lookup once options run out. A new share always uses the whole eligible list.
-3. Other public sites go directly to the publisher. KittyKit can read direct files, finite supported unencrypted HLS streams and some pages that declare an accessible video in HTML, Open Graph or JSON-LD. A page with multiple videos or an external file host can prompt for confirmation. No page scripts, ads or frames from the publisher are loaded. A browser access restriction, login requirement, unsupported stream or expired link can prevent a preview.
+3. Other public sites go directly to the publisher. KittyKit can read direct files, finite supported unencrypted HLS streams and some pages that declare an accessible video in HTML, Open Graph or JSON-LD. If the page declares no media, KittyKit also looks for ordinary links or enclosures whose paths end in MP4, M4V, MOV, WebM or M3U8. A page with multiple videos or an external file host can prompt for confirmation. No page scripts, ads or frames from the publisher are loaded. A browser access restriction, login requirement, unsupported stream or expired link can prevent a preview.
 4. The browser limits input to 256 MiB and checks file type and playback. An MP4 must contain a video track and intact outer boxes. The browser converts compatible non-MP4 input locally with FFmpeg and verifies the result before showing Download. No file is saved automatically.
 5. Selecting MP3 extracts an embedded audio track locally with FFmpeg. If the copy has no audio track, the menu offers MP3 only when the same winner advertises separate audio. KittyKit fetches and verifies that file when selected. **Try another source for audio** starts one more race on request. The current MP4 remains available if the next file has no audio or the transfer fails. A silent track can produce a silent MP3.
 
 ## WebDownloader requests
 
-KittyKit uses [the public two-step API](https://save.brianrianrehan.com/docs). The initial POST to `/api/v1/info` must advertise an MP4 video track. For YouTube and TikTok KittyKit checks the video ID. For Instagram the service can return an internal item ID. For X it reports a media ID, so KittyKit checks the thumbnail path for that ID and requires an audio offer. This cannot independently confirm the original tweet ID. Only a winner receives a second POST to `/api/v1/download`, with a 720p MP4 preference and a binary response. The service can limit starts by IP. It can queue a job for up to 80 seconds before returning a timeout response. KittyKit does not create a second job automatically.
+KittyKit uses [the public two-step API](https://save.brianrianrehan.com/docs). The initial POST to `/api/v1/info` must advertise an MP4 video track. For YouTube, TikTok, Dailymotion and Pinterest, KittyKit checks the video ID. For Instagram the service can return an internal item ID. For X it reports a media ID, so KittyKit checks the thumbnail path for that ID and requires an audio offer. This cannot independently confirm the original tweet ID. Only a winner receives a second POST to `/api/v1/download`, with a 720p MP4 preference and a binary response.
+
+WebDownloader can take 80 seconds to return the file. KittyKit hides the early restart button during that transfer. HTTP 409 can mean the same URL is already queued from this IP or the file is still being prepared. KittyKit tries remaining sources first. If none succeeds, it retries the refused request once after 30 seconds, respecting a longer visible `Retry-After` up to 60 seconds. Longer delays require a manual retry. Leaving the preview cancels the countdown. HTTP 425 means a job exceeded the wait window, so KittyKit does not resubmit it automatically.
 
 ## What was checked
 

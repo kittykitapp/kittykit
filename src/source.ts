@@ -2,6 +2,12 @@ export const limit = 256 * 1024 * 1024
 export const tooLarge = 'That’s over my 256 MiB limit. Try a smaller file.'
 export type Report = (text: string) => void
 
+export class HttpError extends Error {
+  constructor(readonly status: number, readonly retryAfter: string | null) {
+    super(`The site returned HTTP ${status}. Check the link and try again.`)
+  }
+}
+
 export async function request(url: URL, signal: AbortSignal, redirect: RequestRedirect = 'follow', body?: URLSearchParams | string) {
   const response = await fetch(url, {
     method: body === undefined ? 'GET' : 'POST', body,
@@ -14,7 +20,7 @@ export async function request(url: URL, signal: AbortSignal, redirect: RequestRe
   if (!response.ok || !response.body || response.status === 206) {
     await response.body?.cancel()
     if (response.status === 401 || response.status === 403) throw Error('This site won’t share the file without access.')
-    if (!response.ok) throw Error(`The site returned HTTP ${response.status}. Check the link and try again.`)
+    if (!response.ok) throw new HttpError(response.status, response.headers.get('Retry-After'))
     throw Error('I didn’t get a complete file.')
   }
   const type = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()

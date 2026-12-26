@@ -31,6 +31,28 @@ export function socialPost(input: URL): SocialPost | undefined {
   const post = (platform: string, id: string, address: string): SocialPost =>
     ({platform, id, url: 'https://' + address})
 
+  if (videoEdition && ['twitch.tv','www.twitch.tv','m.twitch.tv','clips.twitch.tv'].includes(host)) {
+    // Clip IDs are case-sensitive and can end in a hyphen.
+    const clip = host === 'clips.twitch.tv' ? path.match(/^\/([\w-]{8,128})$/)
+      : path.match(/^\/\w{1,25}\/clip\/([\w-]{8,128})$/)
+    if (clip) return post('Twitch', clip[1], 'clips.twitch.tv/' + clip[1])
+  }
+
+  if (videoEdition && /^(?:www\.|m\.|[a-z]{2}\.)?pinterest\.(?:com|ca|co\.uk|com\.au)$/.test(host)) {
+    const pin = path.match(/^\/pin\/(?:[^/]{1,512}--)?(\d{6,22})(?:\/sent)?$/)
+    if (pin) return post('Pinterest', pin[1], 'www.pinterest.com/pin/' + pin[1] + '/')
+  }
+  if (videoEdition && host === 'pin.it') {
+    const share = path.match(/^\/([a-zA-Z0-9]{5,24})$/)
+    if (share) return {...post('Pinterest', share[1], host + path), short:true, expandFirst:true}
+  }
+
+  if (videoEdition && ['dailymotion.com','www.dailymotion.com','m.dailymotion.com','dai.ly'].includes(host)) {
+    const video = host === 'dai.ly' ? path.match(/^\/(x[a-z0-9]{3,11})$/)
+      : path.match(/^\/(?:embed\/)?video\/(x[a-z0-9]{3,11})(?:_[^/]+)?$/)
+    if (video) return post('Dailymotion', video[1], 'www.dailymotion.com/video/' + video[1])
+  }
+
   if (videoEdition && /^(?:(?:www|mobile|m)\.)?(?:twitter|x)\.com$/.test(host)) {
     const tweet=path.match(/^\/([\w]{1,15}|i\/web)\/status\/(\d{10,22})(?:\/video\/1)?$/)
     if(tweet)return post('X',tweet[2],'x.com/'+tweet[1]+'/status/'+tweet[2])

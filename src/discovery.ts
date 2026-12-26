@@ -106,9 +106,16 @@ export function discover(html: string, source: URL, jsonOnly = false, videoOnly 
   if (jsonOnly) structured(html)
   for (const item of root.querySelectorAll('script[type="application/ld+json" i]')) structured(item.textContent || '')
   // Plain links are weaker signals than sources declared by a player or publisher.
-  if (!videoOnly && !files.list().length) {
+  if (!files.list().length) {
     for (const item of root.querySelectorAll('a[href], link[rel="enclosure"][href]')) {
       const href = item.getAttribute('href')!
+      if (videoOnly) {
+        // Check the resolved path so a link like /login?next=clip.mp4 cannot qualify.
+        if (/text\/html/i.test(item.getAttribute('type') || '')) continue
+        const url = address(href, base, source)
+        if (url && /\.(?:mp4|m4v|mov|webm|m3u8)$/i.test(url.pathname)) files.add(url.href)
+        continue
+      }
       if (/\.(mp[34]|m4[av]|web[mp]|m3u8|wav|flac|ogg|mov|mkv|aac|jpe?g|avif|png|gif|pdf|zip|epub|docx?|xlsx?|pptx?|txt|csv)(?:[?#]|$)/i.test(href)) {
         files.add(href, base)
       }

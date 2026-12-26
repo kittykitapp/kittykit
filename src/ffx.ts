@@ -2,7 +2,7 @@ import {verificationBuild,videoEdition} from './build'
 import verified from './verified-sources.json'
 import {choose} from './choices'
 import type {Report} from './source'
-import {metadata,attachment,publicFile} from './publisher-media'
+import {metadata,attachment,publicFile,twitchClip} from './publisher-media'
 import routes from './video-routes.json'
 import {instagramPermalink,type SocialPost} from './social'
 import {fetchVerified} from './verified'
@@ -22,6 +22,11 @@ function delivery(item:unknown,post:SocialPost,kind:'video'|'audio'='video'):URL
   const {platform}=post
   const url=publicFile(item.url)
   if(!url)return
+  if(platform==='Twitch'){
+    const clip=twitchClip(url)
+    if(kind==='video' && clip && clip.codec!=='hevc')return url
+    return
+  }
   const {hostname,pathname,searchParams:params}=url
   if(url.origin===origin && pathname==='/s' && params.get('t') && params.get('sig') &&
     (verificationBuild || platform==='YouTube' || platform==='Reddit' || platform==='X'))return url
@@ -80,7 +85,15 @@ export async function resolveFFX(post:SocialPost, signal:AbortSignal) {
       // Only accept the same signed stream endpoint as the selected video.
       mp3=delivery(item,post,'audio')
     }
-    video??=delivery(item,post)
+    const candidate=delivery(item,post)
+    if(!candidate)continue
+    if(post.platform==='Twitch' && video){
+      // FFX may give every rendition the same label. Use the asset path.
+      const clip=twitchClip(candidate)!
+      if(clip.asset!==twitchClip(video)?.asset)throw Error(missing)
+      if(clip.quality==='720')video=candidate
+    }
+    video??=candidate
   }
   return {urls:video?[video]:[],mp3}
 }

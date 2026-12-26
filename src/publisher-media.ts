@@ -21,6 +21,15 @@ export function publicFile(value:unknown){
   }catch{ /* Ignore malformed links. */ }
 }
 
+// Only accept the signed MP4 layout seen on Twitch's clip distribution.
+// Other CloudFront hosts can belong to unrelated publishers.
+export function twitchClip(url:URL){
+  if(url.origin!=='https://d1ndex63qxojbr.cloudfront.net' ||
+     !url.searchParams.get('sig') || !url.searchParams.get('token'))return
+  const match=url.pathname.match(/^\/nauth\/([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})\/(landscape|portrait)\/(h264|avc|hevc)\/(source|\d{3,4})\/index\.mp4$/)
+  if(match)return {asset:match[1],orientation:match[2],codec:match[3],quality:match[4]}
+}
+
 export function attachment(url:URL,post:SocialPost){
   if(post.platform==='Wikimedia Commons'){
     if(url.hostname!=='upload.wikimedia.org' || !/^\/wikipedia\/commons\/[a-f0-9]\/[a-f0-9]{2}\/[^/]+\.webm$/i.test(url.pathname))return false

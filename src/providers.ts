@@ -4,7 +4,7 @@ import {lookupFor,fromLookup,discover} from './discovery'
 import {driveFile,dropboxFile,readDrive} from './drive'
 import {fetchPost,reviewedPosts} from './ffx'
 import routes from './video-routes.json'
-import {canExportMP3,raceVideo,sourcesFor} from './video-sources'
+import {canExportMP3,raceVideo,sourcesFor,type VideoReport} from './video-sources'
 import {linkedInHost,socialPost,type SocialPost} from './social'
 import {request,read,type Report} from './source'
 import {verifyFile,fetchVerified,verifyResponse,hasAudioTrack} from './verified'
@@ -41,13 +41,18 @@ function directory(){
     const video='sources' in source
     const row=document.createElement('div')
     const label=document.createElement('strong')
-    label.textContent=source.platform==='Mastodon'?'Mastodon.social':source.platform==='PeerTube'?'PeerTube.fr':source.platform
+    const displayNames:Record<string,string>={Mastodon:'Mastodon.social',PeerTube:'PeerTube.fr',Twitch:'Twitch clips',Pinterest:'Pinterest video Pins'}
+    label.textContent=displayNames[source.platform] || source.platform
     const sub=document.createElement('small')
     if(video){
       const names=sourcesFor(source.platform).map(s=>s.name+(s.fallback?' (backup)':''))
       sub.textContent=names.length+(names.length===1?' source':' sources')+' · '+names.join(', ')
+      if(source.status==='beta')sub.textContent+=' · Beta'
     }else sub.textContent=source.scope+' · '+source.via
     label.append(sub)
+    row.append(label)
+    box.querySelector('.verifiedSources')!.append(row)
+    if(!source.samples.length)continue
     const tryIt=document.createElement('button')
     tryIt.textContent='Try sample'
     tryIt.setAttribute('aria-label','Try '+source.platform+' sample')
@@ -57,8 +62,7 @@ function directory(){
       el('entry').querySelector('input')!.value=source.samples[0].url
       el('entry').querySelector('form')!.requestSubmit()
     }
-    row.append(label,tryIt)
-    box.querySelector('.verifiedSources')!.append(row)
+    row.append(tryIt)
   }
   if(videoEdition){
     const row=document.createElement('div')
@@ -222,12 +226,14 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
   const current=AbortSignal.any([signal,attempt.signal,AbortSignal.timeout(videoEdition?300000:150000)])
   let slowTimer=0
   let restart:HTMLButtonElement|undefined
-  const report=(text:string)=>{
+  const report:VideoReport=(text,options)=>{
     if(current.aborted)return
     note.textContent=text
     if(!videoEdition)return
     window.clearTimeout(slowTimer)
     restart?.remove()
+    // Aborting a browser request doesn't stop the provider's queued job.
+    if(options?.allowRestart===false)return
     slowTimer=window.setTimeout(()=>{
       if(!current.aborted && pane.isConnected)restart=button('Retry now',retry)
     },12000)
@@ -240,7 +246,7 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
       let {file}=result
       if(file.type!=='video/mp4'){
         report('Creating MP4…')
-        const output=await encode(file,'mp4',current,report)
+        const output=await encode(file,'mp4',current,text=>report(text))
         file=await verifyFile(new File([output.blob],output.name,{type:'video/mp4'}),current,report)
       }
       current.throwIfAborted()

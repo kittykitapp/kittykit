@@ -1,18 +1,52 @@
 import {resolveFFX} from './ffx'
 import {expandShare} from './expand-share'
 import {instagramPermalink,socialPost,type SocialPost} from './social'
-import {metadata,publicFile,attachment,bluesky,fxBluesky,slingshot,skyPlaylist,skyRecord,mastodon,peerTube,wikimedia,commonsRest} from './publisher-media'
+import {metadata,publicFile,attachment,twitchClip,bluesky,fxBluesky,slingshot,skyPlaylist,skyRecord,mastodon,peerTube,wikimedia,commonsRest} from './publisher-media'
 import routes from './video-routes.json'
-import {limit,request,type Report} from './source'
+import {HttpError,limit,request,type Report} from './source'
 import {hasAudioTrack,verifyResponse,verifyFile} from './verified'
 import {encode} from './prepare'
 
+export type VideoReport = (text:string, options?:{allowRestart:boolean})=>void
 type Offer = {urls:URL[],mp3?:URL,audioBody?:string,downloadBody?:string,soundtrack?:URL}
 type Resolver = (post:SocialPost, signal:AbortSignal)=>Promise<Offer>
 type Source = {name:string, resolve:Resolver, fallback?:boolean}
 
 const unavailable='No source returned usable video details. Try another public video link.'
 const backupDelay=8000
+
+// A duplicate start may be refused without a job ID. Give an existing job
+// time to finish and respect a longer Retry-After when the browser exposes it.
+class WebDownloaderBusy extends Error {
+  readonly retryAt:number
+  constructor(after:string|null){
+    super('WebDownloader isn’t ready to send this video yet. Wait a little before tapping Retry.')
+    const now=Date.now()
+    const requested=after && /^\d+$/.test(after)?now+Number(after)*1000:Date.parse(after || '')
+    this.retryAt=Math.max(now+30000,requested || 0)
+  }
+}
+
+async function waitForRetry(at:number,signal:AbortSignal,report:VideoReport){
+  signal.throwIfAborted()
+  if(at<=Date.now())return
+  await new Promise<void>(resolve=>{
+    const finish=()=>{
+      window.clearInterval(timer)
+      signal.removeEventListener('abort',finish)
+      resolve()
+    }
+    const update=()=>{
+      const seconds=Math.ceil((at-Date.now())/1000)
+      if(seconds<=0)return finish()
+      report('WebDownloader is busy. Retrying in '+seconds+'s…',{allowRestart:false})
+    }
+    const timer=window.setInterval(update,1000)
+    signal.addEventListener('abort',finish,{once:true})
+    update()
+  })
+  signal.throwIfAborted()
+}
 
 // The public /info endpoint has no file side effect. A separate POST to the
 // same service creates a job and streams the result only after selection.
@@ -30,7 +64,8 @@ const webDownloader:Resolver=async(post,signal)=>{
   const matches=post.platform==='X' ? xMedia : info?.id===post.id || (post.platform==='Instagram' &&
     info?.downloadEngine==='brr-snapsaver' && /^[a-f0-9]{12}$/.test(info.id))
   if(reply?.success!==true || !matches || !Array.isArray(info.formats) ||
-     !info.formats.some((f:{hasVideo?:boolean,ext?:string})=>f?.hasVideo===true && f.ext==='mp4') ||
+     !info.formats.some((f:{hasVideo?:boolean,hasAudio?:boolean,ext?:string})=>
+       f?.hasVideo===true && f.ext==='mp4' && (post.platform!=='Dailymotion' || f.hasAudio===true)) ||
      info.galleryFileCount || info.galleryWillCreateVideo)return {urls:[]}
   const endpoint=new URL('/api/v1/download?wait=true&download=true',origin)
   const separate=info.formats.some((f:{hasVideo?:boolean,hasAudio?:boolean,resolution?:string,abr?:number})=>
@@ -158,6 +193,13 @@ const clipDrop:Resolver=async(post,signal)=>{
   const item=data.downloads.find((entry:{type:string,format:string})=>entry?.type==='video' && entry.format==='MP4')
   const file=publicFile(item?.url)
   if(!file)return {urls:[]}
+  if(post.platform==='Twitch'){
+    const clip=twitchClip(file)
+    const thumb=publicFile(data.thumbnail)
+    if(!clip || thumb?.hostname!=='static-cdn.jtvnw.net' ||
+      !thumb.pathname.includes('/'+clip.asset+'/'+clip.orientation+'/thumb/'))return {urls:[]}
+    return {urls:[file]}
+  }
   if(post.platform==='Mastodon' && attachment(file,post))return {urls:[file]}
   if(post.platform==='Bluesky')return skyPlaylist(post,signal,file)
   if(post.platform==='Instagram'){
@@ -297,17 +339,32 @@ async function selectSource(post:SocialPost,signal:AbortSignal,eligible:Source[]
   }
 }
 
-export async function raceVideo(post:SocialPost,signal:AbortSignal,report:Report,tried:Set<string>){
+export async function raceVideo(post:SocialPost,signal:AbortSignal,report:VideoReport,tried:Set<string>){
+  // Dailymotion also has private and password-protected shares. Confirm the
+  // canonical ID with the publisher before sending a public URL to a source.
+  if(post.platform==='Dailymotion'){
+    report('Checking whether this Dailymotion video is public…')
+    const url=new URL('https://api.dailymotion.com/video/'+post.id+'?fields=id,private,published,password_protected,media_type,duration')
+    const video=await metadata(url,AbortSignal.any([signal,AbortSignal.timeout(15000)])).catch(()=>undefined)
+    signal.throwIfAborted()
+    if(video?.id!==post.id || video.private!==false || video.published!==true ||
+      video.password_protected!==false || video.media_type!=='video' || !(video.duration>0)){
+      throw Error('Dailymotion couldn’t confirm a public recording. Check the link or try a direct video file.')
+    }
+  }
   if(post.expandFirst){
     const expanded=await expandShare(post,signal,report)
     signal.throwIfAborted()
-    if(!expanded)throw Error('This short link didn’t lead to a public LinkedIn post. Copy the full post link from LinkedIn.')
+    if(!expanded)throw Error(post.platform==='Pinterest'
+      ?'Couldn’t find a video Pin from this short link. Copy the full Pin link from Pinterest.'
+      :'This short link didn’t lead to a public LinkedIn post. Copy the full post link from LinkedIn.')
     post=expanded
   }
   const sources=sourcesFor(post.platform)
   const canExpand=tried.size===0 && post.short
   const transfers=new Set<string>()
   let failure:Error|undefined
+  let deferred:{at:number,post:SocialPost,offer:Offer}|undefined
   while(true){
     signal.throwIfAborted()
     const eligible=sources.filter(source=>!tried.has(source.name))
@@ -337,13 +394,26 @@ export async function raceVideo(post:SocialPost,signal:AbortSignal,report:Report
       return {file,label,post}
     }catch(error){
       signal.throwIfAborted()
+      if(error instanceof WebDownloaderBusy && error.retryAt-Date.now()<=60000){
+        deferred={at:error.retryAt,post,offer:winner.offer}
+      }
       failure=error instanceof Error?error:Error(unavailable)
     }
   }
+  // Other eligible sources get the first chance. Replay a refused start
+  // only once, outside the race, so a second conflict can't create a loop.
+  if(deferred){
+    await waitForRetry(deferred.at,signal,report)
+    const label='WebDownloader'
+    const file=await transferVideo(deferred.post,label,deferred.offer,signal,report,false)
+    return {file,label,post:deferred.post}
+  }
+  if(!failure && post.platform==='Pinterest')throw Error('No video found for this Pin. Try a public video Pin.')
+  if(!failure && post.platform==='Twitch')throw Error('No source could open this Twitch clip. Check that the clip is still public.')
   throw failure ?? Error(unavailable)
 }
 
-async function transferVideo(post:SocialPost,label:string,offer:Offer,signal:AbortSignal,report:Report,backupReady:boolean){
+async function transferVideo(post:SocialPost,label:string,offer:Offer,signal:AbortSignal,report:VideoReport,backupReady:boolean){
   signal.throwIfAborted()
   const url=offer.urls[0]
   const stalled=new AbortController()
@@ -352,18 +422,22 @@ async function transferVideo(post:SocialPost,label:string,offer:Offer,signal:Abo
   const progress=(text:string,timeout=45000)=>{
     window.clearTimeout(timer)
     timer=window.setTimeout(()=>stalled.abort(),timeout)
-    report(label+' · '+text)
+    report(label+' · '+text,{allowRestart:label!=='WebDownloader'})
   }
   // A quick lookup can still lead to a stalled file host. For direct
   // transfers the first chunk resets this shorter timer to the usual
   // progress watchdog. Server-side merge jobs need their preparation time.
-  if(offer.downloadBody)progress('Preparing video…',90000)
+  if(label==='WebDownloader')progress('Preparing video… This can take up to 80 seconds.',90000)
+  else if(offer.downloadBody)progress('Preparing video…',90000)
   else progress('Getting video…',backupReady?backupDelay:45000)
   try{
     // Bluesky's public getBlob endpoint may redirect a GET to its R2 bucket.
     // Accept only that account, the matching server and exactly the same blob.
     const sky=post.platform==='Bluesky'
     const response=await request(url,transfer,sky?'follow':'error',offer.downloadBody)
+    // Twitch labels its MP4 files as generic binary data. Require the usual
+    // file signature, track, size and playback checks before showing Save.
+    if(post.platform==='Twitch' && response.type==='binary/octet-stream')response.type='application/octet-stream'
     if(sky && response.url.href!==url.href){
       const host=url.hostname.replaceAll('.','-')+'-public.8443bac20f1f475b04c034a0d98c7ed9.r2.cloudflarestorage.com'
       const path='/blocks/'+encodeURIComponent(url.searchParams.get('did')!)+'/'+url.searchParams.get('cid')
@@ -390,6 +464,10 @@ async function transferVideo(post:SocialPost,label:string,offer:Offer,signal:Abo
     return file
   }catch(error){
     signal.throwIfAborted()
+    if(label==='WebDownloader' && error instanceof HttpError){
+      if(error.status===409)throw new WebDownloaderBusy(error.retryAfter)
+      if(error.status===425)throw Error('WebDownloader is still preparing this video. Give it a minute before trying again.')
+    }
     const reason=stalled.signal.aborted ? 'The transfer stalled.'
       : error instanceof Error && error.name==='Error' ? error.message : 'Couldn’t verify the file.'
     throw Error(label+' · '+reason)

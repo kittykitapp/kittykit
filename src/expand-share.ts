@@ -4,11 +4,17 @@ import type {Report} from './source'
 
 // Resolve just a recognized social short link. These services return
 // redirect metadata, never a trusted download URL or an arbitrary new host.
+function shareTarget(url:string,first:unknown,second:unknown){
+  const pin=url.match(/^https:\/\/pin\.it\/([a-zA-Z0-9]{5,24})$/)
+  if(pin && first==='https://api.pinterest.com/url_shortener/'+pin[1]+'/redirect/')return second
+  return first
+}
+
 async function redirectCheck(url:string,signal:AbortSignal){
   const data=await metadata(new URL('https://www.redirectcheck.org/api/check'),signal,JSON.stringify({url}))
   if(data?.url!==url || data.error || data.loop?.detected || !Array.isArray(data.redirects))return
-  const first=data.redirects[0]
-  if(first?.from===url)return first.to
+  const [first,next]=data.redirects
+  if(first?.from===url)return shareTarget(url,first.to,next?.from===first.to?next?.to:undefined)
 }
 
 async function domainee(url:string,signal:AbortSignal){
@@ -17,8 +23,11 @@ async function domainee(url:string,signal:AbortSignal){
   const result=await metadata(endpoint,signal)
   const data=result?.data
   if(result?.ok!==true || data?.startUrl!==url || !Array.isArray(data.hops))return
-  const [first,next]=data.hops
-  if(first?.url===url && [301,302,303,307,308].includes(first.status))return next?.url
+  const [first,next,last]=data.hops
+  const redirects=[301,302,303,307,308]
+  if(first?.url===url && redirects.includes(first.status)){
+    return shareTarget(url,next?.url,redirects.includes(next?.status)?last?.url:undefined)
+  }
 }
 
 export async function expandShare(post:SocialPost,signal:AbortSignal,report:Report){
