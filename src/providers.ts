@@ -1,5 +1,5 @@
 import {adFreeEdition,verificationBuild,videoEdition} from './build'
-import {providerFor,track,failureReason} from './analytics'
+import {providerFor,track,failureReason,resolvedBy,elapsed} from './analytics'
 import {setupDashboard} from './dashboard'
 import {setupDirectory} from './source-list'
 import {countLink} from './counter'
@@ -82,6 +82,7 @@ export function handlesLink(url:URL){
 }
 
 function showWinner(file:File,label:string,post:SocialPost|undefined,tried:Set<string>){
+  if(post)resolvedBy(label,sourcesFor(post.platform).find(s=>s.name===label)?.fallback?'backup':'primary')
   const poster=el('media').querySelector('canvas')
   const view=window.openKittyFile(file)
   sourceInfo(label)
@@ -241,7 +242,8 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
   try{
     report('Opening the file…')
     if(videoEdition || (verificationBuild && post && sourcesFor(post.platform).length)){
-      const result=post?await raceVideo(post,current,report,tried):{...await publisherFile(url,current,report),post:undefined}
+      const directResolver=drive || dropboxFile(url)?'storage':'publisher'
+      const result=post?await raceVideo(post,current,report,tried):{...await directAttempt(url,current,report,directResolver),post:undefined}
       const {label}=result
       let {file}=result
       // Don't force a large original through a conversion before it can be saved.
@@ -253,8 +255,8 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
       current.throwIfAborted()
       showWinner(file,label,result.post,tried)
       if(videoEdition){
-        const resolver=result.post?label:drive || dropboxFile(url)?'storage':'publisher'
-        track('link_ready',{resolver,audio_mode:kindOf(file)!=='video'?undefined:hasAudioTrack(file)?'embedded':canExportMP3(file)?'separate':'silent'})
+        if(!result.post)resolvedBy(directResolver,'direct')
+        track('link_ready',{audio_mode:kindOf(file)!=='video'?undefined:hasAudioTrack(file)?'embedded':canExportMP3(file)?'separate':'silent'})
         countLink(providerFor(url))
         recordDomain(url)
       }
@@ -301,6 +303,24 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
 }
 
 // For other websites the publisher is the only recipient of the input.
+async function directAttempt(url:URL,signal:AbortSignal,report:Report,resolver:string){
+  const route={resolver,route_type:'direct'}
+  const started=performance.now()
+  track('source_attempt',route)
+  try{
+    const result=await publisherFile(url,signal,report)
+    signal.throwIfAborted()
+    track('source_result',{...route,action_result:'success',speed_band:elapsed(started)})
+    return result
+  }catch(error){
+    if(!signal.aborted && !(error instanceof DOMException && error.name==='AbortError')){
+      track('source_result',{...route,action_result:'failed',speed_band:elapsed(started),
+        reason:failureReason(error instanceof Error?error.message:'')})
+    }
+    throw error
+  }
+}
+
 // Parse inert declarations once. Never run a site's scripts or follow embeds.
 async function publisherFile(url:URL,signal:AbortSignal,report:Report){
   if(linkedInHost(url.hostname)){

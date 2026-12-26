@@ -302,6 +302,7 @@ async function selectSource(post:SocialPost,signal:AbortSignal,eligible:Source[]
     return Promise.any(group.map(async source=>{
       const started=performance.now()
       const route={resolver:source.name,route_type:source.fallback?'backup':'primary'}
+      track('source_attempt',route)
       try{
         const offer=await source.resolve(post,deadline)
         deadline.throwIfAborted()
@@ -422,8 +423,19 @@ export async function raceVideo(post:SocialPost,signal:AbortSignal,report:VideoR
     track('source_retry',{resolver:'WebDownloader'})
     await waitForRetry(deferred.at,signal,report)
     const label='WebDownloader'
-    const file=await transferVideo(deferred.post,label,deferred.offer,signal,report,false)
-    return {file,label,post:deferred.post}
+    const route={resolver:label,route_type:sources.find(s=>s.name===label)?.fallback?'backup':'primary'}
+    const started=performance.now()
+    try{
+      const file=await transferVideo(deferred.post,label,deferred.offer,signal,report,false)
+      track('transfer_result',{...route,action_result:'success',speed_band:elapsed(started)})
+      return {file,label,post:deferred.post}
+    }catch(error){
+      if(!signal.aborted && !(error instanceof DOMException && error.name==='AbortError')){
+        track('transfer_result',{...route,action_result:'failed',speed_band:elapsed(started),
+          reason:failureReason(error instanceof Error?error.message:'')})
+      }
+      throw error
+    }
   }
   if(!failure && post.platform==='Pinterest')throw Error('No video found for this Pin. Try a public video Pin.')
   if(!failure && post.platform==='Twitch')throw Error('No source could open this Twitch clip. Check that the clip is still public.')

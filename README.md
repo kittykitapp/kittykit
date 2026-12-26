@@ -57,6 +57,8 @@ The video build is a static site. Video providers receive requests directly from
 
 ## Sharing
 
+For production use `KITTYKIT_SHORTCUT_HOST=kittykit.app npm run build` after signing for `https://kittykit.app`. Verify the signed file is present in `dist/shortcuts/kittykit.app/` before deploying the static output to the `kittykit-app` Pages project on branch `main`. Keep the separate trial project on its preview shortcut.
+
 Use `/?setup=auto` for one setup link across devices. Incoming shares take precedence. On desktop, KittyKit offers the browser’s install prompt when available, **Add to Dock** instructions on recent macOS Safari, or **Bookmark** with the keyboard shortcut and a draggable link. **Share Kitty** sends friends to the KittyKit homepage.
 
 - **Android** — Tap **Add Shortcut** in Chrome to install, then launch once online. Compatible apps can use the [PWA share target](https://developer.chrome.com/docs/capabilities/web-apis/web-share-target).

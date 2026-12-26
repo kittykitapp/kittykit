@@ -47,7 +47,7 @@ const events = new Set([
   'reader_page','reader_zoom','reader_source','reader_preview','archive_search','share_tap','share_result','shortcut_tap','shortcut_prompt',
   'shortcut_result','shortcut_instructions','shortcut_setup','shortcut_copy','app_installed',
   'footer_open','dialog_close','cat_pet','cat_high_five','cat_chase','counter_view','counter_recorded',
-  'shortcut_download','source_result','source_retry','transfer_result','backup_started','audio_retry',
+  'shortcut_download','source_attempt','source_result','source_retry','transfer_result','backup_started','audio_retry',
   'directory_open','frame_preview','dashboard_open','dashboard_view','stamp_earned','sample_tap','counter_error','counter_tap','consent_granted','app_error',
 ])
 const allowed = {
@@ -117,6 +117,11 @@ export function begin(entry_method:string,link?:string) {
   }
   context={entry_method,provider,engine:'browser'}
   started=performance.now()
+}
+// Carry the verified winner forward to exports and save taps. Never use a
+// hostname or a file label here. track() checks resolver against the allowlist.
+export function resolvedBy(resolver:string,route_type:string){
+  if(frame)Object.assign(context,{resolver,route_type})
 }
 export function usingLocalFetcher(){
   if(frame)context.engine='on_device'

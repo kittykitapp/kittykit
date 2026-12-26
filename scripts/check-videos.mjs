@@ -29,6 +29,7 @@ async function fixture(browser,locale,privacy=false){
   page.setDefaultTimeout(9000)
   page.on('pageerror',e=>errors.push(e.message))
   await page.addInitScript(privacy=>{
+    Object.defineProperty(window,'EventSource',{value:undefined})
     Object.defineProperty(navigator,'globalPrivacyControl',{value:privacy==='gpc'})
     Object.defineProperty(navigator,'doNotTrack',{value:privacy==='dnt'?'1':null})
     // Exercise the manual dialog here. check-shortcuts covers native install.
@@ -46,8 +47,23 @@ async function fixture(browser,locale,privacy=false){
       return route.fulfill({path:file})
     }
     if(u.hostname==='kittykit-225c0-default-rtdb.firebaseio.com'){
-      const methods={...headers,'Access-Control-Allow-Methods':'GET,PUT,OPTIONS'}
+      const methods={...headers,'Access-Control-Allow-Methods':'GET,PUT,PATCH,OPTIONS'}
       if(r.method()==='OPTIONS')return route.fulfill({status:204,headers:methods})
+      if(path==='/leaderboard/total.json'){
+        assert.equal(r.method(),'GET')
+        return route.fulfill({headers:methods,json:Object.values(counts.domains).reduce((a,b)=>a+b,0)})
+      }
+      if(r.method()==='PATCH'){
+        assert.equal(path,'/leaderboard.json')
+        assert(!r.headers().referer && !r.headers().cookie)
+        const body=r.postDataJSON()
+        const key=Object.keys(body).find(k=>k.startsWith('domains/')).slice(8)
+        const plusOne={'.sv':{increment:1}}
+        assert.deepEqual(body,{total:plusOne,['domains/'+key]:plusOne})
+        counts.domains[key]=(counts.domains[key]||0)+1
+        writes.push(['domains',key])
+        return route.fulfill({headers:methods,status:204})
+      }
       const [,board,key]=path.match(/^\/leaderboard\/(domains|files)(?:\/([a-z0-9_-]+))?\.json$/)
       if(r.method()==='PUT'){
         assert(!r.headers().referer && !r.headers().cookie)
@@ -58,7 +74,7 @@ async function fixture(browser,locale,privacy=false){
       }
       assert.equal(board,'domains')
       assert.equal(u.searchParams.get('limitToLast'),'50')
-      return route.fulfill({headers:methods,json:counts[board]})
+      return route.fulfill({headers:methods,json:Object.fromEntries(Object.entries(counts[board]).sort((a,b)=>b[1]-a[1]).slice(0,50))})
     }
     calls.push(u.hostname+path)
     if(r.method()==='OPTIONS')return route.fulfill({status:204,headers})
@@ -91,7 +107,7 @@ async function checkSharedCounter(){
   const {page,counts,writes,errors}=await fixture(browser,'en-US','gpc')
   await page.addInitScript(()=>localStorage.setItem('kittykit.linksEaten','1'))
   counts.domains={example_org:2,example_com:1}
-  const board='https://kittykit-225c0-default-rtdb.firebaseio.com/leaderboard/domains.json*'
+  const board='https://kittykit-225c0-default-rtdb.firebaseio.com/leaderboard/total.json*'
   await page.route(board,r=>r.abort(),{times:1})
   await page.goto(origin)
   await page.getByRole('button',{name:'Kitty Stamps'}).waitFor()
@@ -114,6 +130,18 @@ async function checkSharedCounter(){
   assert.equal(await page.innerText('.orbit strong'),'13')
   await page.click('#closePrivacy')
   assert.equal(await page.innerText('#total'),'13 links eaten')
+  for(let i=0;i<60;i++)counts.domains['site'+i+'_com']=1
+  counts.domains.example_org=2600000
+  counts.domains.example_com=2300
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')))
+  await page.waitForSelector('#total[data-count="2602360"]')
+  await page.click('#stats')
+  await page.waitForSelector('.orbit strong')
+  assert.equal(await page.innerText('.orbit strong'),'2,602,360')
+  assert.equal(await page.locator('.ranks li').count(),50)
+  assert.deepEqual((await page.locator('.ranks strong').allTextContents()).slice(0,2),['2.6M','2.3K'])
+  assert.equal(await page.locator('.ranks strong').first().getAttribute('title'),'2,600,000')
+  await page.click('#closePrivacy')
   await page.click('#total')
   assert.equal(await page.locator('.stamps .earned').count(),0)
   assert.deepEqual(writes,[])
@@ -141,6 +169,19 @@ async function checkButton(page,selector){
 
 try{
   await checkSharedCounter()
+  const direct=await fixture(browser,'en-US')
+  await direct.page.goto(origin+'/#url='+encodeURIComponent('https://video.example.com/clip.mp4'))
+  await direct.page.waitForSelector('#download[href]')
+  await direct.page.waitForFunction(()=>document.querySelector('#kittykit-analytics')?.contentWindow.events?.some(([name])=>name==='link_ready'))
+  const directEvents=await direct.page.evaluate(()=>document.querySelector('#kittykit-analytics').contentWindow.events)
+  for(const event of ['source_attempt','source_result','link_ready']){
+    const metrics=directEvents.filter(([name])=>name===event)
+    assert.equal(metrics.length,1)
+    assert.equal(metrics[0][1].resolver,'publisher')
+    assert.equal(metrics[0][1].route_type,'direct')
+  }
+  assert(!JSON.stringify(directEvents).includes('video.example.com'))
+  await direct.page.close()
   const privatePreview=await fixture(browser,'en-US','gpc')
   await checkPreviews(privatePreview,origin,mp4)
   assert.deepEqual(privatePreview.writes,[])
@@ -250,6 +291,9 @@ try{
   assert.equal(match('link_ready')[0].provider,'youtube')
   assert.equal(match('link_ready')[0].entry_method,'paste')
   assert.equal(match('link_ready')[0].resolver,'WebDownloader')
+  assert.equal(match('link_ready')[0].route_type,'primary')
+  assert(match('source_attempt').some(e=>e.provider==='youtube' && e.resolver==='FFX'))
+  assert(match('save_tap').every(e=>e.resolver==='WebDownloader'))
   assert.deepEqual(match('transfer_result').map(e=>e.action_result),['failed','success'])
   assert.deepEqual(match('save_tap').map(e=>e.output_format),['mp4','mp3'])
   assert.deepEqual(match('page_view').map(e=>e.screen_name),['home','privacy','home','download','home','analytics','home','download','home','download','home','privacy'])

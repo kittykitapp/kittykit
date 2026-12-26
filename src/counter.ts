@@ -1,7 +1,7 @@
 import {adFreeEdition, singleFile, videoEdition} from './build'
 import {record,type Platform} from './activity'
 import {track,earned} from './analytics'
-import {boardEnabled,watchDomains} from './leaderboard'
+import {boardEnabled,watchTotal} from './leaderboard'
 // The counter has no access to the source link, media bytes or file names.
 const study = import.meta.env.MODE === 'trial' || import.meta.env.MODE === 'design-kit' || singleFile || adFreeEdition
 const total = document.getElementById('total')!
@@ -40,8 +40,8 @@ function listen() {
 if(videoEdition){
   personal=localCount()
   if(boardEnabled){
-    watchDomains((stats,stale)=>{
-      if(stats)report(stats.total)
+    watchTotal((value,stale)=>{
+      if(value!==undefined)report(value)
       else{
         total.textContent=stale?'Kitty Stamps':'… links eaten'
         total.hidden=false

@@ -18,6 +18,8 @@ const setup=await fetch(endpoint('/.settings/rules'),{
 assert(setup.ok,await setup.text())
 const put=(key,value)=>fetch(endpoint('/leaderboard/'+key),{method:'PUT',body:JSON.stringify(value)})
 const increment={'.sv':{increment:1}}
+const bump=key=>fetch(endpoint('/leaderboard'),{method:'PATCH',body:JSON.stringify({total:increment,[key]:increment})})
+const total=async()=>await (await fetch(endpoint('/leaderboard/total'))).json()
 const top=async board=>{
   const response=await fetch(endpoint('/leaderboard/'+board)+'&orderBy=%22%24value%22&limitToLast=50')
   assert(response.ok)
@@ -32,6 +34,10 @@ for(const [key,value] of [
   ['domains/foo',1],['domains/127_0_0_1',1],['domains/evil_com',{name:'private'}],
   ['domains/evil_com/extra',1],['other/txt',1],
 ])assert.equal((await put(key,value)).status,401,key)
+assert.equal((await put('domains/unpaired_com',increment)).status,401)
+assert.equal((await put('total',100)).status,401)
+assert.equal((await bump('domains/invalid')).status,401)
+assert.equal(await total(),null)
 assert.equal(await top('domains'),null)
 assert.equal(await top('files'),null)
 const writes=[]
@@ -42,6 +48,7 @@ async function session(optOut=false){
   p.setDefaultTimeout(8500)
   p.on('pageerror',e=>errors.push(e.message))
   await p.addInitScript(off=>{
+    Object.defineProperty(window,'EventSource',{value:undefined})
     Object.defineProperty(navigator,'globalPrivacyControl',{value:off})
     Object.defineProperty(navigator,'doNotTrack',{value:null})
   },optOut)
@@ -53,8 +60,13 @@ async function session(optOut=false){
       return route.fulfill({path:resolve('dist','.'+file)})
     }
     if(u.origin===host){
-      const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET,PUT,OPTIONS'}
+      const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET,PUT,PATCH,OPTIONS'}
       if(request.method()==='OPTIONS')return route.fulfill({status:204,headers})
+      if(request.method()==='PATCH'){
+        assert(!request.headers().referer && !request.headers().cookie)
+        assert.deepEqual(request.postDataJSON(),{total:increment,'domains/sample_co_uk':increment})
+        writes.push(u.pathname)
+      }
       if(request.method()==='PUT'){
         assert(!request.headers().referer && !request.headers().cookie)
         assert.deepEqual(JSON.parse(request.postData()),increment)
@@ -112,12 +124,14 @@ try{
   assert.equal(await second.innerText('.orbit strong'),'1')
   assert.deepEqual(await second.locator('.ranks b').allTextContents(),['sample.co.uk'])
   assert.doesNotMatch(await second.innerText('article'),/Local files|PNG|TXT/i)
-  assert.deepEqual(writes,['/leaderboard/domains/sample_co_uk.json','/leaderboard/files/png.json','/leaderboard/files/txt.json','/leaderboard/files/other.json'])
+  assert.deepEqual(writes,['/leaderboard.json','/leaderboard/files/png.json','/leaderboard/files/txt.json','/leaderboard/files/other.json'])
   assert.deepEqual(await top('files'),{png:1,txt:1,other:1})
   const key='domains/sample_co_uk'
-  await Promise.all(Array.from({length:20},async()=>assert((await put(key,increment)).ok)))
+  await Promise.all(Array.from({length:20},async()=>assert((await bump(key)).ok)))
   for(const value of [null,0,1,23])assert.equal((await put(key,value)).status,401)
   assert.deepEqual(await top('domains'),{sample_co_uk:21})
+  assert.equal(await total(),21)
+  for(const value of [null,0,1,23])assert.equal((await put('total',value)).status,401)
   await second.reload()
   await second.waitForSelector('.ranks')
   assert.equal(await second.innerText('.ranks strong'),'21')
@@ -125,6 +139,9 @@ try{
   assert.equal(await second.innerText('#total'),'21 links eaten')
   await second.click('#total')
   assert.equal(await second.locator('.stamps .earned').count(),0)
+  await Promise.all(Array.from({length:55},async(_,i)=>assert((await bump('domains/site'+i+'_com')).ok)))
+  assert.equal(Object.keys(await top('domains')).length,50)
+  assert.equal(await total(),76)
   assert.deepEqual(errors,[])
   console.log('Passed Firebase rules, concurrent increments, two browser profiles, URL redaction, file picker, shared file and conversion.')
 }finally{await browser.close()}

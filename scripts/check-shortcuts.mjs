@@ -19,6 +19,7 @@ async function open(options={},settings={},address=local){
   p.setDefaultTimeout(8000)
   p.on('pageerror',e=>errors.push(e.message))
   await p.addInitScript(({platform,touches,standalone,install})=>{
+    Object.defineProperty(window,'EventSource',{value:undefined})
     Object.defineProperty(navigator,'globalPrivacyControl',{value:true})
     Object.defineProperty(navigator,'standalone',{value:!!standalone})
     Object.defineProperty(navigator,'userAgentData',{value:undefined})
@@ -33,8 +34,8 @@ async function open(options={},settings={},address=local){
     const u=new URL(route.request().url())
     if(u.hostname==='kittykit-225c0-default-rtdb.firebaseio.com'){
       assert.equal(route.request().method(),'GET')
-      assert.equal(u.pathname,'/leaderboard/domains.json')
-      return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{example_org:3}})
+      assert.equal(u.pathname,'/leaderboard/total.json')
+      return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:3})
     }
     if(u.origin===preview){
       if(u.pathname.startsWith('/shortcuts/')){

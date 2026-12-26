@@ -18,8 +18,9 @@ function setupAppleSharing() {
   const manual = el('manualShortcut') as HTMLDetailsElement
   // Only copy the app address, excluding any incoming share.
   const preview=/^[a-z0-9-]+\.kittykit-direct-trial\.pages\.dev$/.test(location.hostname)
-  const host=preview?'merged.kittykit-direct-trial.pages.dev':location.hostname
-  prefix.value=(preview?'https://'+host+'/':new URL('./', document.baseURI).href)+'#url='
+  const production=['www.kittykit.app','kittykit-app.pages.dev'].includes(location.hostname)
+  const host=preview?'merged.kittykit-direct-trial.pages.dev':production?'kittykit.app':location.hostname
+  prefix.value=(preview||production?'https://'+host+'/':new URL('./', document.baseURI).href)+'#url='
   copy.onclick = async () => {
     try {
       await navigator.clipboard.writeText(prefix.value)
@@ -115,7 +116,7 @@ export function setupShortcut(){
       help('Share to KittyKit','Choose Share → Send to KittyKit in another app. Kitty finds the link in the shared text and starts checking it right away.')
       void appleSetup?.()
     }else if(phone){
-      help('Share to KittyKit','In Chrome, tap ⋮, then Add to Home screen or Install and create shortcut. Choose Install and open KittyKit once. Then tap Share → KittyKit in a supported app.')
+      help('Share to KittyKit','In Chrome, tap ⋮ → Add to Home screen → Install. Open KittyKit once, then choose Share → KittyKit from another app. A simple bookmark won’t appear in Share.')
     }else if(button.dataset.mode==='dock'){
       help('Add to Dock','In Safari, choose File → Add to Dock, then click Add. You can also bookmark this page with ⌘D.')
     }else{

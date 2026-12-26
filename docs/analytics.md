@@ -8,9 +8,9 @@ The app still counts a file opened from the picker or share sheet once under its
 
 ### Shared counters
 
-KittyKit and the Pages preview share the US Realtime Database in Firebase project `kittykit-225c0`. [The counter client](../src/leaderboard.ts) sends an atomic increment under `leaderboard/domains` or `leaderboard/files` with credentials and referrer omitted. Dots in a domain become underscores. A visitor who turns off analytics or sends GPC or DNT can read the public rankings without adding to them. Local development and standalone builds skip the database. Offline opens and failed writes are not replayed. Counts start when the integration ships.
+KittyKit and the Pages preview share the US Realtime Database in Firebase project `kittykit-225c0`. [The counter client](../src/leaderboard.ts) updates `leaderboard/total` and `leaderboard/domains/<key>` in one atomic PATCH for each measured open. Local files increment only `leaderboard/files/<format>`. Requests omit credentials and referrer. Dots in a domain become underscores. A visitor who turns off analytics or sends GPC or DNT can read the public rankings without adding to them. Local development and standalone builds skip the database. Offline opens and failed writes are not replayed. Counts start when the integration ships.
 
-[Database rules](../database.rules.json) restrict writes to numeric increments of one per valid key. They deny deletion, arbitrary values and reads of the database root. Indexed queries return up to 50 top values per query. The chart labels the sum as a top 50 total when the query fills up. The paw and chart refresh together after domain writes, when the tab becomes visible, on reconnect and every 30 seconds while visible. A failed read keeps the last result or shows the stamp button if there is no result. These are approximate popularity rankings. Public clients can repeat increments or submit plausible domain keys. Check abuse and Spark usage before a large rollout.
+[Database rules](../database.rules.json) restrict writes to numeric increments of one per valid key. They deny deletion, arbitrary values and reads of the database root. The global total covers all tracked domains. The header subscribes to the number alone using Firebase server-sent events while the tab is visible. The dashboard reads the top 50 domains and refreshes the list after total changes, grouping rapid updates. The ring includes every domain outside the top five in its final segment. If the stream fails the client reads the last confirmed total over HTTPS and retries the connection every 15 seconds. These are approximate popularity rankings. Public clients can repeat increments or submit plausible domain keys. Check abuse and Spark usage before a large rollout.
 
 Run `npm run test:videos` to exercise a simulated database and SDK. To check the deployed rule set locally, start the Firebase Realtime Database emulator on loopback, then run `KITTY_EMULATOR_PORT=9000 node scripts/check-rankings.mjs` with its port and the built app. The test uses a fresh demo namespace. Keep the rules in sync with the format list.
 
@@ -30,8 +30,9 @@ The paw and leaderboard are independent of the GA4 snapshot. A snapshot includes
 | --- | --- |
 | Where did visitors come from? | `page_view` by `traffic_source`. This is a fixed referral or campaign category. Missing referrers appear as direct. Use GA country, device and browser reports for the audience. |
 | Which videos work? | Compare `link_submit` and `link_ready` by `provider` (the input platform) and `entry_method`. Filter out `sample` when measuring organic usage. |
-| Which resolver succeeds? | `source_result` measures lookup results. `transfer_result` records the actual transfer attempt. `link_ready` names the verified winner. Canceled lookups do not count as failures. |
+| Which resolver succeeds? | Break down by `provider` and `resolver`. `source_attempt` counts each started lookup, including losing races. `source_result` measures lookup results. `transfer_result` records the actual transfer attempt. `link_ready` names the verified winner. Canceled lookups do not count as failures. Direct files and page discovery use `publisher`, Drive and Dropbox use `storage`. The winning resolver stays on `save_tap` and export events until the preview closes. Other sites use the label `web` without sending their domain to GA4. |
 | How often do people save? | `save_tap` counts download starts. Browsers do not confirm that a file reached disk. Repeated clicks count. Compare users through the funnel for conversion. |
+| How often does each visitor open a link? | Filter GA4 to `link_ready` and compare event count, total users and event count per active user. Use event count divided by total users for opens per distinct measured opener. Compare by day for trends. Avoid matching people by IP address. |
 | How many people come back? | Use active users and retention in the property. Event totals count actions, and an individual can use several devices. |
 | What keeps people engaged? | Break down `dashboard_view` by `section`, and `stamp_earned` by `stamp_id`. Each stamp unlocks once per browser profile. |
 
@@ -57,7 +58,7 @@ The notice and **Privacy** share one preference. Revoking removes the frame, dis
 | --- | --- |
 | App and privacy | `page_view`, `app_online`, `app_offline`, `app_error`, `consent_granted`, `directory_open` |
 | Entry | `link_focus`, `link_paste`, `link_submit`, `link_ready`, `open_error`, `open_cancel`, `file_tap`, `file_chosen`, `share_received`, `local_open` |
-| Routing | `sample_tap`, `source_result`, `source_retry`, `backup_started`, `transfer_result`, `audio_retry` |
+| Routing | `sample_tap`, `source_attempt`, `source_result`, `source_retry`, `backup_started`, `transfer_result`, `audio_retry` |
 | Stats and stamps | `dashboard_open`, `dashboard_view`, `stamp_earned` |
 | File choice | `source_prompt`, `source_select`, `source_cancel` |
 | Preview | `frame_preview`, `metadata_ready`, `preview_tap`, `preview_open`, `preview_close`, `preview_unavailable`, `another_link`, `details_open`, `details_close` |

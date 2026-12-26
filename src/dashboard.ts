@@ -1,6 +1,6 @@
 import {activity,stamps,type Stamp} from './activity'
 import {track} from './analytics'
-import {boardEnabled,watchDomains,refreshDomains,type DomainStats,type Row} from './leaderboard'
+import {boardEnabled,watchDomains,type DomainStats,type Row} from './leaderboard'
 import styles from './dashboard.css?inline'
 
 const designs:Record<Stamp,[string,string]>={
@@ -18,6 +18,7 @@ function badge(id:Stamp,unlocked:boolean){
     </div><b>${stamps[id][0]}</b><small>${unlocked?'Earned':stamps[id][1]}</small></li>`
 }
 const num=(n:number)=>n.toLocaleString()
+const compact=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1})
 
 const palette=['#d5ff49','#ff80c9','#a9adff','#73e4d9','#ffbc86','#87caff']
 const sum=(rows:Row[])=>rows.reduce((n,r)=>n+r.value,0)
@@ -78,7 +79,7 @@ function leaders(rows:Row[]){
     if(i===0 || rows[i-1].value!==value)rank=i+1
     return `<li style="--tone:${palette[Math.min(i,5)]}"><span class="place">${rank}</span>
       <span class="emblem" aria-hidden="true">${mark(label)}</span><b>${label}</b>
-      <span class="rail"><i style="width:${value/rows[0].value*100}%"></i></span><strong>${num(value)}</strong></li>`
+      <span class="rail"><i style="width:${value/rows[0].value*100}%"></i></span><strong title="${num(value)}" aria-label="${num(value)} opens">${compact.format(value)}</strong></li>`
   })
   return `<ol class="ranks">${items.slice(0,6).join('')}</ol>`+
     (items.length>6?`<details class="moreRows"><summary><span>Show all ${items.length}</span><span>Show less</span></summary><ol class="ranks">${items.slice(6).join('')}</ol></details>`:'')
@@ -87,17 +88,18 @@ function leaders(rows:Row[]){
 function ring({rows,total}:DomainStats){
   let offset=0
   const slices=rows.slice(0,5)
-  if(rows.length>5)slices.push({label:'Remaining',value:sum(rows.slice(5))})
+  const rest=total-sum(slices)
+  if(rest>0)slices.push({label:'Remaining',value:rest})
+  const denominator=Math.max(total,sum(slices))
   const arcs=slices.map(({value},i)=>{
-    const angle=value/total*100
+    const angle=value/denominator*100
     const gap=slices.length===1?0:Math.min(.9,angle*.1)
     const arc=`<circle cx="60" cy="60" r="49" pathLength="100" fill="none" stroke="${palette[i]}" stroke-width="13"
         stroke-dasharray="${angle-gap} 100" stroke-dashoffset="-${offset}"/>`
     offset+=angle
     return arc
   }).join('')
-  const title=rows.length===50?'Top 50 Total':'Global Total'
-  return `<div class="mix"><h3>${title}</h3>
+  return `<div class="mix"><h3>Global Total</h3>
     <div class="orbit"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="49" fill="none" stroke="#443d53" stroke-width="13"/>${arcs}</svg>
     <div><strong>${num(total)}</strong>Links Opened</div></div></div>`
 }
@@ -134,10 +136,9 @@ export function mountDashboard(article:HTMLElement,signal:AbortSignal){
   }else{
     let previous=''
     content.innerHTML='<p class="fine loadingRanks">Counting paws…</p>'
-    content.onclick=e=>{if((e.target as Element).closest('.stale button'))void refreshDomains()}
-    watchDomains((stats,stale)=>{
+    const refresh=watchDomains((stats,stale)=>{
       if(stats){
-        const data=JSON.stringify(stats.rows)
+        const data=JSON.stringify(stats)
         if(data!==previous){
           const expanded=content.querySelector('details')?.open
           const focused=content.querySelector('summary:focus')
@@ -155,6 +156,7 @@ export function mountDashboard(article:HTMLElement,signal:AbortSignal){
           `<div class="stale fine">${stats?'Showing the last counts.':'Kitty couldn’t reach the leaderboard.'} <button>Try again</button></div>`)
       }
     },signal)
+    content.onclick=e=>{if((e.target as Element).closest('.stale button'))refresh()}
   }
   // The first navigation may precede analytics setup on a direct page load.
   queueMicrotask(()=>{
