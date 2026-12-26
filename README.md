@@ -2,7 +2,8 @@
 
 Tap **+** to open a file on your device, or paste or share **one public link**. KittyKit checks the source and shows a preview when it can. A file is saved only when you press **Download**. Getting a preview may transfer the whole file to your browser first.
 
-- For video, KittyKit tries to show a still from the same transfer. MP3 needs an audio track. **Smaller MP4** reduces the short edge to about 70% of its size, up to 720 pixels, and keeps the original if it is smaller.
+- For video, KittyKit tries to show a still from the same transfer. MP3 needs an audio track. **Smaller MP4** aims for 70% of the short edge, up to 720 pixels. The PWA uses browser codecs where available, including a local dav1d decoder for supported 8-bit AV1 clips. The browser writes to temporary local storage when possible. If the result would be bigger, Kitty tries a lower setting and compares the actual sizes. It keeps the original if neither copy saves space.
+- **Subtitles & Transcript** in the PWA reads the first usable text track in a video or audio file. Otherwise, **Transcribe** runs multilingual Whisper Tiny in a worker on 30-second chunks. The first use fetches a [32 MB model](https://huggingface.co/ggerganov/whisper.cpp) and the browser may cache it. Audio and transcript text stay on the device. Review generated wording and timing, then download SRT, VTT or TXT. The standalone HTML build does not include the speech worker.
 - Direct file links support common images and audio, paged PDFs, searchable ZIP listings, plain text, Markdown, CSV and JSON. Office Open XML files can be saved and opened in another app. Some public Reddit, LinkedIn and Bluesky photo posts also work through FFX.
 - The hosted site has separate `/about`, `/privacy`, `/terms` and `/analytics` routes. The standalone file uses fragment navigation. **File Info** names the service that supplied a file.
 
@@ -35,12 +36,12 @@ The video build is a static site. Video providers receive requests directly from
 
 ## Sharing
 
-Use `/?setup=auto` for one setup link across phones. Desktop **Add Shortcut** offers the available install prompt or browser-specific instructions. Incoming video shares take precedence. Older setup links also follow the current device.
+Use `/?setup=auto` for one setup link across devices. Incoming shares take precedence. On desktop, KittyKit offers the browser’s install prompt when available, **Add to Dock** instructions on recent macOS Safari, or **Bookmark** with the keyboard shortcut and a draggable link. **Share Kitty** sends friends to the KittyKit homepage.
 
 - **Android** — Tap **Add Shortcut** in Chrome to install, then launch once online. Compatible apps can use the [PWA share target](https://developer.chrome.com/docs/capabilities/web-apis/web-share-target).
-- **iPhone and iPad** — Open **Add Shortcut → Get iPhone Shortcut** in Safari. Open the downloaded file in Files, tap **Add Shortcut**, then use **Share → Send to KittyKit**. If the download is unavailable, **Set up manually** shows the [Apple Shortcuts](https://support.apple.com/en-gb/guide/shortcuts/apd163eb9f95/ios) steps.
+- **iPhone and iPad** — Open **Add Shortcut → Get Shortcut** in Safari. Open the downloaded file in Files, tap **Add Shortcut**, then use **Share → Send to KittyKit**. If the download is unavailable, **Set up manually** shows the [Apple Shortcuts](https://support.apple.com/en-gb/guide/shortcuts/apd163eb9f95/ios) steps.
 
-To provide the optional download, run `node scripts/shortcut.mjs https://your-site.example` on macOS with your actual HTTPS origin. Apple receives the workflow and site address for signing. After building, serve the generated file from `output/shortcuts/<hostname>/Send-to-KittyKit.shortcut` at `/shortcuts/<hostname>/Send-to-KittyKit.shortcut` with type `application/octet-stream`. Sign again and replace the installed Shortcut if the hostname changes.
+To provide the optional download, run `node scripts/shortcut.mjs https://your-site.example` on macOS with your actual HTTPS origin. Apple receives the workflow and site address for signing. Build with `KITTYKIT_SHORTCUT_HOST=your-site.example npm run build` to package the signed file and Pages headers. The default preview build picks up a signed workflow for `merged.kittykit-direct-trial.pages.dev` if present. Signed workflows stay out of Git. The manual setup instructions work without one. Sign again and replace the installed Shortcut if the hostname changes.
 
 ## Browser tests
 

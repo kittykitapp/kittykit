@@ -495,7 +495,7 @@ function showMedia(file: File, source: string, type: string, original: string, p
       if (!variants && !mp4) format.add('mp4', 'MP4')
       for (const q of variants?.choices ?? []) format.add(String(q),'MP4 · '+q+'p')
       player.onloadedmetadata = () => {
-        if (!media.contains(player)) return
+        if (!media.contains(player) || (videoEdition && player.src!==source)) return
         const height = preview?.resolution || Math.min(player.videoWidth, player.videoHeight)
         if(videoEdition){
           const target=Math.min(720,Math.floor(height*7/20)*2)
@@ -526,12 +526,12 @@ function showMedia(file: File, source: string, type: string, original: string, p
     const {signal} = job
     if (key === originalKey) return ready(original, file.name, file)
     if (preview && key === preview.format) return ready(source, preview.name, preview.blob)
-    const report = (_stage: string, percent = -1) => {
+    const report = (stage: string, percent = -1) => {
       if (signal.aborted) return
       making.hidden = false
       making.classList.toggle('measuring',percent < 0)
       making.style.setProperty('--progress',Math.max(0,percent)+'%')
-      making.querySelector('span')!.textContent = 'Creating '+(Number(key) ? key+'p MP4' : key.toUpperCase())+(percent < 0 ? '…' : '')
+      making.querySelector('span')!.textContent = (stage.startsWith('Compressing')?stage:'Creating '+(Number(key) ? key+'p MP4' : key.toUpperCase()))+(percent < 0 ? '…' : '')
       making.querySelector('strong')!.textContent = percent < 0 ? '' : percent+'%'
     }
     report('Preparing')
@@ -551,6 +551,8 @@ function showMedia(file: File, source: string, type: string, original: string, p
         ? await imageCopy(player, file.name, key, signal)
         : variants?.choices.includes(Number(key))
         ? await variants.get(Number(key),signal,report)
+        : import.meta.env.MODE==='videos' && Number(key)
+        ? await (await import('./compress')).compress(file,Number(key),signal,report)
         : await encode(file, key === 'mp3' ? 'mp3' : 'mp4', signal, report, Number(key) || undefined)
       signal.throwIfAborted()
       if(videoEdition && Number(key) && out.blob.size>=file.size){
@@ -563,6 +565,10 @@ function showMedia(file: File, source: string, type: string, original: string, p
       }
       exportURL = URL.createObjectURL(out.blob)
       ready(exportURL, out.name, out.blob)
+      if(videoEdition && Number(key) && out.blob.size<file.size){
+        const saved=(1-out.blob.size/file.size)*100
+        status.textContent=sizeLabel(file.size)+' → '+sizeLabel(out.blob.size)+' · '+(saved<1?'<1':Math.min(99.9,Math.round(saved*10)/10))+'% smaller'
+      }
       if (player instanceof HTMLMediaElement && player.error) {
         // Keep this preview usable when the next format selection releases its download URL.
         player.src = local(keepFor(out.blob,viewing.signal))
@@ -583,13 +589,30 @@ function showMedia(file: File, source: string, type: string, original: string, p
     if (player instanceof HTMLImageElement) {
       document.getElementById('format')!.hidden = true
       details(media,file)
-    } else status.textContent = 'This browser can’t preview the original. Choose another format.'
+    } else {
+      status.textContent = 'This browser can’t preview the original. Choose another format.'
+      if(import.meta.env.MODE==='videos' && player instanceof HTMLVideoElement){
+        void import('./compress').then(m=>m.av1ShortEdge(file)).then(edge=>{
+          if(!edge || !media.contains(player) || !player.error)return
+          const target=Math.min(720,Math.floor(edge*7/20)*2)
+          if(target<64)return
+          format.add(String(target),'Smaller MP4')
+          control.disabled=false
+          status.textContent='This browser can’t play AV1. Choose Smaller MP4 for a playable copy.'
+        }).catch(()=>{})
+      }
+    }
   }
   player.addEventListener(player instanceof HTMLImageElement ? 'load' : 'loadedmetadata',refreshInfo)
   const surface = player instanceof HTMLVideoElement || (videoEdition && player instanceof HTMLAudioElement)
     ? videoPlayer(player,panel.parentElement!,viewing.signal,!videoEdition || hasAudioTrack(file))
     : player
   media.replaceChildren(surface)
+  if(import.meta.env.MODE==='videos' && player instanceof HTMLMediaElement){
+    const {signal}=viewing
+    void import('./captions').then(({captionButton})=>captionButton(file,player,signal))
+      .catch(()=>{if(!signal.aborted)track('captions_error')})
+  }
   if(player instanceof HTMLMediaElement && file.size>=diskThreshold)player.preload='metadata'
   player.src = source
 }

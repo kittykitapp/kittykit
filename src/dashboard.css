@@ -24,8 +24,7 @@ body[data-page=analytics] .storyPage .storyHead{margin:0}
 .insights{--soft:#c8bfd5;--rule:#fff3ff24;color:var(--ivory);font:15px/1.35 var(--ui);font-variant-numeric:tabular-nums}
 .insights .reportHead{display:flex;justify-content:space-between;align-items:end;position:relative;color:var(--ink)}
 .storyPage .insights h1{font-size:clamp(38px,7vw,65px);margin-bottom:24px}
-.reportKitty{margin:0 4% 0 0;transform:translateY(16%);width:clamp(132px,31%,235px);user-select:none;pointer-events:none;position:relative;z-index:1}
-.reportKitty .fur{clip-path:none;width:100%;position:static;transform:none;display:block}
+.reportKitty{margin-right:4%;width:clamp(132px,31%,235px)}
 .reportKitty:before,.reportKitty:after{content:'✦';color:#fffcce;position:absolute;left:6%;top:31%;font-size:23px;rotate:-10deg}
 .reportKitty:after{left:1%;top:59%;font-size:13px}
 .reportPanel{box-shadow:0 5px #1c1724,0 24px 60px #3117433b;background:var(--shell);border-radius:28px;overflow:hidden}
@@ -87,7 +86,7 @@ body[data-page=analytics] .storyPage .storyHead{margin:0}
  .storyPage nav{font-size:14px;gap:clamp(10px,4vw,21px)}
  .insights .reportHead{padding:16px 4px 0}
  .storyPage .insights h1{margin-bottom:12px;font-size:clamp(34px,9vw,50px)}
- .reportKitty{width:39%;margin-right:1%}
+ .reportKitty{width:39%;margin-right:4%}
  .reportKitty:before{font-size:15px}
  .reportPanel{border-radius:21px}
  .statsContent{padding:19px 5% 24px}

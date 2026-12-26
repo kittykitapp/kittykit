@@ -100,7 +100,7 @@ async function exercise(engine,prefix){
     await p.click('#format')
     await p.getByRole('option',{name:'Smaller MP4'}).click()
     await p.waitForSelector('#download[href]')
-    assert.equal(await p.innerText('#converting'),'')
+    assert.match(await p.innerText('#converting'),/% smaller/)
     assert.match(await p.getAttribute('#download','download'),/126p\.mp4$/)
     const small=await save()
     assert(small>1000 && small<1024*1024)

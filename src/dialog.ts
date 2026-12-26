@@ -1,3 +1,5 @@
+import {track} from './analytics'
+
 const el = (id: string) => document.getElementById(id)!
 
 // iPadOS can request desktop sites and identify as a touch-capable Mac.
@@ -8,30 +10,16 @@ const platform = hints?.platform || navigator.platform
 const android = /Android/i.test(ua) || platform === 'Android'
 const ios = /iPhone|iPad|iPod/i.test(ua) || platform === 'iOS'
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-export const device = android ? 'android' : ios ? 'ios' : 'desktop'
-
-export function setupInstructions() {
-  if(location.protocol==='file:')return 'Bookmark this file to open KittyKit again. Press '+(/Mac/.test(platform)?'⌘D':'Ctrl+D')+'.'
-  if (device === 'ios') {
-    return 'On iPhone or iPad, open KittyKit in Safari. Tap Share → Add to Home Screen. Turn on Open as Web App if shown, then tap Add.'
-  }
-  if (device === 'android') {
-    return 'In Chrome, tap ⋮ → Add to Home screen → Install. Open KittyKit once, then use Share → KittyKit from a video app.'
-  }
-  if(/Mac/.test(platform)&&/Safari/.test(ua)&&!/Chrome|Edg/.test(ua))return 'In Safari, choose File → Add to Dock, then click Add.'
-  if(/Edg\//.test(ua))return 'In Edge, open the menu, choose Apps, then install KittyKit.'
-  if(/Chrome\//.test(ua))return 'In Chrome, open the menu and choose Cast, save, and share → Create shortcut. Name it KittyKit and click Create.'
-  return 'Bookmark KittyKit with '+(/Mac/.test(platform)?'⌘D':'Ctrl+D')+' or drag the address to your desktop to save a shortcut.'
-}
-
-export function setupAppleSharing() {
+function setupAppleSharing() {
   const template = el('appleSetup') as HTMLTemplateElement
   template.replaceWith(template.content)
   const prefix = el('shortcutPrefix') as HTMLInputElement
   const copy = el('copyPrefix')
   const manual = el('manualShortcut') as HTMLDetailsElement
   // Only copy the app address, excluding any incoming share.
-  prefix.value = new URL('./', document.baseURI).href + '#url='
+  const preview=/^[a-z0-9-]+\.kittykit-direct-trial\.pages\.dev$/.test(location.hostname)
+  const host=preview?'merged.kittykit-direct-trial.pages.dev':location.hostname
+  prefix.value=(preview?'https://'+host+'/':new URL('./', document.baseURI).href)+'#url='
   copy.onclick = async () => {
     try {
       await navigator.clipboard.writeText(prefix.value)
@@ -48,14 +36,132 @@ export function setupAppleSharing() {
   return async () => {
     // A signed workflow points to one HTTPS site. Never offer a copy for a retired tunnel.
     const hosted = location.protocol === 'https:' && !location.port
-    const path = '/shortcuts/' + location.hostname + '/Send-to-KittyKit.shortcut'
+    const path = '/shortcuts/' + host + '/Send-to-KittyKit.shortcut'
     const available = hosted && await fetch(path, {
       method: 'HEAD', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(5000),
     }).then(response => response.ok && response.headers.get('content-type')?.split(';')[0] === 'application/octet-stream')
       .catch(() => false)
-    if (available) download.href = path
+    if(available)download.href=path
+    else download.removeAttribute('href')
     el('shortcutCheck').hidden = true
     signed.hidden = !available
-    manual.open = !available
+    if(!available)manual.open=true
   }
+}
+
+type Prompt=Event & {
+  prompt(): Promise<void>
+  userChoice:Promise<{outcome:'accepted'|'dismissed'}>
+}
+
+export function setupShortcut(){
+  const page=new URL(location.href)
+  const setupLink=['auto','ios','android','desktop'].includes(page.searchParams.get('setup')||'')
+  if(setupLink){
+    page.searchParams.delete('setup')
+    history.replaceState(null,'',page)
+  }
+  const button=el('install') as HTMLButtonElement
+  const label=button.querySelector('span')!
+  const icon=button.querySelector('svg')!
+  const plus=icon.innerHTML
+  const dialog=el('shortcut') as HTMLDialogElement
+  const native=el('nativeInstall') as HTMLButtonElement
+  const nav=navigator as Navigator & {standalone?:boolean,install?:()=>Promise<object>}
+  const standalone=matchMedia('(display-mode: standalone)')
+  const localFile=location.protocol==='file:'
+  const apple=ios && !localFile
+  const phone=android && !localFile
+  const mac=/Mac/i.test(platform) || /Macintosh/.test(ua)
+  const safari=mac && /Version\/(1[7-9]|[2-9]\d)\..*Safari\//.test(ua) && !/Chrome|Edg|OPR/.test(ua)
+  const appleSetup=apple?setupAppleSharing():null
+  if(!apple)el('appleSetup').remove()
+  const home=new URL(localFile?location.pathname:'./',location.href)
+  const bookmark=el('bookmarkHome') as HTMLAnchorElement
+  bookmark.href=home.href
+  el('bookmarkKeys').innerHTML='<kbd>'+(mac?'⌘':'Ctrl')+'</kbd> + <kbd>D</kbd>'
+  let installed=false
+  let prompt:Prompt|undefined
+  let useInstallAPI=!localFile && !apple && typeof nav.install==='function'
+  const nativeReady=()=>!!prompt || useInstallAPI
+  function refresh(){
+    button.hidden=!apple && (installed || standalone.matches || !!nav.standalone)
+    const mode=apple || phone || nativeReady()?'shortcut':safari && !localFile?'dock':'bookmark'
+    label.textContent=mode==='shortcut'?'Add Shortcut':mode==='dock'?'Add to Dock':'Bookmark'
+    icon.innerHTML=mode==='bookmark'?'<path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4Z"/>':plus
+    button.dataset.mode=mode
+    native.hidden=!nativeReady() || button.hidden
+  }
+  function help(title:string,message:string,bookmarkHelp=false){
+    el('setupTitle').textContent=title
+    el('setupMessage').textContent=message
+    el('bookmarkHelp').hidden=!bookmarkHelp
+    track('shortcut_instructions')
+    if(!dialog.open)dialog.showModal()
+  }
+  function showSetup(){
+    if(apple){
+      help('Share to KittyKit','Choose Share → Send to KittyKit in another app. Kitty finds the link in the shared text and starts checking it right away.')
+      void appleSetup?.()
+    }else if(phone){
+      help('Share to KittyKit','In Chrome, tap ⋮, then Add to Home screen or Install and create shortcut. Choose Install and open KittyKit once. Then tap Share → KittyKit in a supported app.')
+    }else if(button.dataset.mode==='dock'){
+      help('Add to Dock','In Safari, choose File → Add to Dock, then click Add. You can also bookmark this page with ⌘D.')
+    }else{
+      help('Bookmark KittyKit','Press these keys together to bookmark this page.',true)
+    }
+  }
+  function added(){
+    if(installed)return
+    installed=true
+    prompt=undefined
+    refresh()
+    if(phone && !location.hash && !document.body.dataset.page && !document.querySelector('dialog[open]:not(#shortcut)')){
+      help('Share to KittyKit','Open KittyKit once after installation. Then choose Share → KittyKit in a supported app. Kitty picks the link out of the message and starts checking it.')
+    }else dialog.close()
+  }
+  async function install(){
+    const event=prompt
+    if(!event && !useInstallAPI)return showSetup()
+    prompt=undefined
+    button.disabled=native.disabled=true
+    try{
+      track('shortcut_prompt')
+      if(event){
+        await event.prompt()
+        if((await event.userChoice).outcome!=='accepted'){
+          track('shortcut_result',{action_result:'cancel'})
+          return
+        }
+      }else await nav.install!()
+      track('shortcut_result',{action_result:'success'})
+      added()
+    }catch(e){
+      const cancelled=e instanceof DOMException && e.name==='AbortError'
+      track('shortcut_result',{action_result:cancelled?'cancel':'failed'})
+      if(!cancelled && !installed){
+        useInstallAPI=false
+        refresh()
+        showSetup()
+      }
+    }finally{
+      button.disabled=native.disabled=false
+      refresh()
+    }
+  }
+  if(!apple && !localFile){
+    window.addEventListener('appinstalled',added)
+    standalone.addEventListener('change',refresh)
+    window.addEventListener('beforeinstallprompt',event=>{
+      if(button.hidden)return
+      event.preventDefault()
+      prompt=event as Prompt
+      refresh()
+    })
+  }
+  refresh()
+  button.onclick=native.onclick=install
+  el('finishSetup').onclick=()=>dialog.close()
+  const incoming=page.hash || ['share','url','text','title'].some(key=>page.searchParams.has(key))
+  if(setupLink && !button.hidden && !incoming)showSetup()
 }

@@ -58,17 +58,17 @@ function directory(){
 function about(){
   return `<div class="story">
     <div class="storyIntro"><span class="kicker">About KittyKit</span>
-    <h1>Made it? <em>Keep it.</em></h1>
-    <p>Your cut is due tonight. The perfect shot is on a phone you traded in two years ago. Then you remember you posted it.</p></div>
-    <div class="storyCat" aria-hidden="true"></div></div>
+    <h1>Save the <em>spark.</em></h1>
+    <p>Keep the work you’ve made and the things that make you want to create again.</p></div>
+    <div class="storyCat panelKitty" aria-hidden="true"></div></div>
     <div class="paper">
     <h2>Why we built KittyKit</h2>
-    <p>We think getting your own footage back should be as easy as sharing the post. That’s the idea behind KittyKit, whether you’re cutting your first reel or digging through five years of work for a client.</p>
-    <h2>What Kitty looks for</h2>
-    <p>Kitty checks which sources can open your post. If the first copy won’t play, she tries another when one’s available. You can also paste a direct file link or tap + to open a file on your device. Check the shot, listen back or flip through the pages before you save.</p>
-    <p>Need a smaller MP4 for a client? Your browser makes it here. We don’t keep a library of your work. ${link('privacy','See who gets your link')}.</p>
-    <h2>Your work should move with you</h2>
-    <p>We want you to be able to leave an app without leaving years of work behind. Save the pieces you care about while you can still reach them. And keep the camera originals when you have them. That posted clip might have lost a little detail.</p>
+    <p>Sometimes you save a whole video for three seconds of light. Sometimes it’s your own reel, and you’ve just thought of a better ending.</p>
+    <p>We built KittyKit so you can get back to that moment as easily as you can share it.</p>
+    <h2>From a link to your next project</h2>
+    <p>Share a post with KittyKit or paste a link. Kitty checks the available sources for a copy you can preview. Pick a format and save it when you’re ready. You can also open a file with + and convert it right in your browser.</p>
+    <h2>Keep the creator in the picture</h2>
+    <p>Save your own work and anything you have permission to download. When someone else’s work inspires you, keep their name and the original link with it. Before you use it in a project, check the license or ask the creator.</p>
     <a class="bright" href="./" data-return>Try KittyKit <span aria-hidden="true">↗</span></a>
     </div>`
 }
@@ -76,7 +76,7 @@ function privacy(){
   return `<span class="kicker">Privacy</span><h1>Where your <em>link goes.</em></h1>
     <p>When you paste or share a link, KittyKit starts checking it right away. Use a public link you’re comfortable sharing with other services.</p>
     <div class="paper">
-    <h2>Who can see it?</h2>
+    <h2>How links are handled</h2>
     <p>For a social post, your browser can send the public address or post ID to several sources at once. If they can’t find the file, a backup may get it too. Each service you reach can see your IP address and request details. It may log them or keep temporary copies under its own rules. For example, ${out('WebDownloader',services.WebDownloader)} describes operational records and file cleanup. ${out('ClipDrop',services.ClipDrop)} says it may cache results in memory for up to ten minutes. ${out('Domainee','domainee.dev/privacy')} collects request metadata.</p>
     <p>For a direct link, your browser asks the site for the file. It may also contact a media host named on that page. Google Drive and Dropbox sharing keys go to the storage provider. Keep private links and passwords out of KittyKit.</p>
     <h2>Sources by platform</h2>
@@ -87,6 +87,7 @@ function privacy(){
     <h2>What stays on your device</h2>
     <p>When you tap + to open a file, KittyKit reads it on your device. It doesn’t upload it to a source. Shared files can wait in the browser’s local inbox until you open them.</p>
     <p>For links, your browser reads the file to build a preview. It can receive the whole file before you tap Download. Conversions run here, and KittyKit uses temporary browser storage for larger files. Closing the preview clears the working copy. An interrupted session can leave temporary files until the next visit or until you clear site data. Files you save stay wherever you put them.</p>
+    ${singleFile?'':`<p>Kitty checks for subtitles inside the file. If you choose Transcribe, your browser downloads a speech model from ${out('Hugging Face','huggingface.co/privacy')} and may cache it for next time. The model host can see your IP address. Your audio and transcript stay on your device.</p>`}
     <p>This browser keeps your links eaten count and your progress toward Kitty Stamps. It doesn’t keep a list of links. Clearing site data removes your local counts, preferences and offline app files.</p>
     <div id="cookiePlace"></div>
     ${singleFile?'':`<h2>Hosting</h2><p>${out('Cloudflare','www.cloudflare.com/privacypolicy/')} serves the website and can receive standard request data, including your IP address. KittyKit doesn’t run a server that stores your downloads.</p>`}

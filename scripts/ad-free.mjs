@@ -1,6 +1,7 @@
 // Set the policy before any app script or preload in both distributions.
 export function adFreeHTML(html,videoOnly=false,hosted=false) {
   if(videoOnly)html=html
+    .replace(/<a class="privacy-note"[^>]*>.*?<\/a>/,'')
     .replace('<link rel="preload" href="art/pounce.png" as="image">','')
     .replace('Paste any URL','Paste any link')
     .replace('aria-label="Link"', 'aria-label="Post or file link"')

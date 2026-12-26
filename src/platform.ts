@@ -9,13 +9,30 @@ function recognizable(link:string){
   }catch{return}
 }
 
+function usable(value:string){
+  try{
+    const url=new URL(value)
+    return (url.protocol==='https:' || (!videoEdition && url.protocol==='http:')) && !url.username && !url.password
+  }catch{return false}
+}
+
 export function extractLink(text: string) {
   // Copying a rich-text message may include both the visible URL and
   // its Markdown destination. Treat them as one link, not one long path.
   text = text.replace(/\[(https?:\/\/[^\s\]]+)\]\(\1\)/gi, '$1')
   const links = (text.match(/https?:\/\/[^\s<>"'\u200b-\u200f\ufeff]+/ig) ?? [])
-    .map(url => url.replace(/[,.!;)\]？！。…’”»]+$/, ''))
-  return links.find(recognizable) ?? links[0] ?? ''
+    .map(value => {
+      let link=value.replace(/[,.!;？！。…’”»）】]+$/,'')
+      // Keep balanced punctuation in file paths, strip only enclosing brackets.
+      for(const [open,close] of [['(',')'],['[',']']]){
+        const excess=link.split(close).length-link.split(open).length
+        if(excess>0 && link.endsWith(close))link=link.slice(0,-Math.min(excess,link.match(/[)\]]+$/)![0].length))
+      }
+      return link
+    })
+    .filter(usable)
+  const direct=links.find(link=>/\.(mp4|mov|webm|mp3|wav|m4a|flac|png|jpe?g|gif|webp|pdf|zip|csv|txt)$/i.test(new URL(link).pathname))
+  return links.find(recognizable) ?? direct ?? links[0] ?? ''
 }
 
 // Prefer the explicit URL field. Android apps also put links in text or title.
@@ -25,7 +42,9 @@ function sharedLink(fields:string[],method?:string):Shared {
   for (const [index,field] of fields.entries()) {
     let text = field.trim()
     for (let pass = 0; pass < 3 && text && text.length <= 16384; pass++) {
-      const link = extractLink(text)
+      // An explicit URL can contain punctuation that belongs to a signed query.
+      const exact=(index===0) && /^https?:\/\/[^\s<>"\u200b-\u200f]+$/i.test(text)
+      const link=exact && usable(text) ? text : extractLink(text)
       if (link) return {link:recognizable(link) ?? link,method:method || ['shared_url','shared_text','shared_title'][index]}
       if (!/%[\da-f]{2}/i.test(text)) break
       text = text.replace(/(?:%[\da-f]{2})+/gi, chunk => {
@@ -44,7 +63,9 @@ export function shortcutInput(): Shared | undefined {
   const params = [hash,page.searchParams].find(p => keys.some(key=>p.has(key)))
   if (!params) return
   history.replaceState(null, '', page.pathname)
-  return sharedLink(keys.flatMap(key => params.getAll(key)),params===hash?'shortcut':'query')
+  // Some manually built Shortcuts concatenate a raw, already escaped address.
+  if(params===hash && /^#url=https?:\/\//i.test(page.hash))return sharedLink([page.hash.slice(5)],'shortcut')
+  return sharedLink(keys.map(key=>params.get(key)||''),params===hash?'shortcut':'query')
 }
 
 export async function incoming(): Promise<Shared | File | undefined> {

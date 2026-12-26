@@ -9,6 +9,13 @@ Web converter
 - @ffmpeg/core 0.12.10 single-thread build, GPL-2.0-or-later.
   See ffmpeg-core.txt and https://github.com/ffmpegwasm/ffmpeg.wasm
 
+On-device video and speech tools
+- Mediabunny 1.66.8, MPL-2.0. See mediabunny.txt.
+  Unmodified source at https://www.npmjs.com/package/mediabunny/v/1.66.8
+- ogv.js 1.9.0 and dav1d, MIT and BSD-2-Clause. See ogv-dav1d.txt.
+- whisper.node, whisper.cpp and Whisper, MIT. See whisper.txt.
+  Model at https://huggingface.co/ggerganov/whisper.cpp
+
 Document previews
 - PDF.js, Apache-2.0. See pdfjs.txt.
 - zip.js, BSD-3-Clause. See zipjs.txt.

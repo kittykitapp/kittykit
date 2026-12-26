@@ -3,7 +3,7 @@ import {begin,track,failureReason,earned} from './analytics'
 import {record} from './activity'
 import {openLink,openLocalFile} from './preview'
 import {extractLink} from './platform'
-import {device,setupAppleSharing,setupInstructions} from './dialog'
+import {setupShortcut} from './dialog'
 const $ = selector => document.querySelector(selector)
 const dialog = $('dialog')
 function show(title, body){
@@ -64,70 +64,7 @@ $('#share').onclick=async()=>{
   }
 }
 
-const page=new URL(location.href)
-// Legacy setup links still use the current device. Incoming shares always take priority.
-const setupLink=['auto','ios','android','desktop'].includes(page.searchParams.get('setup'))
-if(setupLink){
-  page.searchParams.delete('setup')
-  history.replaceState(null,'',page)
-}
 setupShortcut()
-
-function setupShortcut(){
-  const install=$('#install')
-  const setup=$('#shortcut')
-  const nativeInstall=$('#nativeInstall')
-  const appleMobile=device==='ios'
-  const checkShortcut=appleMobile?setupAppleSharing():null
-  if(!appleMobile)$('#appleSetup').remove()
-  const standalone=matchMedia('(display-mode: standalone)')
-  install.hidden=!appleMobile && (standalone.matches || !!navigator.standalone)
-  let promptEvent
-  if(!appleMobile){
-    window.addEventListener('appinstalled',()=>{
-      promptEvent=null
-      nativeInstall.hidden=true
-      install.hidden=true
-      setup.close()
-    })
-    standalone.addEventListener('change',()=>{install.hidden=standalone.matches})
-    window.addEventListener('beforeinstallprompt',event=>{
-      if(install.hidden)return
-      event.preventDefault()
-      promptEvent=event
-      nativeInstall.hidden=false
-    })
-  }
-  function showSetup(){
-    $('#shortcut p').textContent=setupInstructions()
-    track('shortcut_instructions')
-    setup.showModal()
-    void checkShortcut?.()
-  }
-  async function promptInstall(){
-    const event=promptEvent
-    if(!event)return
-    promptEvent=null
-    nativeInstall.hidden=true
-    try{
-      track('shortcut_prompt')
-      await event.prompt()
-      const accepted=(await event.userChoice).outcome==='accepted'
-      track('shortcut_result',{action_result:accepted?'success':'denied'})
-      if(accepted){
-        install.hidden=true
-        setup.close()
-      }
-    }catch(error){
-      if(error.name!=='AbortError' && !setup.open)showSetup()
-    }
-  }
-  nativeInstall.onclick=promptInstall
-  install.onclick=()=>promptEvent?promptInstall():showSetup()
-  $('#finishSetup').onclick=()=>setup.close()
-  const incoming=page.hash || ['share','url','text','title'].some(key=>page.searchParams.has(key))
-  if(setupLink && device!=='desktop' && !install.hidden && !incoming)showSetup()
-}
 
 const cat = $('.perch')
 const stage = $('.stage')
@@ -147,7 +84,7 @@ function look(x,y,caret){
     const strength=paw.classList.contains('left')?-reach:reach
     paw.style.translate=(reach*5)+'px '+(Math.max(0,strength)*6)+'px'
   }
-  cat.style.rotate=(reach*1.4)+'deg'
+  cat.style.setProperty('--look',(reach*1.25)+'deg')
   $('.pupils').style.transform = `translate(${reach*54}px,${caret==null?dy*24/distance:12}px)`
 }
 function watch(target){

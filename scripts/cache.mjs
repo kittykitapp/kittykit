@@ -1,5 +1,5 @@
 import {adFreeHTML} from './ad-free.mjs'
-import { readdir, readFile, writeFile, unlink } from 'node:fs/promises'
+import { readdir, readFile, writeFile, unlink, mkdir, copyFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import { join, relative } from 'node:path'
@@ -14,6 +14,18 @@ if(prototype) {
   await writeFile(root+'index.html',adFreeHTML(await readFile(root+'index.html','utf8'),videos,videos))
 }
 if(videos){
+  // Only package signed workflows for the stable preview or a requested origin.
+  // A release URL changes with each deployment, the installed Shortcut must not.
+  const host=process.env.KITTYKIT_SHORTCUT_HOST || 'merged.kittykit-direct-trial.pages.dev'
+  if(!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host))throw Error('Expected a hostname for KITTYKIT_SHORTCUT_HOST')
+  const shortcut=`shortcuts/${host}/Send-to-KittyKit.shortcut`
+  try{
+    await mkdir(join(root,'shortcuts',host),{recursive:true})
+    await copyFile(join('output',shortcut),join(root,shortcut))
+    await writeFile(root+'_headers',`/${shortcut}\n  Content-Type: application/octet-stream\n  Content-Disposition: attachment; filename="Send to KittyKit.shortcut"\n`)
+  }catch(error){
+    if(error.code!=='ENOENT'||process.env.KITTYKIT_SHORTCUT_HOST)throw error
+  }
   let shell=await readFile(root+'index.html','utf8')
   if(process.argv.includes('--traffic')){
     const {trafficSnapshot}=await import('./traffic.mjs')
@@ -37,7 +49,7 @@ for (const name of await readdir(root + 'assets')) {
   await unlink(path)
 }
 const files = (await readdir(root, { recursive: true, withFileTypes: true }))
-  .filter(entry => entry.isFile() && entry.name !== 'sw.js')
+  .filter(entry => entry.isFile() && entry.name !== 'sw.js' && entry.name !== '_headers' && !entry.name.endsWith('.shortcut') && !entry.name.startsWith('whisper-node.threads-'))
   .map(entry => relative(root, join(entry.parentPath, entry.name)).replaceAll('\\', '/')).sort()
 const template = await readFile('src/sw.js', 'utf8')
 const digest = createHash('sha256').update(template)

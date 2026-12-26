@@ -9,7 +9,7 @@
 <link rel="icon" href="art/mark.svg"><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/kit.css"><link rel="stylesheet" href="/app.css"></head>
 <body>
 <section class="study plain" aria-label="KittyKit">
-<header><h1><img class="mini" src="art/mark.svg" alt=""><img src="art/wordmark.svg" alt="KittyKit"></h1><div class="social"><button id="total" hidden title="About the link count" aria-haspopup="dialog"></button><button id="share"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 15V3m-4.5 4.5L12 3l4.5 4.5M6 10H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1"/></svg><span>Share Kitty</span></button></div><button id="install" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 12h8m-4-4v8"/></svg>Add Shortcut</button>
+<header><h1><img class="mini" src="art/mark.svg" alt=""><img src="art/wordmark.svg" alt="KittyKit"></h1><div class="social"><button id="total" hidden title="About the link count" aria-haspopup="dialog"></button><button id="share"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 15V3m-4.5 4.5L12 3l4.5 4.5M6 10H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1"/></svg><span>Share Kitty</span></button></div><button id="install" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 12h8m-4-4v8"/></svg><span>Add Shortcut</span></button>
 </header>
 <div class="tool">
 
@@ -42,7 +42,7 @@
 <section id="local" aria-label="Download" tabindex="-1" hidden>
   <button id="done"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg><span>Paste Another Link</span></button>
   <div id="frame">
-    <div id="media"></div>
+    <div id="screen"><div id="media"></div></div>
     <section id="offer" hidden aria-labelledby="assetTitle">
       <span id="publisher"></span>
       <h2 id="assetTitle" dir="auto"></h2>
@@ -88,31 +88,37 @@
 <footer><a class="privacy-note" href="#privacy"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L3 6v5q0 7 9 11 9-4 9-11V6Z"/><path d="m8 12 3 3 5-6"/></svg>Private on This Device</a><nav><a href="#terms">Terms</a><a href="#privacy">Privacy</a><a href="#about">About</a></nav></footer>
 </section>
 <dialog aria-labelledby="noticeTitle"><h3 tabindex="-1" autofocus id="noticeTitle"></h3><p></p><button>Close</button></dialog>
-<dialog id="shortcut" aria-labelledby="setupTitle"><h3 tabindex="-1" autofocus id="setupTitle">Add Shortcut</h3><p></p><template id="appleSetup">
-        <section id="iosSetup" aria-label="iPhone sharing">
-          <h3>Share a video to KittyKit</h3>
-          <p id="shortcutCheck" role="status">Checking for a Shortcut…</p>
-          <div id="signedShortcut" hidden>
-            <p>Open the download in Files and tap <strong>Add Shortcut</strong>. If you already have it, replace the old copy.</p>
-            <a download="Send to KittyKit.shortcut">Get iPhone Shortcut</a>
-          </div>
-          <p>In a video app, tap <strong>Share → Send to KittyKit</strong>. Your browser opens with the link filled in.</p>
-          <details id="manualShortcut">
-            <summary>Set up manually</summary>
-            <ol>
-              <li>In Shortcuts, create <strong>Send to KittyKit</strong>. Turn on <strong>Show in Share Sheet</strong> for URLs and Text.</li>
-              <li>Add <strong>Get URLs from Input</strong> with <strong>Shortcut Input</strong>.</li>
-              <li>Add <strong>URL Encode</strong> with the <strong>URLs</strong> from that step.</li>
-              <li>Add a <strong>URL</strong> action. Paste the address below and insert <strong>URL Encoded Text</strong> immediately after the equals sign.</li>
-              <li>Add <strong>Open URLs</strong> and save.</li>
-            </ol>
-            <input id="shortcutPrefix" readonly aria-label="Shortcut address">
-            <button id="copyPrefix" class="outline">Copy address</button>
-          </details>
-        </section>
-      </template>
-    <button id="nativeInstall" hidden>Install KittyKit</button>
-    <button id="finishSetup">Got it</button></dialog>
+<dialog id="shortcut" aria-labelledby="setupTitle">
+  <h3 tabindex="-1" autofocus id="setupTitle">Add Shortcut</h3>
+  <p id="setupMessage"></p>
+  <div id="bookmarkHelp" hidden>
+    <div id="bookmarkKeys" aria-label="Keyboard shortcut"></div>
+    <p>Or drag <a id="bookmarkHome" href="./" draggable="true">KittyKit</a> to your bookmarks bar.</p>
+  </div>
+  <template id="appleSetup">
+    <section id="iosSetup" aria-label="Share to KittyKit">
+      <p id="shortcutCheck" role="status">Checking the shortcut…</p>
+      <div id="signedShortcut" hidden>
+        <p>Open the download in Files and tap <strong>Add Shortcut</strong>.</p>
+        <a download="Send to KittyKit.shortcut">Get Shortcut</a>
+      </div>
+      <details id="manualShortcut">
+        <summary>Set Up Manually</summary>
+        <ol>
+          <li>In Shortcuts, create <strong>Send to KittyKit</strong>. Turn on <strong>Show in Share Sheet</strong> for URLs and text.</li>
+          <li>Add <strong>Get URLs from Input</strong> and select <strong>Shortcut Input</strong>.</li>
+          <li>Add <strong>URL Encode</strong> for those URLs.</li>
+          <li>Add <strong>URL</strong>. Paste the address below, then insert <strong>URL Encoded Text</strong> right after the equals sign.</li>
+          <li>Finish with <strong>Open URLs</strong> and save.</li>
+        </ol>
+        <input id="shortcutPrefix" readonly aria-label="Shortcut address">
+        <button id="copyPrefix">Copy Address</button>
+      </details>
+    </section>
+  </template>
+  <button id="nativeInstall" hidden>Add Shortcut</button>
+  <button id="finishSetup">Got It</button>
+</dialog>
 <dialog id="shareBox" aria-labelledby="shareTitle"><h3 tabindex="-1" autofocus id="shareTitle">Share Kitty</h3><p>Copy this address to share KittyKit.</p><input readonly aria-label="KittyKit address" value="https://kittykit.app/"> <button>Close</button></dialog>
 <dialog id="choices" aria-labelledby="choiceTitle">
 <h3 tabindex="-1" autofocus id="choiceTitle"></h3><p></p><button class="menu" role="combobox" aria-label="File" id="pickSource"></button>

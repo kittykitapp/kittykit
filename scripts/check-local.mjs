@@ -1,0 +1,96 @@
+// Real caption extraction and codec tests, with no model download or live requests.
+import assert from 'node:assert/strict'
+import {createServer} from 'node:http'
+import {readFile} from 'node:fs/promises'
+import createCore from '@ffmpeg/core'
+import {chromium} from 'playwright'
+import sirv from 'sirv'
+
+async function samples(){
+  const before=globalThis.self
+  globalThis.self={location:{href:import.meta.url}}
+  try{
+    const wasmBinary=await readFile(new URL(import.meta.resolve('@ffmpeg/core/wasm')))
+    const core=await createCore({wasmBinary})
+    core.FS.writeFile('text.srt',new TextEncoder().encode(
+      '1\n00:00:00,110 --> 00:00:01,240\nKitty and friends.\n\n2\n00:00:02,010 --> 00:00:03,100\nThe second line.\n'))
+    core.exec('-v','error','-f','lavfi','-i','testsrc2=s=270x480:r=12','-f','lavfi','-i','anoisesrc=r=44100:a=0.07',
+      '-i','text.srt','-t','11','-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p','-c:a','aac','-c:s','mov_text','movie.mp4')
+    assert.equal(core.ret,0)
+    const movie=Buffer.from(core.FS.readFile('movie.mp4'))
+    core.reset()
+    core.exec('-v','error','-i','movie.mp4','-map','0:a:0','-c:a','copy','audio.m4a')
+    assert.equal(core.ret,0)
+    return {movie,audio:Buffer.from(core.FS.readFile('audio.m4a'))}
+  }finally{globalThis.self=before}
+}
+
+const {movie,audio}=await samples()
+const server=createServer(sirv('dist',{dev:true}))
+await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
+const origin='http://127.0.0.1:'+server.address().port
+const browser=await chromium.launch()
+try{
+  const p=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'})
+  const errors=[]
+  p.on('pageerror',e=>errors.push(e.message))
+  p.setDefaultTimeout(15000)
+  await p.addInitScript(()=>{
+    Object.defineProperty(navigator,'globalPrivacyControl',{value:true})
+    Object.defineProperty(navigator,'storage',{value:undefined})
+  })
+  await p.route('https://**/*',route=>{
+    errors.push('Unexpected remote request to '+new URL(route.request().url()).hostname)
+    return route.abort()
+  })
+  await p.goto(origin)
+  await p.setInputFiles('#picker',{name:'short.mp4',mimeType:'video/mp4',buffer:movie})
+  await p.waitForSelector('.cinema.tall')
+  await p.click('.playback')
+  await p.waitForSelector('#screen>.soundViz.playing')
+  for(const width of [320,390,1080]){
+    await p.setViewportSize({width,height:844})
+    const geometry=await p.evaluate(()=>{
+      const rect=selector=>document.querySelector(selector).getBoundingClientRect()
+      const [a,b]=Array.from(document.querySelectorAll('.soundViz canvas'),c=>c.getBoundingClientRect())
+      const frame=rect('#frame'),cat=rect('.perch')
+      return {fits:a.x>=0 && b.right<=innerWidth && a.right<=frame.left && b.x>=frame.right,
+        anchored:cat.top+cat.height*.87>=frame.top,scroll:document.documentElement.scrollWidth}
+    })
+    assert.deepEqual(geometry,{fits:true,anchored:true,scroll:width})
+  }
+  await p.click('#captions')
+  await p.waitForSelector('#captionPanel .downloads a')
+  assert.equal(await p.locator('.soundViz.playing').count(),0)
+  for(const [ext,pattern] of [['srt',/^1\n00:00:00,110 --> 00:00:01,240/],['vtt',/^WEBVTT\n\n00:00:00\.110 -->/],['txt',/^Kitty and friends\.\nThe second line\./]]){
+    const waiting=p.waitForEvent('download')
+    await p.click('#captionPanel [download$=".'+ext+'"]')
+    const file=await waiting
+    assert.equal(file.suggestedFilename(),'short.'+ext)
+    assert.match(await readFile(await file.path(),'utf8'),pattern)
+    await file.delete()
+  }
+  await p.keyboard.press('Escape')
+  await p.click('#format')
+  await p.getByRole('option',{name:'Smaller MP4'}).click()
+  await p.waitForSelector('#download[href]')
+  assert.match(await p.innerText('#converting'),/% smaller/)
+  const video=await p.evaluate(async()=>{
+    const v=document.createElement('video')
+    v.src=document.querySelector('#download').href
+    await new Promise((ok,fail)=>{v.onloadeddata=ok;v.onerror=fail})
+    return {width:v.videoWidth,duration:v.duration}
+  })
+  assert(video.width<=190 && Math.abs(video.duration-11)<.25)
+  await p.click('#done')
+  assert.equal(await p.locator('#captionPanel,.soundViz,.grooving').count(),0)
+  await p.setInputFiles('#picker',{name:'sample.m4a',mimeType:'audio/mp4',buffer:audio})
+  await p.waitForFunction(()=>document.querySelector('audio')?.duration>0)
+  await p.click('#captions')
+  await p.waitForSelector('#captionPanel .generate')
+  assert.match(await p.innerText('#captionPanel p'),/32 MB/)
+  await p.keyboard.press('Escape')
+  await p.click('#done')
+  assert.deepEqual(errors,[])
+  console.log('Passed responsive playback, subtitle downloads, compression, transcript opt-in and cleanup.')
+}finally{await browser.close();server.close()}

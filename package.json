@@ -23,12 +23,15 @@
     "test:router": "npm run typecheck && node trial/build.mjs --router && node --experimental-strip-types trial/check.mjs",
     "test:web": "npm run build:classic && node scripts/check-count.mjs && node scripts/check-web.mjs && node scripts/check-analytics.mjs && npm run build",
     "test:large": "npm run build && node scripts/check-large.mjs",
-    "test:videos": "npm run build && node scripts/check-videos.mjs"
+    "test:videos": "npm run build && node scripts/check-videos.mjs && node scripts/check-shortcuts.mjs && node scripts/check-local.mjs"
   },
   "dependencies": {
     "@ffmpeg/core": "^0.12.10",
     "@ffmpeg/ffmpeg": "^0.12.15",
+    "@fugood/node-whisper-wasm": "1.2.0-rc.3",
     "@zip.js/zip.js": "^2.28.0",
+    "mediabunny": "1.66.8",
+    "ogv": "1.9.0",
     "pdfjs-dist": "^6.5.438",
     "sirv": "^3.0.2",
     "tldts": "^7.6.10"

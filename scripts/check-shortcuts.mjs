@@ -1,0 +1,136 @@
+// Browser-level handoff tests. No Apple ID, installation or external requests.
+import assert from 'node:assert/strict'
+import {createServer} from 'node:http'
+import {readFile} from 'node:fs/promises'
+import {chromium,devices} from 'playwright'
+import sirv from 'sirv'
+
+const server=createServer(sirv('dist',{dev:true}))
+await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
+const local='http://127.0.0.1:'+server.address().port
+const preview='https://fixture.kittykit-direct-trial.pages.dev'
+const prefix='https://merged.kittykit-direct-trial.pages.dev/#url='
+const browser=await chromium.launch()
+const photo=await readFile('public/art/icon-192.png')
+const target='https://assets.example.org/Shot(2).png?token=a%2Bb&sig=c+d!'
+const errors=[]
+async function open(options={},settings={},address=local){
+  const p=await browser.newPage({reducedMotion:'reduce',...options})
+  p.setDefaultTimeout(8000)
+  p.on('pageerror',e=>errors.push(e.message))
+  await p.addInitScript(({platform,touches,standalone,install})=>{
+    Object.defineProperty(navigator,'globalPrivacyControl',{value:true})
+    Object.defineProperty(navigator,'standalone',{value:!!standalone})
+    Object.defineProperty(navigator,'userAgentData',{value:undefined})
+    if(platform)Object.defineProperty(navigator,'platform',{value:platform})
+    if(touches)Object.defineProperty(navigator,'maxTouchPoints',{value:touches})
+    Object.defineProperty(navigator,'install',{value:install?async()=>{
+      window.installCalled=true
+      if(install==='fail')throw new TypeError()
+    }:undefined})
+  },settings)
+  await p.route('https://**/*',async route=>{
+    const u=new URL(route.request().url())
+    if(u.origin===preview){
+      if(u.pathname.startsWith('/shortcuts/')){
+        assert.equal(u.pathname,'/shortcuts/merged.kittykit-direct-trial.pages.dev/Send-to-KittyKit.shortcut')
+        return route.fulfill({contentType:'application/octet-stream',body:'fixture'})
+      }
+      return route.fulfill({response:await route.fetch({url:local+u.pathname})})
+    }
+    if(u.href===target || u.href==='https://assets.example.org/Shot(2).png')return route.fulfill({
+      contentType:'image/png',body:photo,headers:{'Access-Control-Allow-Origin':'*'},
+    })
+    errors.push('Unexpected request to '+u.hostname)
+    return route.abort()
+  })
+  await p.goto(address)
+  await p.waitForSelector('.videoMode')
+  assert.equal(await p.locator('footer .privacy-note').count(),0)
+  return p
+}
+
+try{
+  const ios=await open(devices['iPhone 13'],{},preview)
+  assert.equal(await ios.innerText('#install'),'Add Shortcut')
+  await ios.click('#install')
+  await ios.waitForSelector('#signedShortcut a[href]')
+  assert.equal(await ios.inputValue('#shortcutPrefix'),prefix)
+  assert.equal(await ios.locator('#manualShortcut[open]').count(),0)
+  await ios.click('#finishSetup')
+  for(const hash of ['#url='+encodeURIComponent(target),'#url='+target,'#text='+encodeURIComponent('See https://example.org and (https://assets.example.org/Shot(2).png).')]){
+    await ios.goto(preview+'/?setup=ios'+hash)
+    await ios.waitForSelector('#download[href]')
+    assert.equal(ios.url(),preview+'/#/download')
+    assert.equal(await ios.locator('dialog[open]').count(),0)
+    await ios.click('#done')
+    await ios.waitForURL(preview+'/')
+  }
+  const ipad=await open(devices['Desktop Safari'],{platform:'MacIntel',touches:5,standalone:true},local+'/?setup=auto')
+  await ipad.waitForSelector('#manualShortcut[open]')
+  assert.equal(await ipad.inputValue('#shortcutPrefix'),local+'/#url=')
+  await ipad.close()
+  await ios.close()
+  console.log('Passed iOS shortcut download, manual iPad setup, raw and encoded signed links, and mixed captions.')
+
+  const android=await open(devices['Pixel 7'])
+  await android.click('#install')
+  assert.match(await android.innerText('#shortcut'),/Share → KittyKit/)
+  await android.click('#finishSetup')
+  await android.evaluate(()=>navigator.serviceWorker.ready.then(()=>true))
+  await android.reload()
+  await android.waitForFunction(()=>!!navigator.serviceWorker.controller)
+  const fields=[{text:'See this (https://assets.example.org/Shot(2).png).'}, {url:target,text:'https://example.org'}, {title:encodeURIComponent('Look https://assets.example.org/Shot(2).png')}]
+  for(const share of fields){
+    const id=await android.evaluate(async share=>{
+      const data=new FormData()
+      for(const [k,v] of Object.entries(share))data.append(k,v)
+      await fetch('/receive',{method:'POST',body:data,redirect:'manual'})
+      const saved=await (await caches.open('kittykat-inbox')).keys()
+      return saved[0].url.split('/').pop()
+    },share)
+    await android.goto(local+'/?share='+id)
+    await android.waitForSelector('#download[href]')
+    assert.equal(android.url(),local+'/#/download')
+    assert.equal(await android.evaluate(async()=>(await (await caches.open('kittykat-inbox')).keys()).length),0)
+    await android.click('#done')
+    await android.waitForURL(local+'/')
+  }
+  await android.evaluate(()=>{
+    const event=new Event('beforeinstallprompt',{cancelable:true})
+    event.prompt=()=>{window.didPrompt=true}
+    event.userChoice=Promise.resolve({outcome:'accepted'})
+    window.dispatchEvent(event)
+  })
+  await android.click('#install')
+  await android.waitForSelector('#shortcut[open]')
+  assert(await android.evaluate(()=>window.didPrompt))
+  assert.equal(await android.isHidden('#install'),true)
+  await android.close()
+  console.log('Passed Android setup, native prompt, share target, automatic preview and one-time inbox cleanup.')
+
+  for(const [platform,keys] of [['MacIntel','⌘'],['Win32','Ctrl'],['Linux x86_64','Ctrl']]){
+    const p=await open(devices['Desktop Firefox'],{platform},local+'/?utm_source=private')
+    assert.equal(await p.innerText('#install'),'Bookmark')
+    await p.click('#install')
+    assert((await p.innerText('#bookmarkKeys')).includes(keys))
+    assert.equal(await p.getAttribute('#bookmarkHome','href'),local+'/')
+    await p.close()
+  }
+  const safari=await open(devices['Desktop Safari'],{platform:'MacIntel'})
+  assert.equal(await safari.innerText('#install'),'Add to Dock')
+  const chrome=await open({},{install:'available'})
+  await chrome.click('#install')
+  assert(await chrome.evaluate(()=>window.installCalled))
+  assert(await chrome.isHidden('#install'))
+  const fallback=await open({},{install:'fail'})
+  await fallback.click('#install')
+  await fallback.waitForSelector('#bookmarkHelp')
+  const pinned=await open(devices['Pixel 7'],{standalone:true})
+  assert(await pinned.isHidden('#install'))
+  assert.deepEqual(errors,[])
+  console.log('Passed Safari Dock, Mac/Windows/Linux bookmarks, install API, fallback and installed launch.')
+}finally{
+  await browser.close()
+  server.close()
+}

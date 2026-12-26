@@ -121,7 +121,7 @@ function snapshot(){
     <p class="fine">${num(report.users)} active visitors · ${report.startDate} – ${report.endDate}</p><ul>${countries}</ul></section>`
 }
 export function mountDashboard(article:HTMLElement,signal:AbortSignal){
-  article.innerHTML=`<div class="insights"><div class="reportHead"><h1>Analytics</h1><div class="reportKitty" aria-hidden="true"></div></div>
+  article.innerHTML=`<div class="insights"><div class="reportHead"><h1>Analytics</h1><div class="reportKitty panelKitty" aria-hidden="true"></div></div>
     <div class="reportPanel"><div class="statsContent">
     <div class="boardTitle"><h2>Global Leaderboard</h2></div>
     <div class="ranking" aria-live="polite"></div>${snapshot()}</div></div></div>`

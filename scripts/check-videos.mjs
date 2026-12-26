@@ -31,6 +31,8 @@ async function fixture(browser,locale,privacy=false){
   await page.addInitScript(privacy=>{
     Object.defineProperty(navigator,'globalPrivacyControl',{value:privacy==='gpc'})
     Object.defineProperty(navigator,'doNotTrack',{value:privacy==='dnt'?'1':null})
+    // Exercise the manual dialog here. check-shortcuts covers native install.
+    Object.defineProperty(navigator,'install',{value:undefined})
     Object.defineProperty(navigator,'share',{value:async data=>{window.shared=data}})
   },privacy)
   await page.route('**/*',async route=>{

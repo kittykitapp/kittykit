@@ -80,7 +80,8 @@ function encodeOptions(streams: Track[], format: Format, resolution?: number, se
       '-c:v', 'libx264', '-preset', resolution ? 'veryfast' : 'ultrafast', '-crf', resolution ? '28' : '22', '-pix_fmt', 'yuv420p',
       '-vf', resolution ? `scale='if(gt(iw,ih),-2,${resolution})':'if(gt(iw,ih),${resolution},-2)'` : 'pad=ceil(iw/2)*2:ceil(ih/2)*2',
     ]),
-    ...(audio?.codec_name === 'aac' ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '192k', '-ac', '2']),
+    ...(videoEdition && resolution && audio ? ['-c:a','aac','-b:a','96k','-ar','44100','-ac',String(Math.min(2,audio.channels || 2))]
+      : audio?.codec_name === 'aac' ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '192k', '-ac', '2']),
     '-movflags', '+faststart',
   ]
 }
@@ -150,6 +151,9 @@ export async function convert(
     if (joining && (!picture || !['h264','av1'].includes(picture.codec_name) ||
       !audio?.some(t => t.codec_type === 'audio' && t.codec_name === 'aac'))) {
       throw new MediaError('Choose the original video and audio files from this page.')
+    }
+    if(videoEdition && source.resolution && picture?.codec_name==='av1'){
+      throw new MediaError('This browser couldn’t compress AV1 video. You can save the original or try a browser with AV1 support.')
     }
     const options = joining ? ['-map','0:v:0','-map','1:a:0','-c','copy']
       : encodeOptions(streams, format, source.resolution, audio)

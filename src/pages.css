@@ -20,11 +20,13 @@
 .storyPage h1 em{color:#81215d;font-style:normal}
 .storyPage p{margin:0;overflow-wrap:anywhere;text-wrap:pretty}
 .storyPage :is(article,.storyIntro)>p{max-width:56ch;color:#2a2336;font-size:clamp(17px,2.4vw,21px);line-height:1.48}
-.story{display:grid;grid-template-columns:1.6fr 1fr;gap:12px}
+.story{position:relative;z-index:1;display:grid;grid-template-columns:1.6fr 1fr;gap:12px}
 .storyIntro{padding-bottom:34px}
 .storyIntro em{display:block}
-.storyCat{align-self:end;margin-right:-8px;pointer-events:none;user-select:none;overflow:hidden}
-.storyCat .fur{clip-path:none;transform:translateY(9%)}
+/* The muzzle ends at 87% of peek.png. Keep the paws above the rim. */
+.panelKitty{position:relative;z-index:1;transform:translateY(15%);pointer-events:none;user-select:none;aspect-ratio:2}
+.panelKitty .fur{display:block;width:100%;position:static;clip-path:none;transform:none}
+.storyCat{align-self:end;margin-right:26px}
 .storyPage .paper{position:relative;background:var(--shell);color:#f1eaf5;border-radius:28px;overflow:hidden;
  padding:clamp(24px,6vw,58px);box-shadow:0 5px #14121c,0 20px 50px #2a204529}
 .storyPage .paper:before{content:'';position:absolute;inset:0 0 auto;height:8px;background:repeating-linear-gradient(-60deg,#fc83cc 0 9px,#8f4275 9px 17px)}
@@ -50,7 +52,7 @@
  .storyPage article{padding-top:24px}
  .story{display:block}
  .storyIntro{padding-bottom:12px}
- .storyCat{width:55%;margin:0 0 0 auto}
+ .storyCat{width:55%;margin:0 6% 0 auto}
  .storyPage h1 em{display:inline}
  .storyPage h1{font-size:clamp(36px,10.7vw,50px)}
  .storyPage .paper{border-radius:20px;padding:24px 20px}

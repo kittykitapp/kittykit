@@ -56,7 +56,9 @@ export function setupProviders(){
       <label><input type="checkbox" id="saveDirect"> Auto-save direct file links in this tab</label>`
     el('entry').append(disclosure)
   }
-  document.querySelector('.privacy-note')!.lastChild!.textContent='How links are handled'
+  const note=document.querySelector('.privacy-note')
+  if(videoEdition)note?.remove()
+  else if(note)note.lastChild!.textContent='How links are handled'
   if(!videoEdition)el('privacy').querySelector('p')!.textContent='FFX receives the public social post address to find media. The services and file host can see your IP address. Local files and conversions stay on your device. Drive links stay on this device. Auto-save only applies to direct files and resets on reload.'
 }
 

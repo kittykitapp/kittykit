@@ -4,12 +4,14 @@ const root = self.registration.scope
 const receive = new URL('receive', root).href
 const index = new URL('index.html', root).href
 const cached = new Set(assets.map(path => new URL(path, root).href))
+// Cache speech tools after the first transcription, never on app installation.
+const optional = url => /\/assets\/(?:whisper-node|speech\.worker)-/.test(url)
 const local = ['127.0.0.1','localhost'].includes(self.location.hostname)
 
 self.addEventListener('install', event => {
   event.waitUntil((async()=>{
     const cache=await caches.open(version)
-    await cache.addAll([...cached].map(url => new Request(url, { cache: 'reload' })))
+    await cache.addAll([...cached].filter(url=>!optional(url)).map(url => new Request(url, { cache: 'reload' })))
     // A second local review tab should not keep the old home page active.
     if(local)await self.skipWaiting()
   })())
@@ -59,6 +61,17 @@ self.addEventListener('fetch', event => {
   const clean = url.href.replace(/\.html$/, '')
   const asset = url.href === index ? root : request.mode === 'navigate' && cached.has(clean) ? clean : url.href
   if (!cached.has(asset)) return
+  if (optional(asset)) {
+    event.respondWith((async()=>{
+      const cache=await caches.open(version)
+      const hit=await cache.match(asset)
+      if(hit)return hit
+      const response=await fetch(request)
+      if(response.ok)await cache.put(asset,response.clone()).catch(()=>{})
+      return response
+    })())
+    return
+  }
   if (local && asset === root && request.mode === 'navigate') {
     // A local rebuild can change the router while an older worker still
     // controls this tab. Request only the clean shell, never share parameters.

@@ -17,40 +17,68 @@ export function soundMotion(media:HTMLMediaElement,frame:HTMLElement,tool:HTMLEl
     record.append(label)
     view.append(record)
     frame.prepend(view)
-  }else document.getElementById('saves')!.prepend(view)
+  }else document.getElementById('screen')!.append(view)
   const left=document.createElement('canvas'),right=document.createElement('canvas')
   view.prepend(left)
   view.append(right)
   const motion=matchMedia('(prefers-reduced-motion: reduce)')
-  const columns=audio?26:40
-  const height=audio?140:24
-  const pens=[left,right].map(canvas=>{
-    canvas.width=columns*10
-    canvas.height=height
-    const pen=canvas.getContext('2d')!
-    const fill=pen.createLinearGradient(0,0,canvas.width,0)
-    fill.addColorStop(0,'#daff3a')
-    fill.addColorStop(.42,'#ffb4d8')
-    fill.addColorStop(1,'#ff49b9')
-    pen.strokeStyle=fill
-    pen.lineWidth=6
-    pen.lineCap='round'
-    return pen
-  })
+  const columns=audio?26:42
   const levels=new Float32Array(columns)
+  const pen=left.getContext('2d')!,mirror=right.getContext('2d')!
+  let bars=columns
   function draw(){
-    for(const pen of pens){
-      pen.clearRect(0,0,pen.canvas.width,height)
-      pen.beginPath()
+    const {width,height}=left
+    pen.clearRect(0,0,width,height)
+    pen.beginPath()
+    if(audio){
       levels.forEach((level,i)=>{
         const rise=Math.max(.6,level*(height/2-4))
         pen.moveTo(i*10+5,height/2-rise)
         pen.lineTo(i*10+5,height/2+rise)
       })
+    }else{
+      // Spread bass out from the centre, with the high end at the tips.
+      const step=height/bars
+      for(let i=0;i<bars;i++){
+        const distance=Math.abs((i+.5)*2/bars-1)
+        const level=levels[Math.min(columns-1,Math.floor(distance*columns))]
+        const y=step*(i+.5),start=step*.32
+        const length=(width-2*start)*Math.sqrt(1-distance)*(.04+level*.96)
+        pen.moveTo(start,y)
+        pen.lineTo(start+Math.max(.1,length),y)
+      }
+      pen.save()
+      pen.strokeStyle='#35253f'
+      pen.lineWidth=step*.74
       pen.stroke()
+      pen.restore()
     }
+    pen.stroke()
+    mirror.clearRect(0,0,width,height)
+    mirror.drawImage(left,0,0)
   }
-  draw()
+  function resize(){
+    // Use real pixel dimensions so narrow phone margins keep rounded ends.
+    const dpr=Math.min(2,window.devicePixelRatio)
+    left.width=right.width=audio?columns*10:Math.max(1,Math.round(left.clientWidth*dpr))
+    left.height=right.height=audio?140:Math.max(1,Math.round(left.clientHeight*dpr))
+    bars=audio?columns:Math.max(12,Math.min(columns,Math.round(left.clientHeight/7)))
+    const fill=pen.createLinearGradient(0,0,audio?left.width:0,audio?0:left.height)
+    fill.addColorStop(0,audio?'#daff3a':'#ff49b9')
+    fill.addColorStop(audio ? .42 : .26,'#ffb4d8')
+    if(!audio){
+      fill.addColorStop(.5,'#daff3a')
+      fill.addColorStop(.74,'#ffb4d8')
+    }
+    fill.addColorStop(1,'#ff49b9')
+    pen.strokeStyle=fill
+    pen.lineWidth=audio?6:left.height/bars*.48
+    pen.lineCap='round'
+    draw()
+  }
+  const observer=audio?null:new ResizeObserver(resize)
+  if(audio)resize()
+  else observer!.observe(left)
   let context:AudioContext|undefined, analyser:AnalyserNode|undefined
   let pending=false, animation=0, previous=0
   const spectrum=new Uint8Array(512)
@@ -83,8 +111,8 @@ export function soundMotion(media:HTMLMediaElement,frame:HTMLElement,tool:HTMLEl
     draw()
     view.classList.toggle('playing',peak>.01)
     const pulse=peak*peak
-    cat.style.setProperty('--bob',(-7*pulse).toFixed(1)+'px')
-    cat.style.setProperty('--sway',(Math.sin(media.currentTime*4)*pulse*3.5).toFixed(2)+'deg')
+    cat.style.setProperty('--stretch',(1+.045*pulse).toFixed(3))
+    cat.style.setProperty('--sway',(Math.sin(media.currentTime*4)*pulse*1.4).toFixed(2)+'deg')
     view.style.setProperty('--pulse',String(1+pulse*.07))
   }
   // Activate during the play gesture. Leave native playback alone unless the
@@ -119,8 +147,9 @@ export function soundMotion(media:HTMLMediaElement,frame:HTMLElement,tool:HTMLEl
   document.addEventListener('visibilitychange',sync,{signal})
   signal.addEventListener('abort',()=>{
     stop()
-    cat.style.removeProperty('--bob')
+    cat.style.removeProperty('--stretch')
     cat.style.removeProperty('--sway')
+    observer?.disconnect()
     view.remove()
     void context?.close().catch(()=>{})
   },{once:true})
