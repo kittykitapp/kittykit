@@ -41,7 +41,7 @@ Use Node 22.13+ and run `npm ci` once.
 | `npm run build` | Static app in `dist/`. Run `npm start` to preview it at [localhost](http://localhost:8790/). |
 | `npm run videos` | Both `output/KittyKit-Video.html` and `output/video-pwa/` |
 
-Tap the paw to open **Analytics**. The global leaderboard combines short links with the main domain, so `youtu.be` and `youtube.com` both count toward YouTube. **Sources** shows how many links each source opened and its share of attributed opens. **Global Traffic** shows page views or successful opens by hour, day, week, month or year. See [how the counters work](docs/analytics.md).
+Tap the paw to open **Analytics**. The global leaderboard combines short links with the main domain, so `youtu.be` and `youtube.com` both count toward YouTube. **Sources** shows how many links each source opened and its share of attributed opens. **Global Traffic** shows page views or successful opens by hour, day or week. See [how the counters work](docs/analytics.md).
 
 Stamp progress stays on this device. The player animates Kitty and the waveform from the sound of the file on your device. The [source guide](docs/providers.md) explains how each lookup and download works. Paste starts the lookup immediately. Press Enter after typing. The signed iOS shortcut sends the original shared text and detected links in a Base64 fragment at `/send#share64=`. KittyKit clears the fragment, then extracts one URL on device. Older shortcuts can send a URL-encoded `#url=` or `#text=` fragment. For sharing to an installed app, serve the static folder over HTTPS. The share target accepts a file or a link in the text, title or URL fields. A local HTML file cannot register as a share target.
 

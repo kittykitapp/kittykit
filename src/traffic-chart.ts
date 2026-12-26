@@ -3,18 +3,15 @@ import {readTraffic,watchTotal} from './leaderboard'
 import {historyStart,intervals,series,timeWindow,type Interval,type Metric} from './periods'
 
 const names={views:'Page Views',links:'Links Opened'}
-const intervalNames={hourly:'Hourly',daily:'Daily',weekly:'Weekly',monthly:'Monthly',yearly:'Yearly'}
+const intervalNames:Record<Interval,string>={hourly:'Hourly',daily:'Daily',weekly:'Weekly'}
 const compact=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1})
-const date=(t:number,options:Intl.DateTimeFormatOptions)=>new Date(t).toLocaleDateString('en-US',{timeZone:'UTC',...options})
-const day=(t:number)=>date(t,{month:'short',day:'numeric'})
+const day=(t:number)=>new Date(t).toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric'})
 const hour=(t:number)=>String(new Date(t).getUTCHours()).padStart(2,'0')+':00'
 function periodName(interval:Interval,time:number,next:number){
   switch(interval){
     case 'hourly':return day(time)+' · '+hour(time)
     case 'daily':return day(time)
     case 'weekly':return day(time)+' – '+day(next-1)
-    case 'monthly':return date(time,{month:'short',year:'numeric'})
-    case 'yearly':return String(new Date(time).getUTCFullYear())
   }
 }
 
@@ -37,13 +34,13 @@ export function mountTraffic(root:HTMLElement,signal:AbortSignal){
     const high=Math.max(1,...points.map(p=>p.value))
     const sum=points.reduce((n,p)=>n+p.value,0)
     const clipped=points[0].time<historyStart
-    const label=clipped?'Since '+day(historyStart)+' · UTC':'Last '+intervals[interval]+' '+({hourly:'hours',daily:'days',weekly:'weeks',monthly:'months',yearly:'years'})[interval]+' · UTC'
+    const label=clipped?'Since '+day(historyStart)+' · UTC':'Last '+intervals[interval]+' '+({hourly:'hours',daily:'days',weekly:'weeks'})[interval]+' · UTC'
     stat.innerHTML=`<strong title="${sum.toLocaleString()}">${compact.format(sum)}</strong> ${label}`
     const active=plot.querySelector<HTMLButtonElement>('button:focus')?.dataset.time
     const last=points.length-1
     const bars=points.map(({time,next,value,available},i)=>{
       const title=periodName(interval,time,next)
-      const text=interval==='hourly'?hour(time):interval==='monthly'?date(time,{month:'short'}):interval==='weekly'?day(time):title
+      const text=interval==='hourly'?hour(time):day(time)
       const tick=i===last || (i%Math.ceil(last/4)===0 && i<last-1)
       const axis=tick?`<span class="tick" aria-hidden="true">${text}</span>`:''
       if(!available)return `<div class="beforeStart" aria-hidden="true">${axis}</div>`

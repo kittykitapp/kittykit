@@ -125,12 +125,11 @@ body[data-page=analytics] .storyPage article{padding-top:0}
  .bySource .portion{width:45px;font-size:12px}
  .rangeControls{margin-top:10px;gap:2px}
  .periods{width:100%;gap:0}
- .insights .periods button{padding-inline:1px;flex:1;font-size:clamp(11px,3.3vw,13px)}
+ .insights .periods button{flex:1;min-height:44px}
  .columns{height:118px}
  .columns .tick{font-size:11px}
  .columns .tick{max-width:60px}
  .columns>:nth-child(even):not(:last-child) .tick{display:none}
- .columns>:nth-last-child(2):nth-child(4) .tick{display:none}
 }
 @media(max-width:374px){
  .bySource .ranks li{grid-template-columns:16px 29px 1fr auto auto}

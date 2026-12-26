@@ -150,10 +150,13 @@ try{
   assert.deepEqual(await traffic('links','hours'),{[hour.slice(6)]:1})
   assert.deepEqual(await traffic('links','days'),{[day.slice(5)]:1})
   assert((await traffic('views','days'))[day.slice(5)]>0)
+  assert.deepEqual(await p.locator('[data-interval]').allTextContents(),['Hourly','Daily','Weekly'])
+  assert.equal(await p.getAttribute('[data-interval][aria-pressed=true]','data-interval'),'daily')
   await p.click('[data-metric=links]')
-  for(const interval of ['hourly','daily','weekly','monthly','yearly']){
+  for(const [interval,size] of Object.entries({hourly:24,daily:14,weekly:12})){
     await p.click('[data-interval='+interval+']')
     await p.waitForSelector('.columns button')
+    assert.equal(await p.locator('.columns > *').count(),size)
     assert.equal(await p.innerText('.trafficStat strong'),'1')
   }
   const second=await session(true)

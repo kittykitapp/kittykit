@@ -1,7 +1,7 @@
 // All devices use the same UTC boundaries. Weeks start on Monday.
 const hour=3600000,day=24*hour
 export const historyStart=Date.UTC(2026,11,26,23)
-export const intervals={hourly:24,daily:14,weekly:12,monthly:12,yearly:5} as const
+export const intervals={hourly:24,daily:14,weekly:12} as const
 export type Interval=keyof typeof intervals
 export type Metric='links'|'views'
 export const bucketKeys=(time:number)=>({
@@ -10,7 +10,6 @@ export const bucketKeys=(time:number)=>({
 export type WindowRange=ReturnType<typeof timeWindow>
 export function timeWindow(interval:Interval,now:number){
   const date=new Date(now)
-  const year=date.getUTCFullYear(),month=date.getUTCMonth()
   const today=now-now%day
   const monday=today-((date.getUTCDay()+6)%7)*day
   const size=intervals[interval]
@@ -20,8 +19,6 @@ export function timeWindow(interval:Interval,now:number){
       case 'hourly':return now-now%hour+offset*hour
       case 'daily':return today+offset*day
       case 'weekly':return monday+offset*day*7
-      case 'monthly':return Date.UTC(year,month+offset,1)
-      case 'yearly':return Date.UTC(year+offset,0,1)
     }
   }
   const boundaries=Array.from({length:size+1},(_,i)=>boundary(i-size+1))

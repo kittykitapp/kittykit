@@ -1,4 +1,5 @@
 import {analyticsChoice} from './analytics-choice'
+import {intervals} from './periods'
 import {kindOf} from './files'
 import {formats} from './input-format'
 import {videoEdition,singleFile} from './build'
@@ -68,7 +69,7 @@ const allowed = {
   orientation:['portrait','landscape','square'],
   action_result:['success','cancel','failed','denied','copied','manual','native','superseded','closed','offline'],
   section:['menu','about','privacy','terms','shortcut','share','file_share','choices','notice','counter','domains','sources','files','analytics','stamps','links','views'],
-  interval:['hourly','daily','weekly','monthly','yearly'],
+  interval:Object.keys(intervals),
   reason:['empty','invalid','access','network','timeout','size','unsupported','rate_limit','other'],
   direction:['next','previous','jump','in','out'],
   count_band:['zero','one','few','many'],

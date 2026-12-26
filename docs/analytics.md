@@ -6,7 +6,7 @@ The public **Analytics** page shows measured opens across browsers. **Domains** 
 
 **Sources** credits the source that delivered each successfully opened file. Direct covers links that KittyKit opens without a source lookup. Share is the percentage of attributed opens. A source that only attempted a lookup earns no credit. Earlier opens still count towards the global domain total. We have no source or time breakdown for them.
 
-**Global Traffic** starts on the daily view. Page Views counts the first page and changes between screens, including repeat visits. Links Opened counts successful link opens. Neither measures unique people or completed downloads. Hourly shows 24 hours, Daily 14 days, Weekly 12 weeks, Monthly 12 months and Yearly 5 years. Time boundaries are in UTC with weeks starting on Monday. The newest period is still in progress. Dates before collection began have no bar.
+**Global Traffic** starts on the daily view. Page Views counts the first page and changes between screens, including repeat visits. Links Opened counts successful link opens. Neither measures unique people or completed downloads. Hourly shows the last 24 hours, Daily the last 14 days and Weekly the last 12 weeks. Time boundaries are in UTC with weeks starting on Monday. The newest period is still in progress. Dates before collection began have no bar.
 
 A local file opened from the picker or share sheet adds one to its input format. Format counts are available by database query and stay off the dashboard. [Format detection](../src/input-format.ts) uses a fixed list, groups JPEG with JPG and puts unknown types under Other. The counters never receive full URLs, filenames, file contents or arbitrary suffixes. Stamp progress stays on this device.
 
