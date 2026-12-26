@@ -4,7 +4,8 @@ import {expandShare} from './expand-share'
 import {instagramPermalink,socialPost,type SocialPost} from './social'
 import {metadata,publicFile,attachment,twitchClip,bluesky,fxBluesky,slingshot,skyPlaylist,skyRecord,mastodon,peerTube,wikimedia,commonsRest} from './publisher-media'
 import routes from './video-routes.json'
-import {HttpError,limit,request,type Report} from './source'
+import {asFile,keepFor,storageMessage} from './scratch'
+import {HttpError,fileLimit,request,type Report} from './source'
 import {hasAudioTrack,verifyResponse,verifyFile} from './verified'
 import {encode} from './prepare'
 
@@ -124,7 +125,7 @@ const videoDownloaderAPI:Resolver=async(post,signal)=>{
   }
   for(const f of data.formats){
     if(f?.ext!=='mp4' || f.has_audio!==true || f.needs_merge!==false ||
-       !Number.isSafeInteger(f.filesize) || f.filesize<=0 || f.filesize>limit ||
+       !Number.isSafeInteger(f.filesize) || f.filesize<=0 || f.filesize>fileLimit ||
        typeof f.format_id!=='string' || !/^h264_\d{2,4}p_\d{3,10}-\d{1,2}$/.test(f.format_id))continue
     const stream=publicFile(f.url)
     if(stream?.hostname!=='v16-webapp-prime.us.tiktok.com' || !stream.pathname.startsWith('/video/tos/'))continue
@@ -408,6 +409,7 @@ export async function raceVideo(post:SocialPost,signal:AbortSignal,report:VideoR
       if(error instanceof DOMException && error.name==='AbortError')throw error
       track('transfer_result',{...route,action_result:'failed',speed_band:elapsed(started),
         reason:failureReason(error instanceof Error?error.message:'')})
+      if(error instanceof Error && error.message===storageMessage)throw error
       if(error instanceof WebDownloaderBusy && error.retryAt-Date.now()<=60000){
         deferred={at:error.retryAt,post,offer:winner.offer}
       }
@@ -464,21 +466,21 @@ async function transferVideo(post:SocialPost,label:string,offer:Offer,signal:Abo
     }
     const file=await verifyResponse(response,post.platform+'-'+post.id,transfer,progress,offer.photos?'image':'video')
     transfer.throwIfAborted()
-    if(offer.photos)return file
+    if(offer.photos)return keepFor(file,signal)
     if(offer.soundtrack && !hasAudioTrack(file)){
       progress('Getting the audio track…')
       const audio=await request(offer.soundtrack,transfer,'error')
       // Instagram serves some audio-only MP4 containers as video/mp4.
       // The track check below rejects a mislabeled video or missing audio.
       if(audio.type==='video/mp4')audio.type='audio/mp4'
-      const track=await verifyResponse(audio,post.platform+'-audio',transfer,progress,'audio',limit-file.size)
+      const track=await verifyResponse(audio,post.platform+'-audio',transfer,progress,'audio')
       const out=await encode(file,'mp4',transfer,text=>progress(text),undefined,track)
-      const combined=await verifyFile(new File([out.blob],file.name,{type:'video/mp4'}),transfer,progress)
+      const combined=await verifyFile(asFile(out.blob,file.name,'video/mp4'),transfer,progress)
       if(!hasAudioTrack(combined))throw Error('Couldn’t combine the audio and video.')
-      return combined
+      return keepFor(combined,signal)
     }
     if(offer.mp3)audioOffers.set(file,{url:offer.mp3,body:offer.audioBody})
-    return file
+    return keepFor(file,signal)
   }catch(error){
     report.preview?.(null)
     signal.throwIfAborted()
@@ -488,6 +490,7 @@ async function transferVideo(post:SocialPost,label:string,offer:Offer,signal:Abo
     }
     const reason=stalled.signal.aborted ? 'The transfer stalled.'
       : error instanceof Error && error.name==='Error' ? error.message : 'Couldn’t verify the file.'
+    if(reason===storageMessage)throw Error(reason)
     throw Error(label+' · '+reason)
   }finally{
     window.clearTimeout(timer)
@@ -499,17 +502,28 @@ async function transferVideo(post:SocialPost,label:string,offer:Offer,signal:Abo
 // is useful when the MP4 contains only pictures. Fetch it only on MP3 selection.
 const audioOffers=new WeakMap<File,{url:URL,body?:string,file?:File}>()
 export const canExportMP3=(video:File)=>hasAudioTrack(video) || audioOffers.has(video)
-export async function winningMP3(video:File,signal:AbortSignal){
+export async function winningMP3(video:File,signal:AbortSignal,view:AbortSignal){
   const offer=audioOffers.get(video)
   if(!offer)return
   if(offer.file)return offer.file
   if(!navigator.onLine)return
-  const timeout=AbortSignal.any([signal,AbortSignal.timeout(offer.body?90000:18000)])
+  const idle=new AbortController()
+  const transfer=AbortSignal.any([signal,idle.signal])
+  let timer=0
+  const heartbeat=()=>{
+    clearTimeout(timer)
+    timer=window.setTimeout(()=>idle.abort(),90000)
+  }
   try{
-    const response=await request(offer.url,timeout,'error',offer.body)
-    const file=await verifyResponse(response,video.name.replace(/\.mp4$/i,''),timeout,()=>{},'audio')
-    if(file.type==='audio/mpeg')return offer.file=file
-  }catch{
+    heartbeat()
+    const response=await request(offer.url,transfer,'error',offer.body)
+    const file=await verifyResponse(response,video.name.replace(/\.mp4$/i,''),transfer,heartbeat,'audio')
+    if(file.type==='audio/mpeg')return offer.file=keepFor(file,view)
+  }catch(error){
     signal.throwIfAborted()
+    if(error instanceof Error && error.message===storageMessage)throw error
+  }finally{
+    clearTimeout(timer)
+    idle.abort()
   }
 }

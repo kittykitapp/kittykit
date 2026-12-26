@@ -1,5 +1,6 @@
 import {adFreeEdition, singleFile, videoEdition} from './build'
 import './ui.js'
+import {clearAbandoned} from './scratch'
 import {setupPages,currentPage} from './pages'
 import {setupProviders} from './providers'
 import {incoming, shortcutInput} from './platform'
@@ -8,7 +9,7 @@ import {encode} from './prepare'
 import {validate} from './files'
 import {publicPost} from './links'
 import {inBrowser} from './routes'
-import {openLink,showFile} from './preview'
+import {openLink,openLocalFile,showFile} from './preview'
 import type {Output} from './media'
 import {onDevice,type Variants} from './device'
 
@@ -47,7 +48,7 @@ async function openAsset(link:string,signal:AbortSignal,progress:(s:string)=>voi
   }
 }
 setupProviders()
-if(videoEdition)setupPages()
+if(videoEdition){setupPages();void clearAbandoned()}
 const trial = import.meta.env.MODE === 'trial'
 if(videoEdition && !singleFile)setupAnalytics()
 if (!adFreeEdition) {
@@ -106,10 +107,10 @@ async function readShare(){
     const data=shortcutInput() ?? (singleFile ? undefined : await incoming())
     if(!data || location.hash==='#/download')return
     if(data instanceof File){
-      if(videoEdition)return window.kittyWarn('Share a link to the file instead.')
       begin('shared_file')
       track('share_received')
-      return window.openKittyFile(data)
+      openLocalFile(data)
+      return
     }
     begin(data.method,data.link)
     track('share_received')

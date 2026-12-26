@@ -39,13 +39,13 @@ The notice and **Privacy** share one preference. Revoking removes the frame, dis
 
 ## Event reference
 
-`screen_name` identifies home, download, about, privacy or terms. `frame_preview` means a real still was decoded. `preview_open` means the result was opened. `directory_open` counts expanded source groups. The file picker and some setup events are specific to classic builds.
+`screen_name` identifies home, download, about, privacy or terms. `frame_preview` means a real still was decoded. `preview_open` means the result was opened. `directory_open` counts expanded source groups. The + button records `file_tap` and a choice records `file_chosen`. A file received from the share sheet uses `shared_file`. Some setup events are specific to classic builds.
 
 | Interaction | Explicit events |
 | --- | --- |
 | App and privacy | `page_view`, `app_online`, `app_offline`, `app_error`, `consent_granted`, `directory_open` |
 | Entry | `link_focus`, `link_paste`, `link_submit`, `link_ready`, `open_error`, `open_cancel`, `file_tap`, `file_chosen`, `share_received` |
-| Routing | `paste_tap`, `sample_tap`, `source_result`, `source_retry`, `backup_started`, `transfer_result`, `audio_retry` |
+| Routing | `sample_tap`, `source_result`, `source_retry`, `backup_started`, `transfer_result`, `audio_retry` |
 | Stats and stamps | `dashboard_open`, `dashboard_view`, `stamp_earned` |
 | File choice | `source_prompt`, `source_select`, `source_cancel` |
 | Preview | `frame_preview`, `metadata_ready`, `preview_tap`, `preview_open`, `preview_close`, `preview_unavailable`, `another_link`, `details_open`, `details_close` |

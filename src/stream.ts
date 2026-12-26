@@ -1,5 +1,7 @@
 import {choose} from './choices'
 import {address, type Candidate} from './discovery'
+import {videoEdition} from './build'
+import {asFile,storeStream} from './scratch'
 import {request, read, limit, tooLarge, type Source, type Report} from './source'
 
 const unsupported = 'I can open complete, unencrypted streams with the sound and picture together.'
@@ -62,6 +64,47 @@ export async function assemble(source: Source, signal: AbortSignal, report: Repo
     parts.push(url)
   }
   if (segment || parts.length <= Number(hasInit)) throw Error(invalid)
+  // Concatenate in order, with at most one network reader active. Hold only
+  // the signature bytes of each segment. Never hand URLs to the converter.
+  if(videoEdition){
+    let index=0,received=0,reader:ReadableStreamDefaultReader<Uint8Array>|undefined
+    const head=new Uint8Array(376)
+    const body=new ReadableStream<Uint8Array>({
+      async pull(controller){
+        while(true){
+          if(!reader){
+            if(index===parts.length){controller.close();return}
+            signal.throwIfAborted()
+            report(`Gathering your clip… ${index+1} of ${parts.length}`)
+            reader=(await request(parts[index],signal,'error')).body.getReader()
+            received=0
+            head.fill(0)
+          }
+          const {value,done}=await reader.read()
+          if(done){
+            reader.releaseLock()
+            reader=undefined
+            if(hasInit){
+              const box=String.fromCharCode(...head.subarray(4,8))
+              if(index===0 ? box!=='ftyp' : !['styp','moof','sidx','emsg'].includes(box))throw Error(invalid)
+            }else if(received%188!==0 || head[0]!==0x47 || head[188]!==0x47)throw Error(invalid)
+            index++
+            continue
+          }
+          if(received<head.length)head.set(value.subarray(0,head.length-received),received)
+          received+=value.byteLength
+          controller.enqueue(value)
+          return
+        }
+      },
+      cancel(){return reader?.cancel()},
+    })
+    const blob=await storeStream(body,signal).catch(error=>{
+      if(!body.locked)void body.cancel().catch(()=>{})
+      throw error
+    })
+    return asFile(blob,hasInit?'KittyKit.mp4':'KittyKit.ts',hasInit?'video/mp4':'video/mp2t')
+  }
   const blobs: Blob[] = []
   let remaining = limit
   for (const [i, url] of parts.entries()) {

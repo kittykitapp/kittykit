@@ -1,7 +1,8 @@
 import {documentPreview} from './documents'
+import {diskThreshold} from './scratch'
 import {kindOf,validate} from './files'
 import {checkedFile} from './drive'
-import {limit,read,request,tooLarge,type Report,type Source} from './source'
+import {fileLimit,read,request,tooLarge,type Report,type Source} from './source'
 
 const corrupt = 'The file appears incomplete or damaged. Try another link.'
 const silentMovies=new WeakSet<File>()
@@ -174,6 +175,9 @@ export async function verifyFile(file: File, signal: AbortSignal, report:Report)
   }else if(kind==='pdf' || kind==='zip'){
     // Use the same local readers as the visible preview. Never extract files.
     if(kind==='pdf' && !/%%EOF\s*$/.test(await file.slice(-2048).text()))throw Error(corrupt)
+    // Avoid allocating two PDF.js range buffers for large originals.
+    // The visible reader can fail independently of saving a valid PDF.
+    if(kind==='pdf' && file.size>=diskThreshold)return file
     const holder=document.createElement('div')
     const release=new AbortController()
     try{
@@ -190,7 +194,7 @@ export async function fetchVerified(url:URL, name:string, signal:AbortSignal, re
   return verifyResponse(await request(url,signal,'error'),name,signal,report,expected)
 }
 
-export async function verifyResponse(source:Source,name:string,signal:AbortSignal,report:Report,expected?:'video'|'image'|'audio',remaining=limit){
+export async function verifyResponse(source:Source,name:string,signal:AbortSignal,report:Report,expected?:'video'|'image'|'audio'){
   if(expected==='video' && source.type && !/^(?:video\/|application\/octet-stream$)/i.test(source.type)){
     await source.body.cancel()
     throw Error('This link didn’t return a video. Paste a public video link.')
@@ -199,7 +203,7 @@ export async function verifyResponse(source:Source,name:string,signal:AbortSigna
     await source.body.cancel()
     throw Error('The host returned a page or an unsupported file.')
   }
-  const data=await read(source,signal,Math.min(limit,remaining),remaining<limit?'The combined video and audio exceed 256 MiB.':tooLarge,report)
+  const data=await read(source,signal,fileLimit,tooLarge,report)
   if(source.size && data.size!==source.size)throw Error(corrupt)
   const file=await checkedFile(data,source.type,name)
   if(expected && kindOf(file)!==expected)throw Error('The provider returned the wrong file type.')

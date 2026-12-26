@@ -22,6 +22,7 @@
     "test:handoff": "npm run typecheck && node trial/bridge/demo.mjs && node trial/bridge/check-operator.mjs && node trial/build.mjs --handoff && node trial/bridge/check.mjs",
     "test:router": "npm run typecheck && node trial/build.mjs --router && node --experimental-strip-types trial/check.mjs",
     "test:web": "npm run build:classic && node scripts/check-count.mjs && node scripts/check-web.mjs && node scripts/check-analytics.mjs && npm run build",
+    "test:large": "npm run build && node scripts/check-large.mjs",
     "test:videos": "npm run build && node scripts/check-videos.mjs"
   },
   "dependencies": {

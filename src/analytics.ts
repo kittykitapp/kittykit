@@ -45,7 +45,7 @@ const events = new Set([
   'reader_page','reader_zoom','archive_search','share_tap','share_result','shortcut_tap','shortcut_prompt',
   'shortcut_result','shortcut_instructions','shortcut_setup','shortcut_copy','app_installed',
   'footer_open','dialog_close','cat_pet','cat_high_five','cat_chase','counter_view','counter_recorded',
-  'shortcut_download','source_result','source_retry','transfer_result','backup_started','audio_retry','paste_tap',
+  'shortcut_download','source_result','source_retry','transfer_result','backup_started','audio_retry',
   'directory_open','frame_preview','dashboard_open','dashboard_view','stamp_earned','sample_tap','counter_error','counter_tap','consent_granted','app_error',
 ])
 const allowed = {
@@ -184,7 +184,7 @@ export function finish(){
 
 function watchUI(){
   const clicks:Record<string,string>={
-    paste:'paste_tap',share:'share_tap',install:'shortcut_tap',file:'file_tap',done:'another_link',
+    share:'share_tap',install:'shortcut_tap',file:'file_tap',done:'another_link',
     copyPrefix:'shortcut_copy',
   }
   const footer:Record<string,string>={'#terms':'terms','#privacy':'privacy','#about':'about'}

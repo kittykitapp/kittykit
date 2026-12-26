@@ -19,6 +19,7 @@ import {presentPair, clearPair} from './pair'
 import {postPreview} from './post-preview'
 import {limit} from './source'
 import {currentPage} from './pages'
+import {diskThreshold,keepFor,discard} from './scratch'
 import {handlesLink,showCheckedLink} from './providers'
 
 const panel = document.getElementById('local')!
@@ -29,6 +30,7 @@ const format = new Menu('format')
 const download = document.querySelector<HTMLAnchorElement>('#download')!
 const downloadLabel = download.querySelector('span')!
 let startedTimer = 0
+let openedLocally = false
 function clearStarted() {
   clearTimeout(startedTimer)
   download.classList.remove('started')
@@ -62,13 +64,16 @@ function stopExport() {
   if (exportURL) URL.revokeObjectURL(exportURL)
   exportURL = ''
 }
-function reset() {
+function reset(next?:File) {
+  openedLocally=false
   sourceInfo('')
   document.getElementById('sourceCredit')?.remove()
   if(import.meta.env.MODE==='trial')trialCredit('')
   clearOffer()
-  viewing.abort()
+  const previous=viewing
   viewing = new AbortController()
+  if(next)keepFor(next,viewing.signal)
+  previous.abort()
   stopExport()
   const player=media.querySelector<HTMLMediaElement>('video,audio')
   if(player){
@@ -101,6 +106,7 @@ function showEntry() {
   finish()
   panel.hidden = true
   entry.hidden = false
+  if(videoEdition)document.querySelector('#done span')!.textContent='Paste Another Link'
   pageView()
   document.title = 'KittyKit'
   reset()
@@ -117,11 +123,13 @@ syncView()
 window.addEventListener('popstate', syncView)
 window.addEventListener('pageshow', syncView)
 document.getElementById('done')!.onclick = () => {
-  // Focus during the tap so a phone can open the keyboard immediately.
+  // Don't bring up a phone keyboard after someone opened a local file.
+  const focusPicker=openedLocally
   showEntry()
   const input = entry.querySelector('input')!
   input.value = ''
-  input.focus({preventScroll:true})
+  const target=focusPicker?document.getElementById('file')!:input
+  target.focus({preventScroll:true})
   history.back()
 }
 download.onclick = () => {
@@ -427,8 +435,17 @@ export async function openLink(link:string,chase?:()=>void|(()=>void)){
   finally{signal.removeEventListener('abort',end);end()}
 }
 
+export function openLocalFile(file: File) {
+  showFile(file)
+  if(videoEdition){
+    openedLocally=true
+    sourceInfo('This device')
+    document.querySelector('#done span')!.textContent='Open Another'
+  }
+}
+
 export function showFile(file: File, preview?: Output, variants?: Variants) {
-  reset()
+  reset(file)
   mediaContext(file,!!variants)
   const original = local(file)
   const source = preview ? local(preview.blob) : original
@@ -519,7 +536,7 @@ function showMedia(file: File, source: string, type: string, original: string, p
     try {
       if(videoEdition && key==='mp3' && !hasAudioTrack(file)){
         making.querySelector('span')!.textContent='Getting audio…'
-        const mp3=await winningMP3(file,signal)
+        const mp3=await winningMP3(file,signal,viewing.signal)
         signal.throwIfAborted()
         if(!mp3)throw Error('The source couldn’t provide its separate audio. Your MP4 is still available.')
         exportURL=URL.createObjectURL(mp3)
@@ -535,6 +552,7 @@ function showMedia(file: File, source: string, type: string, original: string, p
         : await encode(file, key === 'mp3' ? 'mp3' : 'mp4', signal, report, Number(key) || undefined)
       signal.throwIfAborted()
       if(videoEdition && Number(key) && out.blob.size>=file.size){
+        discard(out.blob)
         format.select(originalKey)
         ready(original,file.name,file)
         status.textContent='The original is already smaller. It’s ready to save.'
@@ -545,7 +563,7 @@ function showMedia(file: File, source: string, type: string, original: string, p
       ready(exportURL, out.name, out.blob)
       if (player instanceof HTMLMediaElement && player.error) {
         // Keep this preview usable when the next format selection releases its download URL.
-        player.src = local(out.blob)
+        player.src = local(keepFor(out.blob,viewing.signal))
       }
       track('export_ready',{...selected,speed_band:elapsed(started)})
       if(videoEdition && key==='mp3')earned(record('sound'))
@@ -570,5 +588,6 @@ function showMedia(file: File, source: string, type: string, original: string, p
     ? videoPlayer(player,panel.parentElement!,viewing.signal,!videoEdition || hasAudioTrack(file))
     : player
   media.replaceChildren(surface)
+  if(player instanceof HTMLMediaElement && file.size>=diskThreshold)player.preload='metadata'
   player.src = source
 }

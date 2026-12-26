@@ -32,8 +32,7 @@ async function acceptShare(request) {
   const target = new URL(root)
   try {
     const fields = await request.formData()
-    const linksOnly = /* link-only */ false
-    const file = linksOnly ? null : fields.get('media')
+    const file = fields.get('media')
     const body = file instanceof File ? file : JSON.stringify(
       ['url', 'text', 'title'].map(field => String(fields.get(field) || '').slice(0, 16384)))
     const headers = { 'X-KittyKat-Time': String(Date.now()) }

@@ -1,6 +1,6 @@
 import type {SocialPost} from './social'
 import {lookupFor,fromLookup} from './discovery'
-import {request,read,limit} from './source'
+import {request,read,fileLimit} from './source'
 
 const missing='No usable media details were returned.'
 export async function metadata(url: URL,signal: AbortSignal,payload?:string) {
@@ -90,7 +90,7 @@ export async function peerTube(post:SocialPost,signal:AbortSignal,host='peertube
   const files:PeerFile[]=[...data.files,...data.streamingPlaylists.flatMap((p:{files:PeerFile[]})=>p.files)]
   const audio=files.some(item=>item.hasAudio)
   for(const item of files.sort((a,b)=>b.width-a.width)){
-    if(!item.hasVideo || (audio && !item.hasAudio) || !(item.size>0 && item.size<=limit))continue
+    if(!item.hasVideo || (audio && !item.hasAudio) || !(Number.isSafeInteger(item.size) && item.size>0 && item.size<=fileLimit))continue
     const url=publicFile(item.fileUrl)
     if(url?.origin==='https://peertube.fr' && url.pathname.endsWith('.mp4') &&
        (url.pathname.startsWith('/static/web-videos/') || url.pathname.startsWith('/static/streaming-playlists/hls/'+data.uuid+'/')))return {urls:[url]}

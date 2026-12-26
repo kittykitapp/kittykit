@@ -11,7 +11,8 @@ import {linkedInHost,socialPost,type SocialPost} from './social'
 import {firstFrame} from './first-frame'
 import {sourceInfo} from './info'
 import {filename,kindOf,extension} from './files'
-import {request,read,limit,tooLarge,type Source,type Report} from './source'
+import {asFile,diskThreshold} from './scratch'
+import {request,read,fileLimit,tooLarge,type Source,type Report} from './source'
 import {verifyFile,fetchVerified,verifyResponse,hasAudioTrack} from './verified'
 import {choose} from './choices'
 import {encode} from './prepare'
@@ -46,8 +47,6 @@ export function setupProviders(){
   input.placeholder=videoEdition?'Paste any link':'Paste a post or file link'
   if(videoEdition){
     document.body.classList.add('videoMode')
-    el('file')?.remove()
-    el('picker')?.remove()
     input.setAttribute('aria-label','Post or file link')
   }else{
     const disclosure=document.createElement('div')
@@ -114,7 +113,8 @@ function showWinner(file:File,label:string,post:SocialPost|undefined,tried:Set<s
     track('audio_retry')
     retry.disabled=true
     retry.setAttribute('aria-busy','true')
-    const signal=AbortSignal.any([view,AbortSignal.timeout(300000)])
+    const retryJob=new AbortController()
+    const signal=AbortSignal.any([view,retryJob.signal])
     const report=(text:string)=>{if(!signal.aborted)status.textContent=text}
     try{
       const next=await raceVideo(post,signal,report,tried)
@@ -127,6 +127,7 @@ function showWinner(file:File,label:string,post:SocialPost|undefined,tried:Set<s
     }catch{
       if(!view.aborted)status.textContent='Couldn’t get audio. Your current MP4 is still available.'
     }finally{
+      retryJob.abort()
       retry.removeAttribute('aria-busy')
       retry.disabled=false
       if(tried.size>=sourcesFor(post.platform).length)retry.remove()
@@ -184,7 +185,7 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
   }
   const attempt=new AbortController()
   const retry=()=>{
-    if(signal.aborted || attempt.signal.aborted)return
+    if(signal.aborted)return
     track('source_retry')
     attempt.abort()
     // A manual restart while busy is equivalent to pasting this link afresh.
@@ -200,11 +201,16 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
   title.textContent=videoEdition?'Finding your file':'Checking '+publisher
   pane.setAttribute('aria-busy','true')
   const save=direct && (document.querySelector<HTMLInputElement>('#saveDirect')?.checked ?? false)
-  const current=AbortSignal.any([signal,attempt.signal,AbortSignal.timeout(videoEdition?300000:150000)])
+  const idle=new AbortController()
+  const current=AbortSignal.any([signal,attempt.signal,idle.signal])
+  let deadline=0
   let slowTimer=0
   let restart:HTMLButtonElement|undefined
   const report:VideoReport=(text,options)=>{
     if(current.aborted)return
+    // A slow mobile transfer may take much longer than five minutes.
+    window.clearTimeout(deadline)
+    deadline=window.setTimeout(()=>idle.abort(),videoEdition?300000:150000)
     if(videoEdition){
       if(text.startsWith('Fetching'))title.textContent='Getting your preview'
       else if(text.startsWith('Checking') || text.startsWith('Retrying playback'))title.textContent='One last check'
@@ -235,10 +241,11 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
       const result=post?await raceVideo(post,current,report,tried):{...await publisherFile(url,current,report),post:undefined}
       const {label}=result
       let {file}=result
-      if(post && kindOf(file)==='video' && file.type!=='video/mp4'){
+      // Don't force a large original through a conversion before it can be saved.
+      if(post && file.size<diskThreshold && kindOf(file)==='video' && file.type!=='video/mp4'){
         report('Creating MP4…')
         const output=await encode(file,'mp4',current,text=>report(text))
-        file=await verifyFile(new File([output.blob],output.name,{type:'video/mp4'}),current,report)
+        file=await verifyFile(asFile(output.blob,output.name,'video/mp4'),current,report)
       }
       current.throwIfAborted()
       showWinner(file,label,result.post,tried)
@@ -282,6 +289,8 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
     }).className='secondary'
     if(!videoEdition)button('Choose a file',()=>el('picker').click()).className='secondary'
   }finally{
+    window.clearTimeout(deadline)
+    attempt.abort()
     window.clearTimeout(slowTimer)
     restart?.remove()
   }
@@ -332,7 +341,7 @@ async function publisherFile(url:URL,signal:AbortSignal,report:Report){
     const stream=await assemble(source,signal,report)
     // Even MP4 segments need remuxing and a video track check before export.
     const output=await encode(stream,'mp4',signal,report)
-    return {file:await verifyFile(new File([output.blob],output.name,{type:'video/mp4'}),signal,report),label}
+    return {file:await verifyFile(asFile(output.blob,output.name,'video/mp4'),signal,report),label}
   }
   return {file:await directResponse(source,signal,report),label}
 }
@@ -361,14 +370,14 @@ async function directResponse(source:Source,signal:AbortSignal,report:Report){
   const text=Object.hasOwn(textTypes,ext) && (binary || source.type==='text/plain' || textTypes[ext]===source.type)
   const doc=Object.hasOwn(office,ext) && (binary || source.type==='application/vnd.openxmlformats-officedocument.'+office[ext])
   if(!text && !doc)return verifyResponse(source,base,signal,report)
-  const data=await read(source,signal,limit,tooLarge,report)
+  const data=await read(source,signal,fileLimit,tooLarge,report)
   const head=await data.slice(0,4096).text()
   signal.throwIfAborted()
   if(doc && head.startsWith('PK\x03\x04')){
-    return new File([data],name,{type:'application/vnd.openxmlformats-officedocument.'+office[ext]})
+    return asFile(data,name,'application/vnd.openxmlformats-officedocument.'+office[ext])
   }
   if(!text || head.includes('\0') || /^\s*<(?:!doctype|html|script|svg|head|body)\b/i.test(head)){
     throw Error('The site sent something else. Try a direct link to the file.')
   }
-  return new File([data],name,{type:textTypes[ext]})
+  return asFile(data,name,textTypes[ext])
 }

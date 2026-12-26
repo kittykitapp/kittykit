@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises'
 import createCore from '@ffmpeg/core'
 
 // Use the installed WASM core to make real, tiny two-part streams without network access.
-async function makeStream(files, kind) {
+export async function makeStream(files, kind) {
   const previous = globalThis.self
   globalThis.self = {location: {href: import.meta.url}}
   try {

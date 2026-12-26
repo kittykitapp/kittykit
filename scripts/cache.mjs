@@ -26,8 +26,7 @@ if(videos){
   }
   const path=root+'manifest.webmanifest'
   const manifest=JSON.parse(await readFile(path,'utf8'))
-  delete manifest.share_target.params.files
-  manifest.description='Share a public post or file link to preview and save a copy.'
+  manifest.description='Share a file or public link to preview, convert and save a copy.'
   await writeFile(path,JSON.stringify(manifest,null,2))
 }
 // Compress FFmpeg for download and offline caching. The browser expands it on demand.
@@ -44,7 +43,6 @@ const template = await readFile('src/sw.js', 'utf8')
 const digest = createHash('sha256').update(template)
 for (const file of files) digest.update(file).update(await readFile(root + file))
 await writeFile(root + 'sw.js', template
-  .replace('/* link-only */ false',String(videos))
   .replace('__VERSION__', digest.digest('hex').slice(0, 16))
   .replace('__FILES__', JSON.stringify(files.map(file => {
     if(file==='index.html')return './'

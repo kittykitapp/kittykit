@@ -1,3 +1,4 @@
+import {makeStream} from './check-sources.mjs'
 import {trafficSnapshot} from './traffic.mjs'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
@@ -35,6 +36,11 @@ async function samples(page){
 
 export async function checkPreviews({page:p,errors},origin,movie){
   const files=await samples(p)
+  for(const kind of ['fmp4','mpegts']){
+    const parts=new Map()
+    await makeStream(parts,kind)
+    for(const [path,[type,bytes]] of parts)files.set(path.slice(1),[type,Buffer.from(bytes)])
+  }
   const headers={'Access-Control-Allow-Origin':'*'}
   await p.route('https://files.example.org/**',route=>{
     const key=new URL(route.request().url()).pathname.slice(1)
@@ -84,6 +90,12 @@ export async function checkPreviews({page:p,errors},origin,movie){
     await p.fill('form input','https://files.example.org/'+key)
     await p.click('#go')
     await p.waitForSelector('#download[href],.unavailable')
+  }
+  for(const stream of ['fmp4','mpegts']){
+    await open(stream+'.m3u8')
+    assert.equal(await p.locator('.unavailable').count(),0,await p.innerText('#media'))
+    await p.waitForFunction(()=>document.querySelector('#media video')?.videoHeight===120)
+    await p.click('#done')
   }
   for(const [file,selector] of [
     ['art.png','img'],['sound.wav','audio'],['archive.zip','.document[data-entries="51"]'],

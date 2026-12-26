@@ -11,13 +11,23 @@
   .providerMode #share{font-size:11px;gap:3px}
   .providerMode header h1{width:90px}
 }
-.videoMode #paste{
-  display:grid;place-items:center;padding:0;flex:none;width:44px;height:44px;
-  border-radius:12px;background:transparent;color:#f4e8f5
+.videoMode #file{
+  position:relative;width:44px;height:44px;border-radius:14px;
+  background:#48384f;color:#ff9cda;box-shadow:inset 0 1px #695474,0 2px #16111e;
+  font-size:0;touch-action:manipulation
 }
-.videoMode #paste:hover,.videoMode #paste:focus-visible{color:var(--pink);background:#47364d}
-.videoMode #paste:focus-visible{outline:2px solid var(--pink)}
-.videoMode #paste:active{transform:scale(.93)}
+.videoMode #file::before,.videoMode #file::after{
+  content:'';position:absolute;inset:0;margin:auto;width:19px;height:3px;border-radius:3px;background:currentColor
+}
+.videoMode #file::after{rotate:90deg}
+.videoMode #file:is(:hover,:focus-visible){color:#271829;background:var(--pink)}
+.videoMode #file:focus-visible{outline:2px solid #ffb4e7;outline-offset:2px}
+.videoMode #file:active{translate:0 2px;box-shadow:none}
+@media(prefers-reduced-motion:no-preference){
+  .videoMode #file{transition:translate .15s,background .15s,color .15s}
+}
+.largeDocument{display:block;margin:16px auto 0;padding:0 16px;min-height:44px;
+ border-radius:14px;background:var(--lime);color:var(--ink);font:var(--control);box-shadow:0 3px #829c1e}
 .videoMode #format:disabled{opacity:1;cursor:default;padding-inline:16px}
 .videoMode #format:disabled::after{display:none}
 

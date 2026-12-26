@@ -1,5 +1,6 @@
 import {fileType, filename} from './files'
-import {limit, read, request, tooLarge, type Report} from './source'
+import {asFile} from './scratch'
+import {fileLimit, read, request, tooLarge, type Report} from './source'
 
 const endpoint = 'https://drive.usercontent.google.com/download'
 
@@ -83,7 +84,7 @@ function signature(head: Uint8Array, size: number, mime: string) {
 
 export async function checkedFile(blob: Blob, type: string, base: string): Promise<File> {
   if (!blob.size) throw Error('That file is empty.')
-  if (blob.size > limit) throw Error(tooLarge)
+  if (blob.size > fileLimit) throw Error(tooLarge)
   const declared = type.split(';')[0].trim().toLowerCase()
   const mime = aliases.get(declared) ?? declared
   const head = new Uint8Array(await blob.slice(0,512).arrayBuffer())
@@ -94,7 +95,7 @@ export async function checkedFile(blob: Blob, type: string, base: string): Promi
   if (mime && mime !== 'application/octet-stream' && mime !== detected) {
     throw Error('The file contents don’t match the reported format.')
   }
-  return new File([blob], name, {type: detected})
+  return asFile(blob,name,detected)
 }
 
 export async function readDrive(url: URL, signal: AbortSignal, report: Report): Promise<File> {
@@ -104,7 +105,7 @@ export async function readDrive(url: URL, signal: AbortSignal, report: Report): 
     await source.body.cancel()
     throw Error('Drive returned a page. Check that anyone with the link can download the file.')
   }
-  const data = await read(source, signal, limit, tooLarge, report)
+  const data = await read(source, signal, fileLimit, tooLarge, report)
   if (source.size && source.size !== data.size) throw Error('Drive returned an incomplete file.')
   const base = source.disposition ? filename(url, source.type, source.disposition).replace(/\.[^.]+$/, '') : 'KittyKit'
   const file = await checkedFile(data, source.type, base)

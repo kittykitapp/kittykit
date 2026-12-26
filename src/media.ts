@@ -1,8 +1,10 @@
-import {singleFile} from './build'
+import {singleFile,videoEdition} from './build'
 import { FFmpeg, FFFSType } from '@ffmpeg/ffmpeg'
 import coreURL from '@ffmpeg/core?url'
 import wasmURL from '@ffmpeg/core/wasm?url'
 import {limit, tooLarge} from './source'
+import diskCoreURL from './disk-core.js?url'
+import {workingFile} from './scratch'
 
 export type Format = 'mp3' | 'mp4'
 type Progress = (percent: number, label: string) => void
@@ -95,13 +97,24 @@ export async function convert(
   // Reuse the separate soundtrack for exports and additional video qualities.
   const {file,audioFile} = target === 'mp3' && source.audioFile ? {file:source.audioFile} : source
   if (!file.size) throw new MediaError('This file is empty. Try a different clip.')
-  // Only the two user-picked desktop tracks qualify for the larger budget.
-  // WORKERFS reads them on demand and stream copying avoids a decoder.
   const joining = target === 'join'
+  const size=file.size+(audioFile?.size ?? 0)
+  // A file:// standalone build has to copy inputs into memory. On the
+  // hosted PWA, WORKERFS can read the input in slices regardless of size.
   const budget = joining && !singleFile ? 768 * 1024 * 1024 : limit
-  if (file.size + (audioFile?.size ?? 0) > budget) {
-    throw new MediaError(joining ? 'This pair is too large to join here.' : tooLarge)
+  const memoryError=videoEdition
+    ? 'This browser needs more working space to convert this file. You can still save the original.'
+    : joining ? 'This pair is too large to join here.' : tooLarge
+  if((singleFile || !videoEdition) && size>budget)throw new MediaError(memoryError)
+  // createSyncAccessHandle is exposed in the dedicated worker only.
+  const disk=await workingFile(signal)
+  signal.throwIfAborted()
+  const moduleURL=new URL(disk?diskCoreURL:coreURL,document.baseURI)
+  if(disk){
+    moduleURL.searchParams.set('file',disk.handle.name)
+    moduleURL.searchParams.set('core',new URL(coreURL,document.baseURI).href)
   }
+  let completed=false
 
   const ffmpeg = new FFmpeg()
   // Aborting an individual ffmpeg message leaves the encoder running. End the
@@ -113,7 +126,7 @@ export async function convert(
   const loadTimeout = setTimeout(ffmpeg.terminate, 120_000)
   try {
     progress(-1, 'Loading converter')
-    await ffmpeg.load({ coreURL, wasmURL: wasm })
+    await ffmpeg.load({ coreURL:disk ? moduleURL.href : coreURL, wasmURL: wasm })
     clearTimeout(loadTimeout)
     failure = invalidMedia
     progress(-1, 'Reading media')
@@ -159,20 +172,26 @@ export async function convert(
     const status = await ffmpeg.exec([
       ...readOptions, '-i', input, ...(audioFile ? ['-protocol_whitelist','file','-i','/input/audio'] : []),
       ...options, '-map_metadata', '-1',
-      '-abort_on', 'empty_output', '-fs', String(budget), output,
+      '-abort_on', 'empty_output', ...(disk?[]:['-fs',String(budget)]), output,
     ])
     if (status !== 0) throw new MediaError(failure)
     progress(99, 'Finishing')
-    const bytes = await ffmpeg.readFile(output)
-    if (typeof bytes === 'string' || !bytes.length || !(bytes.buffer instanceof ArrayBuffer)) {
-      throw new MediaError(failure)
+    const type=format==='mp3'?'audio/mpeg':'video/mp4'
+    let blob:Blob
+    if(disk){
+      blob=await disk.result(type)
+      if(!blob.size)throw new MediaError(failure)
+    }else{
+      const bytes=await ffmpeg.readFile(output)
+      if(typeof bytes==='string' || !bytes.length || !(bytes.buffer instanceof ArrayBuffer))throw new MediaError(failure)
+      // The in-memory fallback stops successfully at -fs. Never offer a partial.
+      if(bytes.length>=budget)throw new MediaError(memoryError)
+      blob=new Blob([bytes.buffer],{type})
     }
-    // FFmpeg's -fs stops successfully at the cap. Never offer a partial file.
-    if (bytes.length >= budget) throw new MediaError(joining ? 'This pair is too large to join here.' : tooLarge)
-    const blob = new Blob([bytes.buffer], { type: format === 'mp3' ? 'audio/mpeg' : 'video/mp4' })
     const base = source.file.name.replace(/\.[^.]+$/, '').replace(/[\p{C}<>:"/\\|?*]/gu, '_').trim().slice(0, 100) || 'KittyKit'
     progress(100, 'Ready to save')
     const name = base + (resolution ? '-' + resolution + 'p' : '') + '.' + format
+    completed=true
     return { blob, name, resolution, format, hasAudio }
   } catch (error) {
     signal.throwIfAborted()
@@ -182,5 +201,6 @@ export async function convert(
     clearTimeout(loadTimeout)
     signal.removeEventListener('abort', ffmpeg.terminate)
     ffmpeg.terminate()
+    if(!completed)disk?.remove()
   }
 }

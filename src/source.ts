@@ -1,4 +1,9 @@
+import {diskThreshold,storeStream,storageMessage} from './scratch'
+import {videoEdition} from './build'
+
+// The classic in-memory pipeline and metadata readers remain bounded.
 export const limit = 256 * 1024 * 1024
+export const fileLimit=videoEdition ? Infinity : limit
 export const tooLarge = 'That’s over my 256 MiB limit. Try a smaller file.'
 export type Report = ((text: string) => void) & {preview?:(sample:import('./first-frame').FrameSample)=>void}
 
@@ -71,7 +76,10 @@ export async function read(source: Source, signal: AbortSignal, cap: number, mes
       controller.enqueue(chunk)
     },
   }), {signal})
-  const data = await new Response(stream).blob().catch(() => {
+  const toDisk=cap===Infinity && (!size || size>=diskThreshold)
+  const data = await (toDisk ? storeStream(stream,signal) : new Response(stream).blob()).catch(error => {
+    if(!stream.locked)void stream.cancel().catch(()=>{})
+    if(error instanceof Error && error.message===storageMessage)throw error
     signal.throwIfAborted()
     throw Error(received > cap ? message : 'The connection dropped before I got the whole file.')
   })

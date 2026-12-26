@@ -159,8 +159,26 @@ export async function documentPreview(view: HTMLElement, file: File, signal: Abo
   } else if (kind === 'zip') {
     await archive(controls,file,signal)
   } else if (kind === 'pdf') {
-    // PDF.js reserves address space for the document even with on-demand reads.
-    if (file.size > 256*1024*1024) return details(view,file,'Too large to preview here. Download the PDF to read it on your device.')
+    // PDF.js reserves the file's length even when it only requests page
+    // ranges. Keep Save available while the visitor chooses to open a big PDF.
+    if(file.size>96*1024*1024){
+      const holder=element('div')
+      holder.className='details'
+      const open=element('button','Preview PDF')
+      open.className='largeDocument'
+      holder.append(element('strong','PDF · '+sizeLabel(file.size)),element('span','On a phone, saving first can use less memory.'),open)
+      view.replaceChildren(holder)
+      await new Promise<void>((resolve,reject)=>{
+        const cancel=()=>reject(signal.reason)
+        signal.addEventListener('abort',cancel,{once:true})
+        open.onclick=()=>{
+          signal.removeEventListener('abort',cancel)
+          holder.replaceChildren(element('span','Opening the first page…'))
+          resolve()
+        }
+      })
+      signal.throwIfAborted()
+    }
     const {renderPDF} = await import('./pdf')
     signal.throwIfAborted()
     body.dataset.pages = (await renderPDF(bar,content,pager(),file,signal)).toLocaleString()

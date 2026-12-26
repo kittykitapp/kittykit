@@ -1,7 +1,7 @@
 import {adFreeEdition,videoEdition} from './build'
 import {begin,track,failureReason,earned} from './analytics'
 import {record} from './activity'
-import {openLink} from './preview'
+import {openLink,openLocalFile} from './preview'
 import {extractLink} from './platform'
 import {device,setupAppleSharing,setupInstructions} from './dialog'
 const $ = selector => document.querySelector(selector)
@@ -14,15 +14,16 @@ function show(title, body){
 $('dialog button').onclick = () => dialog.close()
 const picker = $('#picker')
 
-if(!videoEdition)$('#file').onclick = () => {
+$('#file').onclick = () => {
   picker.click()
 }
-if(!videoEdition)picker.onchange = () => {
+picker.onchange = () => {
   const file=picker.files[0]
   if(!file) return
+  clearFeedback()
   begin('picker')
   track('file_chosen')
-  window.openKittyFile(file)
+  openLocalFile(file)
 }
 const pages = {
   terms:['Terms','Only save content you have permission to use. Keep the original until you’ve checked your copy.'],
@@ -228,31 +229,10 @@ function submitPaste(text,method='paste'){
   field.value=/^https?:\/\/\S+$/i.test(raw) ? raw : extractLink(raw) || raw
   field.dataset.entry=method
   if(videoEdition && !reduced.matches){
-    const r=$('#paste').getBoundingClientRect()
+    const r=$('#file').getBoundingClientRect()
     swipe('left',r.left+r.width/2,r.top+r.height/2)
   }
   form.requestSubmit()
-}
-if(videoEdition){
-  const paste=document.createElement('button')
-  paste.id='paste'
-  paste.type='button'
-  paste.title='Paste from clipboard'
-  paste.setAttribute('aria-label',paste.title)
-  paste.innerHTML='<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="5" rx="2"/><path d="M8 4H6a2 2 0 0 0-2 2v13a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V6a2 2 0 0 0-2-2h-2M9 13h6m-6 4h4"/></svg>'
-  field.before(paste)
-  paste.onclick=async()=>{
-    const before=field.value
-    paste.disabled=true
-    try{
-      const text=await navigator.clipboard?.readText()
-      if($('#entry').hidden||field.value!==before)return
-      if(text?.trim())submitPaste(text,'clipboard')
-      else warn('Copy a link, then paste it here.')
-    }catch{
-      if(!$('#entry').hidden && field.value===before)warn('Use Paste in the link box to send Kitty a link.')
-    }finally{paste.disabled=false}
-  }
 }
 field.onpaste = event=>{
   const text=event.clipboardData?.getData('text/plain')

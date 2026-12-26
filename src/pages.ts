@@ -64,7 +64,7 @@ function about(){
     <h2>Why we built KittyKit</h2>
     <p>We think getting your own footage back should be as easy as sharing the post. That’s the idea behind KittyKit, whether you’re cutting your first reel or digging through five years of work for a client.</p>
     <h2>What Kitty looks for</h2>
-    <p>Kitty checks which sources can open your post. If the first copy won’t play, she tries another when one’s available. You can also paste a direct file link. Check the shot, listen back or flip through the pages before you save.</p>
+    <p>Kitty checks which sources can open your post. If the first copy won’t play, she tries another when one’s available. You can also paste a direct file link or tap + to open a file on your device. Check the shot, listen back or flip through the pages before you save.</p>
     <p>Need a smaller MP4 for a client? Your browser makes it here. We don’t keep a library of your work. ${link('privacy','See who gets your link')}.</p>
     <h2>Your work should move with you</h2>
     <p>We want you to be able to leave an app without leaving years of work behind. Save the pieces you care about while you can still reach them. And keep the camera originals when you have them. That posted clip might have lost a little detail.</p>
@@ -84,7 +84,8 @@ function privacy(){
     <details><summary>Short links and file delivery</summary>
     <p>${out('Redirect Check','www.redirectcheck.org/terms')} and ${out('Domainee','domainee.dev/privacy')} can expand short links. ${out('PLC Directory','plc.directory/')} helps locate a Bluesky account’s server. File hosts include the publisher, RapidCDN (d.rapidcdn.app), RapidCloud (d.rapidcloud.online), ${out('CloudFront','aws.amazon.com/privacy/')}, ${out('Dropbox','www.dropbox.com/privacy')} and ${out('Google Drive','policies.google.com/privacy')}. RapidCDN and RapidCloud are delivery addresses without public pages at those addresses.</p></details></div>
     <h2>What stays on your device</h2>
-    <p>Your browser reads the file to build a preview. It can receive the whole file before you tap Download. Conversions run here, and KittyKit releases its working copy when you close the preview. Files you save stay wherever you put them.</p>
+    <p>When you tap + to open a file, KittyKit reads it on your device. It doesn’t upload it to a source. Shared files can wait in the browser’s local inbox until you open them.</p>
+    <p>For links, your browser reads the file to build a preview. It can receive the whole file before you tap Download. Conversions run here, and KittyKit uses temporary browser storage for larger files. Closing the preview clears the working copy. An interrupted session can leave temporary files until the next visit or until you clear site data. Files you save stay wherever you put them.</p>
     <p>Stats keeps 30 days of activity counts, a running total and your Kitty Stamps in this browser. It doesn’t keep a list of links. Clearing site data removes your local counts, preferences and offline app files.</p>
     <div id="cookiePlace"></div>
     ${singleFile?'':`<h2>Hosting</h2><p>${out('Cloudflare','www.cloudflare.com/privacypolicy/')} serves the website and can receive standard request data, including your IP address. KittyKit doesn’t run a server that stores your downloads.</p>`}

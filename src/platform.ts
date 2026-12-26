@@ -68,7 +68,6 @@ export async function incoming(): Promise<Shared | File | undefined> {
     if (item && await cache.delete(key)) {
       const fileName = item.headers.get('X-KittyKat-File')
       if (fileName) {
-        if(videoEdition)throw Error('Share a link to the file instead.')
         const content = await item.blob()
         const name = decodeURIComponent(fileName)
         return new File([content], name, { type: content.type })
