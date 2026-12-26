@@ -9,7 +9,7 @@
 <link rel="icon" href="art/mark.svg"><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/kit.css"><link rel="stylesheet" href="/app.css"></head>
 <body>
 <section class="study plain" aria-label="KittyKit">
-<header><h1><img class="mini" src="art/mark.svg" alt=""><img src="art/wordmark.svg" alt="KittyKit"></h1><div class="social"><button id="total" hidden title="About the link count" aria-haspopup="dialog"></button><button id="share"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 15V3m-4.5 4.5L12 3l4.5 4.5M6 10H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1"/></svg><span>Share Kitty</span></button></div><button id="install"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 12h8m-4-4v8"/></svg>Add Shortcut</button>
+<header><h1><img class="mini" src="art/mark.svg" alt=""><img src="art/wordmark.svg" alt="KittyKit"></h1><div class="social"><button id="total" hidden title="About the link count" aria-haspopup="dialog"></button><button id="share"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 15V3m-4.5 4.5L12 3l4.5 4.5M6 10H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1"/></svg><span>Share Kitty</span></button></div><button id="install" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 12h8m-4-4v8"/></svg>Add Shortcut</button>
 </header>
 <div class="tool">
 
@@ -90,8 +90,15 @@
 <dialog aria-labelledby="noticeTitle"><h3 tabindex="-1" autofocus id="noticeTitle"></h3><p></p><button>Close</button></dialog>
 <dialog id="shortcut" aria-labelledby="setupTitle"><h3 tabindex="-1" autofocus id="setupTitle">Add Shortcut</h3><p></p><template id="appleSetup">
         <section id="iosSetup" aria-label="iPhone sharing">
+          <h3>Share a video to KittyKit</h3>
+          <p id="shortcutCheck" role="status">Checking for a Shortcut…</p>
+          <div id="signedShortcut" hidden>
+            <p>Open the download in Files and tap <strong>Add Shortcut</strong>. If you already have it, replace the old copy.</p>
+            <a download="Send to KittyKit.shortcut">Get iPhone Shortcut</a>
+          </div>
+          <p>In a video app, tap <strong>Share → Send to KittyKit</strong>. Your browser opens with the link filled in.</p>
           <details id="manualShortcut">
-            <summary>Set up sharing to KittyKit</summary>
+            <summary>Set up manually</summary>
             <ol>
               <li>In Shortcuts, create <strong>Send to KittyKit</strong>. Turn on <strong>Show in Share Sheet</strong> for URLs and Text.</li>
               <li>Add <strong>Get URLs from Input</strong> with <strong>Shortcut Input</strong>.</li>
@@ -104,6 +111,7 @@
           </details>
         </section>
       </template>
+    <button id="nativeInstall" hidden>Install KittyKit</button>
     <button id="finishSetup">Got it</button></dialog>
 <dialog id="shareBox" aria-labelledby="shareTitle"><h3 tabindex="-1" autofocus id="shareTitle">Share Kitty</h3><p>Copy this address to share KittyKit.</p><input readonly aria-label="KittyKit address" value="https://kittykit.app/"> <button>Close</button></dialog>
 <dialog id="choices" aria-labelledby="choiceTitle">
@@ -111,8 +119,8 @@
 <button id="fetchSource">Open</button>
 <button id="skip">Cancel</button></dialog>
 <dialog id="privacy" aria-labelledby="privacyTitle"><h3 tabindex="-1" autofocus id="privacyTitle">Privacy</h3>
-<p>KittyKit previews and converts files on your device. When you paste a link, its source can see your IP address. You choose when to play, preview or download.</p>
-<div id="tracking" hidden><p>Optional Google Analytics uses cookies to measure actions, including how a file arrived, the service category, file type and size range, playback, conversions and the public counter. Google receives browser and network information. Links, captions, file names and contents stay out of analytics.</p><button id="consent"></button></div>
+<p>KittyKit previews and converts files on your device. When you paste a link, its source can see your IP address. Choosing Check with FFX sends the public post address to FFX. You can open Drive files with the device file picker.</p>
+<div id="tracking" hidden><p>Optional Google Analytics uses cookies and a Firebase installation ID to measure visits, referral categories, link types, file size ranges, playback, downloads, errors and stamps. Google receives device and network information. Analytics excludes your links, filenames and file contents.</p><button id="consent"></button></div>
 <button id="closePrivacy">Close</button></dialog>
 
 

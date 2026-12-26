@@ -1,0 +1,15 @@
+[
+  {"platform":"YouTube","sources":["FFX","WebDownloader"],"samples":[{"url":"https://www.youtube.com/watch?v=W1FuoWkMxyI"},{"url":"https://www.youtube.com/watch?v=5jiIbsdgDh0"}]},
+  {"platform":"Instagram","sources":["BTCH","IrengCloud","WebDownloader","FFX","IG Linker","ClipDrop"],"backups":["ClipDrop"],"samples":[{"url":"https://www.instagram.com/reel/DNA6xIMhsdJ/"},{"url":"https://www.instagram.com/reel/DdHAoUpDZ5C/"}]},
+  {"platform":"TikTok","sources":["TikWM","Jawad Tech","WebDownloader","IrengCloud","Video Downloader API","Void"],"backups":["Void"],"samples":[{"url":"https://www.tiktok.com/@aquietjourneybyana/video/7652063290713017622"},{"url":"https://www.tiktok.com/@quran_bgv14/video/7666205846820474134"}]},
+  {"platform":"Dailymotion","sources":["WebDownloader"],"status":"beta","samples":[]},
+  {"platform":"Twitch","sources":["FFX","ClipDrop"],"backups":["ClipDrop"],"status":"beta","samples":[]},
+  {"platform":"Pinterest","sources":["WebDownloader"],"status":"beta","samples":[]},
+  {"platform":"Reddit","sources":["FFX"],"samples":[{"url":"https://www.reddit.com/r/astrophotography/comments/1vmoj5j/"},{"url":"https://www.reddit.com/r/astrophotography/comments/1vn2u3f/"}]},
+  {"platform":"X","sources":["FxTwitter","VXTwitter","WebDownloader","FFX","Video Downloader API","Video Redes"],"backups":["Video Redes"],"samples":[{"url":"https://x.com/NASAPersevere/status/1372294898804690944"},{"url":"https://x.com/NASA/status/1267144838153211905"}]},
+  {"platform":"PeerTube","sources":["PeerTube","MakerTube","InfoSec Video"],"backups":["MakerTube","InfoSec Video"],"samples":[{"url":"https://peertube.fr/w/huVfLHCBxjSKY6GD3cx34C"},{"url":"https://peertube.fr/w/5xB56qepDw1fin2kxxMmDV"}]},
+  {"platform":"Bluesky","sources":["Bluesky","FFX","FxBluesky","Slingshot","ClipDrop","Bluesky PDS"],"backups":["Bluesky PDS"],"samples":[{"url":"https://bsky.app/profile/newphyt.bsky.social/post/3mw6jjlrgnc2o"},{"url":"https://bsky.app/profile/nacrevostudio.bsky.social/post/3mv6zevh6j22c"}]},
+  {"platform":"LinkedIn","sources":["FFX","ClipDrop","Video Redes"],"backups":["Video Redes"],"samples":[{"url":"https://www.linkedin.com/posts/friends-of-nasa_animated-tour-of-jupiters-volcanic-moon-activity-7273001832111656960-3pdL"},{"url":"https://www.linkedin.com/posts/dwaynelawrence_space-science-earth-activity-7446680946029867008-8soR"}]},
+  {"platform":"Mastodon","sources":["Mastodon","FFX","ClipDrop","Mastodon batch"],"backups":["Mastodon batch"],"samples":[{"url":"https://mastodon.social/@motesilente/117850180739850754"},{"url":"https://mastodon.social/@motesilente/117844569392616381"}]},
+  {"platform":"Wikimedia Commons","sources":["Wikimedia","FFX","Commons REST"],"backups":["Commons REST"],"samples":[{"url":"https://commons.wikimedia.org/wiki/File:Simple_Lightning_Simulation.webm"},{"url":"https://commons.wikimedia.org/wiki/File:Double-slit_experiment_simulation.webm"}]}
+]

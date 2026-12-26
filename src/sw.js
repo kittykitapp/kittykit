@@ -4,13 +4,14 @@ const root = self.registration.scope
 const receive = new URL('receive', root).href
 const index = new URL('index.html', root).href
 const cached = new Set(assets.map(path => new URL(path, root).href))
+const local = ['127.0.0.1','localhost'].includes(self.location.hostname)
 
 self.addEventListener('install', event => {
   event.waitUntil((async()=>{
     const cache=await caches.open(version)
     await cache.addAll([...cached].map(url => new Request(url, { cache: 'reload' })))
     // A second local review tab should not keep the old home page active.
-    if(['127.0.0.1','localhost'].includes(self.location.hostname))await self.skipWaiting()
+    if(local)await self.skipWaiting()
   })())
 })
 
@@ -31,7 +32,8 @@ async function acceptShare(request) {
   const target = new URL(root)
   try {
     const fields = await request.formData()
-    const file = fields.get('media')
+    const linksOnly = /* link-only */ false
+    const file = linksOnly ? null : fields.get('media')
     const body = file instanceof File ? file : JSON.stringify(
       ['url', 'text', 'title'].map(field => String(fields.get(field) || '').slice(0, 16384)))
     const headers = { 'X-KittyKat-Time': String(Date.now()) }
@@ -57,5 +59,15 @@ self.addEventListener('fetch', event => {
   url.search = ''
   const asset = url.href === index ? root : url.href
   if (!cached.has(asset)) return
+  if (local && asset === root && request.mode === 'navigate') {
+    // A local rebuild can change the router while an older worker still
+    // controls this tab. Request only the clean shell, never share parameters.
+    event.respondWith((async () => {
+      const page = await fetch(root, {cache:'no-store', referrerPolicy:'no-referrer'}).catch(() => null)
+      if (page?.ok) return page
+      return (await (await caches.open(version)).match(root)) || page || Response.error()
+    })())
+    return
+  }
   event.respondWith(caches.open(version).then(async cache => (await cache.match(asset)) || fetch(request)))
 })

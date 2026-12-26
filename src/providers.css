@@ -1,0 +1,98 @@
+.providerMode :is(#sources,#stats){
+  display:inline-flex;align-items:center;gap:5px;color:var(--ink);
+  min-height:44px;font:inherit;font-weight:600;white-space:nowrap
+}
+.providerMode :is(#sources,#stats):focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:6px}
+.providerMode :is(#sources,#stats):hover{text-decoration:underline;text-underline-offset:4px}
+@media(max-width:420px){.providerMode footer nav{gap:clamp(12px,5vw,20px);font-size:13px}}
+@media(max-width:359px){
+  .providerMode header{gap:7px}
+  .providerMode #install{padding-inline:8px;font-size:11px}
+  .providerMode #share{font-size:11px;gap:3px}
+  .providerMode header h1{width:90px}
+}
+.videoMode #paste{
+  display:grid;place-items:center;padding:0;flex:none;width:44px;height:44px;
+  border-radius:12px;background:transparent;color:#f4e8f5
+}
+.videoMode #paste:hover,.videoMode #paste:focus-visible{color:var(--pink);background:#47364d}
+.videoMode #paste:focus-visible{outline:2px solid var(--pink)}
+.videoMode #paste:active{transform:scale(.93)}
+.videoMode #format:disabled{opacity:1;cursor:default;padding-inline:16px}
+.videoMode #format:disabled::after{display:none}
+
+#siteList{width:min(432px,calc(100vw - 28px));padding:20px;overflow:hidden}
+#siteList[open]{display:grid;grid-template-rows:auto minmax(0,1fr);max-height:min(88dvh,580px)}
+.sitesTop{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+#siteList button{display:grid;place-items:center;padding:0;margin:0;flex:none;width:40px;min-height:40px;border-radius:50%;box-shadow:none;color:var(--ivory);background:#ffffff10}
+#siteList button:hover{background:#ffffff21}
+.verifiedSources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:auto;overscroll-behavior:contain;list-style:none;padding:0;margin:0;column-gap:22px}
+.verifiedSources li{
+  display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:48px;
+  margin:0;color:#f8f3fd;border-top:1px solid #ffffff17;font:500 14px/1.2 var(--ui)
+}
+#siteList li button{background:none;position:relative}
+#siteList li button::before{content:'';position:absolute;inset:6px;border-radius:50%;background:#ff48b920}
+#siteList li button::after{content:'';position:relative;border:5px solid transparent;border-right:0;border-left:8px solid #ff82d2;margin-left:2px}
+#siteList li button:hover::before{background:var(--pink)}
+#siteList li button:hover::after{border-left-color:var(--shell)}
+#siteList li button:focus-visible{outline-offset:-2px}
+@media(max-width:395px){
+  #siteList{padding:16px}
+  .verifiedSources{column-gap:12px}
+  .verifiedSources li{font-size:13px}
+}
+@media(max-width:352px){.verifiedSources{grid-template-columns:1fr}}
+
+.providerMode:not(.videoMode) .tool:has(#entry:not([hidden])){padding-bottom:20px}
+.handoff{font:14px/1.6 var(--ui);margin:24px auto 0;color:#493754}
+#entry:has(#feedback:not(:empty)) .handoff{visibility:hidden}
+.providerMode:not(.videoMode) #feedback:not(:empty){top:calc(100% - 93px)}
+.handoff label{display:flex;width:fit-content;min-height:40px;align-items:center;gap:8px;margin:5px auto 0;cursor:pointer}
+.handoff input{flex:none;width:17px;height:17px;accent-color:var(--ink)}
+.adFreeFile:not([aria-busy]):before{animation:none;rotate:-12deg}
+.adFreeFile button{margin:20px 4px 0;min-height:46px;padding:0 18px;border-radius:14px;background:var(--lime);box-shadow:0 3px #859720;color:var(--ink);font:var(--control)}
+.adFreeFile button:hover{color:var(--ink);text-decoration:none;filter:brightness(1.08)}
+.adFreeFile button.secondary{background:#423b50;color:white;box-shadow:0 3px #201b29}
+.handoff input:focus-visible,.adFreeFile button:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+.adFreeFile progress{
+  display:block;appearance:none;border:0;width:min(220px,80%);height:6px;
+  accent-color:var(--lime);border-radius:8px;overflow:hidden;background:#43374f;margin:18px auto 0
+}
+.adFreeFile progress::-webkit-progress-bar{background:#43374f}
+.adFreeFile progress::-webkit-progress-value{background:var(--lime);border-radius:8px}
+.adFreeFile progress::-moz-progress-bar{background:var(--lime);border-radius:8px}
+
+.providerMode #sourceCredit{margin:3px auto 8px;overflow-wrap:anywhere;color:#d0c6da;font:500 13px/1.45 var(--ui)}
+#sourceCredit>span:first-child::before{content:'';display:inline-block;width:7px;height:7px;margin:0 6px 1px 0;border-radius:50%;background:var(--lime)}
+#sourceCredit button{display:block;margin:2px auto 0;min-height:40px;padding:4px 10px;color:#ff98db;font:inherit;text-decoration:underline;text-underline-offset:3px}
+#sourceCredit button:focus-visible{outline:2px solid var(--lime);border-radius:8px}
+#sourceCredit button:disabled{opacity:.65;cursor:wait}
+#sourceCredit [role=status]:not(:empty){display:block;color:#e1dce9;font-weight:400;text-wrap:balance}
+#frame:has(#making:not([hidden])) #sourceCredit button{display:none}
+@media(prefers-reduced-motion:no-preference){
+  .videoMode .tool:has(#making:not([hidden]),#sourceCredit [aria-busy=true]) .perch{
+    animation:kittenBob .85s ease-in-out alternate infinite
+  }
+  @keyframes kittenBob{to{translate:0 -8px}}
+}
+.study .tool:has(#sourceCredit):has(.cinema.tall){
+  width:min(92%,480px,max(244px,calc(22px + var(--movie-ratio)*clamp(325px,100svh - 418px,720px))))
+}
+
+.study footer:has(+#analyticsChoice:not([hidden])){background:transparent}
+#analyticsChoice:not([hidden]){
+  display:flex;align-items:center;justify-content:center;align-self:center;gap:12px;
+  max-width:calc(100% - 24px);padding:6px 7px 6px 17px;margin:0 auto max(14px,env(safe-area-inset-bottom));
+  background:var(--shell);color:#fff8fe;border:1px solid #574762;border-radius:19px;
+  font:13px/1.35 var(--ui);box-shadow:0 3px #1b1621,0 8px 20px #241a371c
+}
+#analyticsChoice div{display:flex;gap:5px;flex-shrink:0}
+#analyticsChoice button{font:600 13px var(--ui);color:#fff;background:#42394f;border-radius:12px;min-height:40px;padding:0 13px}
+#analyticsChoice button:last-child{background:var(--lime);color:var(--ink)}
+#analyticsChoice button:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+@media(max-width:540px){
+  #analyticsChoice:not([hidden]){flex-direction:column;gap:8px;padding:11px 12px 10px;text-align:center;font-size:12px;text-wrap:balance}
+  #analyticsChoice div{width:100%;gap:8px}
+  #analyticsChoice button{flex:1}
+}

@@ -1,31 +1,47 @@
 # KittyKit analytics
 
-## Enable and verify
+## What the numbers mean
 
-1. In the GA4 web stream, disable enhanced measurement to avoid additional automatic interactions. Set `VITE_GA4_ID` or `VITE_FIREBASE_MEASUREMENT_ID` to the public `G-…` measurement ID in `.env.local`. Keep service credentials out of web builds.
-2. Rebuild the app. In a clean browser, check that no Google tag loads until **Privacy → Allow analytics**. Declining analytics leaves the aggregate counter available.
-3. Check Realtime in the intended property with a test file. Check the three views from opening the app, previewing and returning home. Turn off analytics, reload and verify the tag stays unloaded. The local test in `scripts/check-analytics.mjs` stubs the Google tag. It verifies emitted commands without reporting to a real property.
-4. Register the event parameters needed for reporting as event-scoped custom dimensions. Start with `entry_method`, `provider`, `engine`, `file_kind`, `output_format` and `reason`. A download click signals intent. Only the browser knows whether the save completed.
+The hosted video app sends events to Firebase project `kittykit-225c0`, web stream `G-XYGBX42BLY`. It uses the modular Firebase Web SDK in [a separate document](../public/analytics.html). The default web configuration contains no report credentials. No reporting API or database is exposed to visitors. The standalone HTML does not initialize Analytics.
 
-## Events
+**Stats** and the paw counter are local to one browser profile. One successfully opened link earns one count, even if the user subsequently tries a different source for audio. The chart shows the last 7 or 30 local calendar days. The app retains the total, stamp progress and daily counts by platform and download format. Clearing site data removes them. Google Analytics can be off while these features work. Public sitewide totals and geography are deferred.
+
+| Question | Measurement |
+| --- | --- |
+| Where did visitors come from? | `page_view` by `traffic_source`. This is a fixed referral or campaign category. Missing referrers appear as direct. Use GA country, device and browser reports for the audience. |
+| Which videos work? | Compare `link_submit` and `link_ready` by `provider` (the input platform) and `entry_method`. Filter out `sample` when measuring organic usage. |
+| Which resolver succeeds? | `source_result` measures lookup results. `transfer_result` records the actual transfer attempt. `link_ready` names the verified winner. Canceled lookups do not count as failures. |
+| How often do people save? | `save_tap` counts download starts. Browsers do not confirm that a file reached disk. Repeated clicks count. Compare users through the funnel for conversion. |
+| How many people come back? | Use active users and retention in the property. Event totals count actions, and an individual can use several devices. |
+| What keeps people engaged? | Break down `dashboard_view` by `section` and `period`, and `stamp_earned` by `stamp_id`. Each stamp unlocks once per browser profile. |
+
+## Choice and delivery
+
+On a fresh hosted visit KittyKit checks the same origin’s Cloudflare country hint. An explicit US result enables measurement with a **Turn off** option. Other or unrecognized locations require **Allow**. An existing preference takes priority. Global Privacy Control and Do Not Track keep the tag off. No location from this check is stored. The default is an implementation choice, subject to regional review before launch.
+
+The notice and **Privacy** share one preference. Revoking removes the frame, discards unsent events and clears the app’s GA cookies. Previously sent events and Firebase’s installation record are separate. The allowlist in [analytics.ts](../src/analytics.ts) excludes URLs, post IDs, captions, clipboard contents, hostnames, filenames, raw errors and file data. Google receives device and network metadata and a Firebase installation ID when enabled. Ad storage, personalization and Google signals are disabled. The frame uses sanitized paths and manual page views. The external video providers are separate and necessarily see the requested link or ID.
+
+## Reporting setup
+
+- Confirm the correct web stream in the [Firebase console](https://console.firebase.google.com/project/kittykit-225c0/analytics). Use Realtime for a live check. Disable enhanced measurement if the stream should receive only the requested interactions.
+- In GA4 Admin, register event-scoped custom dimensions for `traffic_source`, `entry_method`, `provider`, `resolver`, `route_type`, `action_result`, `reason`, `speed_band`, `output_format`, `audio_mode`, `file_size_band`, `orientation`, `display_mode`, `section`, `period` and `stamp_id`. These are property settings. The web app has no permission to configure them.
+- `npm run test:videos` runs the video build against a recording-only SDK fixture. `npm run test:web` covers the classic tag integration. Neither sends fixture events to Google. Set `VITE_GA4_ID=` (empty string) to disable analytics at build time, or set a different measurement ID to use a separate Google tag.
+
+## Event reference
+
+Some entries, including document readers and the file picker, are specific to classic builds.
 
 | Interaction | Explicit events |
 | --- | --- |
 | App and privacy | `page_view`, `app_online`, `app_offline`, `app_error`, `consent_granted` |
 | Entry | `link_focus`, `link_paste`, `link_submit`, `link_ready`, `open_error`, `open_cancel`, `file_tap`, `file_chosen`, `share_received` |
+| Routing | `paste_tap`, `sample_tap`, `source_result`, `source_retry`, `backup_started`, `transfer_result`, `audio_retry` |
+| Stats and stamps | `dashboard_open`, `dashboard_view`, `stamp_earned` |
 | File choice | `source_prompt`, `source_select`, `source_cancel` |
 | Preview | `metadata_ready`, `preview_tap`, `preview_open`, `preview_close`, `preview_unavailable`, `another_link`, `details_open`, `details_close` |
 | Export | `format_open`, `format_select`, `export_ready`, `export_error`, `export_cancel`, `save_tap` |
 | Playback | `player_play`, `player_pause`, `player_finish`, `player_seek`, `player_mute`, `player_unmute`, `player_progress`, `player_fullscreen`, `player_exit_fullscreen`, `player_error` |
 | Documents | `reader_expand`, `reader_collapse`, `reader_page`, `reader_zoom`, `archive_search` |
-| App sharing and shortcuts | `share_tap`, `share_result`, `shortcut_tap`, `shortcut_prompt`, `shortcut_result`, `shortcut_instructions`, `shortcut_setup`, `shortcut_copy`, `app_installed` |
+| App sharing and shortcuts | `share_tap`, `share_result`, `shortcut_tap`, `shortcut_prompt`, `shortcut_result`, `shortcut_instructions`, `shortcut_setup`, `shortcut_copy`, `shortcut_download`, `app_installed` |
 | Navigation and kitty | `footer_open`, `dialog_close`, `cat_pet`, `cat_high_five`, `cat_chase` |
 | Link total | `counter_view`, `counter_tap`, `counter_recorded`, `counter_error` |
-
-## What leaves the browser
-
-KittyKit limits its event payloads in [analytics.ts](../src/analytics.ts). Every event has a screen, display mode and network state. Entry methods distinguish typing, paste, file selection, shared files, URL, caption, title, Shortcut and query. Providers use fixed categories. Other fields cover the retrieval method, file type, approximate size, format, quality band, orientation, action outcome, error category, interface section, direction, count band, time band and playback milestones of 25%, 50% and 75%.
-
-The tag runs in a separate document after opt-in. The app supplies only the site origin and a fixed home or download path. KittyKit excludes input text, original links, query strings, fragments, captions, filenames, clipboard contents, file bytes, archive searches and raw errors from event payloads. Google receives network and browser metadata and can use analytics cookies. Opting out removes the tag, clears queued events and removes the app's GA cookies. It does not revoke previously delivered events.
-
-The same-origin counter receives an empty POST for a post with a listed download, an opened linked asset or a large original handed to the browser, regardless of analytics consent. It stores only an aggregate. Counter events after opt-in can include a snapshot as `link_total`. Never sum snapshots. The counter measures opened links, including repeated opens, and cannot identify unique visitors. Separate local installations have independent totals.

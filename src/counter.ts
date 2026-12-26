@@ -1,7 +1,17 @@
-import {track} from './analytics'
+import {adFreeEdition, singleFile, videoEdition} from './build'
+import {record,type Platform} from './activity'
+import {track,earned} from './analytics'
 // The counter has no access to the source link, media bytes or file names.
-const study = import.meta.env.MODE === 'trial' || import.meta.env.MODE === 'design-kit' || import.meta.env.MODE === 'standalone'
+const study = import.meta.env.MODE === 'trial' || import.meta.env.MODE === 'design-kit' || singleFile || adFreeEdition
 const total = document.getElementById('total')!
+const localKey = 'kittykit.linksEaten'
+function localCount(){
+  try {
+    const n=Number(localStorage.getItem(localKey))
+    if(Number.isSafeInteger(n) && n>=0)return n
+  }catch{/* Private windows may only allow a count in memory. */}
+  return 0
+}
 let live: EventSource | undefined
 let latest = -1
 function report(value: unknown) {
@@ -17,7 +27,6 @@ function stop() {
   live = undefined
 }
 function listen() {
-  if (study) return
   if (document.hidden || !navigator.onLine) return stop()
   if (live || !('EventSource' in window)) return
   live = new EventSource('/api/count')
@@ -26,17 +35,30 @@ function listen() {
     if (live?.readyState === EventSource.CLOSED) stop()
   }
 }
-window.addEventListener('online',listen)
-window.addEventListener('offline',stop)
-window.addEventListener('pagehide',stop)
-window.addEventListener('pageshow',listen)
-document.addEventListener('visibilitychange',listen)
-if (study) {
+if(videoEdition){
+  total.title='Videos opened on this device'
+  report(localCount())
+  window.addEventListener('storage',event=>{if(event.key===localKey)report(localCount())})
+} else if (study) {
   total.title = 'Links opened in this tab'
   report(0)
-} else listen()
+} else {
+  window.addEventListener('online',listen)
+  window.addEventListener('offline',stop)
+  window.addEventListener('pagehide',stop)
+  window.addEventListener('pageshow',listen)
+  document.addEventListener('visibilitychange',listen)
+  listen()
+}
 
-export function countLink() {
+export function countLink(site?:Platform) {
+  if(videoEdition){
+    report(Math.max(latest,localCount())+1)
+    track('counter_recorded')
+    earned(record('open',site,latest))
+    try{localStorage.setItem(localKey,String(latest))}catch{/* Keep the in-memory total. */}
+    return
+  }
   if (study) return report(latest + 1)
   void fetch('/api/count',{
     method:'POST', headers:{'X-KittyKit':'ready'}, credentials:'omit',

@@ -1,3 +1,4 @@
+import {singleFile} from './build'
 import { FFmpeg, FFFSType } from '@ffmpeg/ffmpeg'
 import coreURL from '@ffmpeg/core?url'
 import wasmURL from '@ffmpeg/core/wasm?url'
@@ -27,13 +28,18 @@ const invalidMedia = 'Couldn’t read this media. Try another video link.'
 class MediaError extends Error {}
 
 export async function converterURL(signal: AbortSignal) {
-  if (!import.meta.env.PROD || import.meta.env.MODE === 'standalone') return wasmURL
-  const compressed = await fetch(wasmURL + '.bin', { signal })
-  if (!compressed.ok || !compressed.body) throw Error('Converter unavailable')
-  const bytes = compressed.body.pipeThrough(new DecompressionStream('gzip'))
-  const wasm = await new Response(bytes, { headers: { 'Content-Type': 'application/wasm' } }).blob()
-  signal.throwIfAborted()
-  return URL.createObjectURL(wasm)
+  if (!import.meta.env.PROD || singleFile) return wasmURL
+  try {
+    const compressed = await fetch(wasmURL + '.bin', { signal })
+    if (!compressed.ok || !compressed.body) throw Error('Converter unavailable')
+    const bytes = compressed.body.pipeThrough(new DecompressionStream('gzip'))
+    const wasm = await new Response(bytes, { headers: { 'Content-Type': 'application/wasm' } }).blob()
+    signal.throwIfAborted()
+    return URL.createObjectURL(wasm)
+  } catch (error) {
+    signal.throwIfAborted()
+    throw new MediaError('Couldn’t load the converter. Check your connection and try again. If needed, save the original before refreshing KittyKit.', {cause:error})
+  }
 }
 
 async function tracks(ffmpeg: FFmpeg, path: string, reportName: string): Promise<Track[]> {
@@ -92,7 +98,7 @@ export async function convert(
   // Only the two user-picked desktop tracks qualify for the larger budget.
   // WORKERFS reads them on demand and stream copying avoids a decoder.
   const joining = target === 'join'
-  const budget = joining && import.meta.env.MODE !== 'standalone' ? 768 * 1024 * 1024 : limit
+  const budget = joining && !singleFile ? 768 * 1024 * 1024 : limit
   if (file.size + (audioFile?.size ?? 0) > budget) {
     throw new MediaError(joining ? 'This pair is too large to join here.' : tooLarge)
   }
@@ -101,7 +107,7 @@ export async function convert(
   // Aborting an individual ffmpeg message leaves the encoder running. End the
   // worker itself to stop it immediately and release the whole virtual disk.
   signal.addEventListener('abort', ffmpeg.terminate, { once: true })
-  let failure = import.meta.env.MODE === 'standalone'
+  let failure = singleFile
     ? 'Couldn’t load the built-in converter. Reopen KittyKit in a current browser and try again.'
     : 'Couldn’t load the local converter. Reopen KittyKit while online and try again.'
   const loadTimeout = setTimeout(ffmpeg.terminate, 120_000)
@@ -114,7 +120,7 @@ export async function convert(
     const blobs = [{ name: 'source', data: file }]
     if (audioFile) blobs.push({name:'audio',data:audioFile})
     await ffmpeg.createDir('/input')
-    if (import.meta.env.MODE === 'standalone') {
+    if (singleFile) {
       // WORKERFS uses FileReaderSync, which can fail across file:// origins.
       for (const { name, data } of blobs) {
         const buffer = await data.arrayBuffer()

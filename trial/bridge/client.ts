@@ -1,5 +1,5 @@
 import {limit,tooLarge} from '../../src/source'
-import {validate} from '../../src/validate'
+import {validate} from '../../src/files'
 
 // This URL is pinned at build time. Pasted links can never select a receiver.
 const partner = new URL(import.meta.env.VITE_HANDOFF_FRAME)

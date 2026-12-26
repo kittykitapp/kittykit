@@ -1,21 +1,52 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>KittyKit</title>
-<script>
+<script type="module">
+// Keep automatic measurements away from the app's document, history and input.
 const id=location.hash.slice(1)
 if(window.frameElement?.id==='kittykit-analytics' && /^G-[A-Z0-9]{6,20}$/.test(id)){
+  const config={send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,
+    cookie_domain:'none',page_location:location.origin+'/',page_title:'KittyKit',page_referrer:''}
   window.dataLayer=[]
   function gtag(){window.dataLayer.push(arguments)}
   gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'})
-  gtag('js',new Date())
-  gtag('config',id,{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,cookie_domain:'none',page_location:location.origin+'/',page_title:'KittyKit',page_referrer:''})
-  const tag=document.createElement('script')
-  tag.src='https://www.googletagmanager.com/gtag/js?id='+id
-  tag.async=true
-  document.head.append(tag)
-  addEventListener('message',e=>{
-    if(e.origin!==location.origin || e.source!==parent || !/^[a-z_]{1,40}$/.test(e.data?.event || ''))return
-    const screen=e.data.params?.screen_name==='download'?'download':'home'
-    gtag('event',e.data.event,{...e.data.params,page_location:location.origin+(screen==='download'?'/download':'/'),page_title:'KittyKit',page_referrer:''})
-  })
-  parent.postMessage('analytics-ready',location.origin)
+
+  // Apply before Firebase's update so the tag never auto-counts the relay document.
+  gtag('set',{...config})
+  async function connect(){
+    if(id==='G-XYGBX42BLY'){
+      const [{initializeApp},{initializeAnalytics,logEvent,isSupported}]=await Promise.all([
+        import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'),
+        import('https://www.gstatic.com/firebasejs/13.5.1/firebase-analytics.js')
+      ])
+      if(!await isSupported())return
+      const app=initializeApp({
+        apiKey:'AIzaSyDox4ZChL0qPD6G8ljXmFilB_QiOQhAQL0',
+        authDomain:'kittykit-225c0.firebaseapp.com',
+        projectId:'kittykit-225c0',
+        storageBucket:'kittykit-225c0.firebasestorage.app',
+        messagingSenderId:'839618808323',
+        appId:'1:839618808323:web:e40b2195d5e5e710e11c36',
+        measurementId:id,
+      })
+      const analytics=initializeAnalytics(app,{config})
+      return (name,params)=>logEvent(analytics,name,params)
+    }
+    // An explicit alternative stream (e.g. a classic build or test fixture).
+    gtag('js',new Date())
+    gtag('config',id,config)
+    const tag=document.createElement('script')
+    tag.src='https://www.googletagmanager.com/gtag/js?id='+id
+    tag.async=true
+    document.head.append(tag)
+    return (name,params)=>gtag('event',name,params)
+  }
+  const send=await connect().catch(()=>null)
+  if(send){
+    addEventListener('message',e=>{
+      if(e.origin!==location.origin || e.source!==parent || !/^[a-z_]{1,40}$/.test(e.data?.event || ''))return
+      const screen=e.data.params?.screen_name==='download'?'download':'home'
+      send(e.data.event,{...e.data.params,page_location:location.origin+(screen==='download'?'/download':'/'),page_title:'KittyKit',page_referrer:''})
+    })
+    parent.postMessage('analytics-ready',location.origin)
+  }
 }
 </script></html>

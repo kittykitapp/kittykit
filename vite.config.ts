@@ -2,6 +2,7 @@ import { defineConfig, type ViteDevServer, type PreviewServer } from 'vite'
 import { counter } from './scripts/counter.mjs'
 
 function installCounter(server: ViteDevServer | PreviewServer) {
+  if (server.config.mode === 'videos') return
   if (server.httpServer) server.middlewares.use(counter(server.httpServer))
 }
 

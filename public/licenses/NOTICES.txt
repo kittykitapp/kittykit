@@ -1,8 +1,7 @@
 KittyKit includes code and assets from the following projects.
 
 Fonts and icons
-- Damion and Fraunces, SIL OFL 1.1. See ../fonts/Damion-license.txt and ../fonts/LICENSE.txt.
-- DM Sans and Jersey 10, SIL OFL 1.1. See dm-sans.txt and jersey-10.txt.
+- Damion, SIL OFL 1.1. See damion.txt.
 - Lucide and Feather icons, ISC and MIT. See lucide.txt.
 
 Web converter

@@ -1,9 +1,39 @@
+import {analyticsChoice} from './analytics-choice'
 import {kindOf} from './files'
-import {publicPost} from './links'
+import {videoEdition,singleFile} from './build'
+import {socialPost} from './social'
+import {driveFile,dropboxFile} from './drive'
+import {platforms,stamps,type Stamp,type Platform} from './activity'
+import routes from './video-routes.json'
 import {lookupFor} from './discovery'
 
 // The only analytics boundary. No arbitrary strings, URLs, DOM text or errors.
-const id = import.meta.env.VITE_GA4_ID || import.meta.env.VITE_FIREBASE_MEASUREMENT_ID
+const id = import.meta.env.VITE_GA4_ID ?? import.meta.env.VITE_FIREBASE_MEASUREMENT_ID ?? (videoEdition && !singleFile ? 'G-XYGBX42BLY' : '')
+const resolvers=[...new Set(routes.flatMap(r=>r.sources)), 'publisher','storage']
+function trafficSource(){
+  // Classify the referring site in memory. Never forward raw referrers or campaign values.
+  const page=new URL(location.href)
+  if(page.searchParams.has('share'))return 'share_target'
+  if(/^#(url|text|title)=/.test(page.hash))return 'shortcut'
+  const sources:Record<string,string>={
+    'google.com':'google','bing.com':'bing','duckduckgo.com':'duckduckgo','youtube.com':'youtube',
+    'instagram.com':'instagram','tiktok.com':'tiktok','reddit.com':'reddit','facebook.com':'facebook',
+    'twitter.com':'x','x.com':'x','t.co':'x','linkedin.com':'linkedin','producthunt.com':'producthunt',
+    'github.com':'github','chatgpt.com':'chatgpt','whatsapp.com':'whatsapp','bsky.app':'bluesky',
+  }
+  const campaign=page.searchParams.get('utm_source')?.toLowerCase()
+  if(campaign && [...Object.values(sources),'kittykit','newsletter'].includes(campaign))return campaign
+  if(document.referrer){
+    try{
+      const host=new URL(document.referrer).hostname
+      const site=Object.keys(sources).find(d=>host===d || host.endsWith('.'+d))
+      if(site)return sources[site]
+      if(host!==location.hostname)return 'referral'
+    }catch{}
+  }
+  return matchMedia('(display-mode: standalone)').matches?'installed':'direct'
+}
+const acquisition=trafficSource()
 const key = 'kittykit.analytics.v1'
 const events = new Set([
   'page_view','app_online','app_offline','link_focus','link_paste','link_submit','link_ready','open_error',
@@ -15,18 +45,24 @@ const events = new Set([
   'reader_page','reader_zoom','archive_search','share_tap','share_result','shortcut_tap','shortcut_prompt',
   'shortcut_result','shortcut_instructions','shortcut_setup','shortcut_copy','app_installed',
   'footer_open','dialog_close','cat_pet','cat_high_five','cat_chase','counter_view','counter_recorded',
-  'counter_error','counter_tap','consent_granted','app_error',
+  'shortcut_download','source_result','source_retry','transfer_result','backup_started','audio_retry','paste_tap',
+  'dashboard_open','dashboard_view','stamp_earned','sample_tap','counter_error','counter_tap','consent_granted','app_error',
 ])
 const allowed = {
-  entry_method:['manual','paste','picker','shared_file','shared_url','shared_text','shared_title','shortcut','query'],
-  provider:['instagram','tiktok','youtube','mastodon','commons','web','device'],
+  entry_method:['manual','paste','clipboard','sample','picker','shared_file','shared_url','shared_text','shared_title','shortcut','query'],
+  provider:[...Object.keys(platforms),'device'],
+  resolver:resolvers,
+  route_type:['primary','backup','direct'],
+  stamp_id:Object.keys(stamps),
+  period:['7d','30d'],
+  audio_mode:['embedded','separate','silent'],
   file_kind:['video','audio','image','pdf','zip','text','file'],
   file_size_band:['under_1mb','1_10mb','10_50mb','50_100mb','100_256mb','over_256mb'],
   output_format:['original','mp4','m4a','mp3','png','jpeg','webp'],
   quality_band:['small','sd','hd','full_hd','ultra_hd'],
   orientation:['portrait','landscape','square'],
   action_result:['success','cancel','failed','denied','copied','manual','native','superseded','closed','offline'],
-  section:['about','privacy','terms','shortcut','share','choices','notice','counter'],
+  section:['about','privacy','terms','shortcut','share','choices','notice','counter','activity','stamps','traffic','stats'],
   reason:['empty','invalid','access','network','timeout','size','unsupported','rate_limit','other'],
   direction:['next','previous','jump','in','out'],
   count_band:['zero','one','few','many'],
@@ -37,6 +73,7 @@ type Fields = Partial<Record<keyof typeof allowed,string>> & {link_total?:number
 type Payload = {event:string,params:Record<string,string|number>}
 let frame:HTMLIFrameElement|undefined
 let ready=false
+let checkingRegion=false
 let queue:Payload[]=[]
 let context:Fields={}
 let started=0
@@ -52,11 +89,28 @@ export function elapsed(since:number) {
   const ms=performance.now()-since
   return ms<1000?'under_1s':ms<5000?'1_5s':ms<15000?'5_15s':ms<60000?'15_60s':'over_60s'
 }
+export function providerFor(url:URL):Platform{
+  const platform=socialPost(url)?.platform.toLowerCase()
+  if(platform==='wikimedia commons')return 'commons'
+  if(platform && Object.hasOwn(platforms,platform))return platform as Platform
+  if(driveFile(url))return 'drive'
+  if(dropboxFile(url))return 'dropbox'
+  return lookupFor(url)?.kind||'web'
+}
+export function earned(ids:Stamp[]){
+  for(const stamp_id of ids)track('stamp_earned',{stamp_id})
+  if(!ids.length)return
+  const total=document.getElementById('total')!
+  total.classList.add('newStamp')
+  total.title='Kitty Stamp earned · '+stamps[ids.at(-1)!][0]
+  const notice=document.getElementById('stampNotice')
+  if(notice)notice.textContent='Kitty Stamp earned · '+ids.map(id=>stamps[id][0]).join(', ')
+}
 export function begin(entry_method:string,link?:string) {
-  if(!frame)return
+  if(!frame && !checkingRegion)return
   let provider='device'
   if(link){
-    try { provider=publicPost(link)?.platform.toLowerCase() || lookupFor(new URL(link))?.kind || 'web' }
+    try { provider=providerFor(new URL(link)) }
     catch { provider='web' }
   }
   context={entry_method,provider,engine:'browser'}
@@ -66,7 +120,7 @@ export function usingLocalFetcher(){
   if(frame)context.engine='on_device'
 }
 export function mediaContext(file:File,local=false) {
-  if(!frame)return
+  if(!frame && !checkingRegion)return
   const mb=file.size/(1024*1024)
   context.file_kind=kindOf(file)
   context.engine=local?'on_device':'browser'
@@ -77,6 +131,7 @@ export function formatFields(value:string):Fields {
   return {output_format:value || 'original'}
 }
 export function failureReason(message:string) {
+  if(/no source|couldn’t find a playable|couldn’t confirm a public|didn’t let this browser/i.test(message))return 'access'
   if(/empty|paste a link first|no link/i.test(message))return 'empty'
   if(/too many|already running|rate.limit|HTTP 429/i.test(message))return 'rate_limit'
   if(/access|forbidden|restricted|refused|signed.out|older/i.test(message))return 'access'
@@ -89,10 +144,11 @@ export function failureReason(message:string) {
 }
 
 export function track(name:string,fields:Fields={}) {
-  if(!frame || !events.has(name))return
+  if((!frame && !checkingRegion) || !events.has(name))return
   const params:Payload['params']={
     screen_name:document.getElementById('local')?.hidden?'home':'download',
     display_mode:matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & {standalone?:boolean}).standalone?'installed':'browser',
+    traffic_source:acquisition,
     network_state:navigator.onLine?'online':'offline',
   }
   const input = {...context,...fields}
@@ -101,39 +157,40 @@ export function track(name:string,fields:Fields={}) {
     if(value && allowed[field].includes(value))params[field]=value
   }
   if(name==='player_progress' && [25,50,75].includes(fields.progress_pct!))params.progress_pct=fields.progress_pct!
-  if(name.startsWith('counter_') && Number.isSafeInteger(fields.link_total) && fields.link_total!>=0)params.link_total=fields.link_total!
+  if(!videoEdition && name.startsWith('counter_') && Number.isSafeInteger(fields.link_total) && fields.link_total!>=0)params.link_total=fields.link_total!
   if(started && ['link_ready','open_error','open_cancel'].includes(name))params.speed_band=elapsed(started)
   const packet={event:name,params}
   if(!ready){if(queue.length<64)queue.push(packet);return}
-  frame.contentWindow?.postMessage(packet,location.origin)
+  frame?.contentWindow?.postMessage(packet,location.origin)
 }
 
 export function pageView(){
-  if(!frame)return
+  if(!frame && !checkingRegion)return
   const page=document.getElementById('local')!.hidden?'home':'download'
   if(page===lastPage)return
   lastPage=page
   track('page_view')
 }
 export function finish(){
-  track('preview_close')
+  if(!videoEdition || document.getElementById('media')?.querySelector('video'))track('preview_close')
   context={}
   started=0
 }
 
 function watchUI(){
   const clicks:Record<string,string>={
-    share:'share_tap',install:'shortcut_tap',file:'file_tap',done:'another_link',
-    runner:'cat_high_five',copyPrefix:'shortcut_copy',
+    paste:'paste_tap',share:'share_tap',install:'shortcut_tap',file:'file_tap',done:'another_link',
+    copyPrefix:'shortcut_copy',
   }
   const footer:Record<string,string>={'#terms':'terms','#privacy':'privacy','#about':'about'}
   document.addEventListener('click',event=>{
     const el=(event.target as Element)?.closest('button,a')
     if(!el)return
     if(Object.hasOwn(clicks,el.id))track(clicks[el.id])
+    if(el.closest('#signedShortcut'))track('shortcut_download')
     if(el instanceof HTMLAnchorElement && el.closest('footer') && footer[el.hash])track('footer_open',{section:footer[el.hash]})
   },true)
-  const sections:Record<string,string>={shortcut:'shortcut',shareBox:'share',choices:'choices',privacy:'privacy'}
+  const sections:Record<string,string>={kittyStats:'stats',shortcut:'shortcut',shareBox:'share',choices:'choices',privacy:'privacy'}
   document.querySelectorAll('dialog').forEach(el=>el.addEventListener('close',()=>track('dialog_close',{section:sections[el.id]||'notice'})))
   document.querySelector('form input')?.addEventListener('focus',()=>track('link_focus'))
   document.querySelector('form input')?.addEventListener('paste',()=>track('link_paste'))
@@ -144,12 +201,18 @@ function watchUI(){
   window.addEventListener('online',()=>track('app_online'))
   window.addEventListener('offline',()=>track('app_offline'))
   window.addEventListener('error',()=>track('app_error'))
+  window.addEventListener('unhandledrejection',()=>track('app_error'))
 }
 
 export function setupAnalytics(){
-  if(import.meta.env.MODE==='design-kit' || !id || !/^G-[A-Z0-9]{6,20}$/.test(id))return
+  if(singleFile || import.meta.env.MODE==='design-kit' || !id || !/^G-[A-Z0-9]{6,20}$/.test(id))return
   const toggle=document.getElementById('consent')!
   document.getElementById('tracking')!.hidden=false
+  function initialView(){
+    pageView()
+    const counter=document.getElementById('total')
+    if(counter && !counter.hidden)track('counter_view',{link_total:Number(counter.dataset.count)})
+  }
   const enable=()=>{
     if(frame)return
     frame=document.createElement('iframe')
@@ -159,38 +222,51 @@ export function setupAnalytics(){
     frame.title='Optional analytics'
     frame.src='./analytics.html#'+id
     document.body.append(frame)
+    toggle.setAttribute('aria-pressed','true')
     toggle.textContent='Turn off analytics'
-    pageView()
-    const counter=document.getElementById('total')
-    if(counter && !counter.hidden)track('counter_view',{link_total:Number(counter.dataset.count)})
+    if(!checkingRegion)initialView()
+    checkingRegion=false
   }
   window.addEventListener('message',e=>{
     if(e.origin!==location.origin||!frame||e.source!==frame.contentWindow||e.data!=='analytics-ready')return
     ready=true
     queue.splice(0).forEach(packet=>frame?.contentWindow?.postMessage(packet,location.origin))
   })
-  toggle.textContent='Allow analytics'
-  try{if(localStorage.getItem(key)==='yes')enable()}catch{}
-  toggle.onclick=()=>{
-    if(frame){
-      frame.remove()
-      frame=undefined
-      ready=false
-      queue=[]
-      lastPage=''
-      context={}
-      started=0
-      toggle.textContent='Allow analytics'
-      try{localStorage.removeItem(key)}catch{}
-      for(const name of ['_ga','_ga_'+id.slice(2)]){
-        document.cookie=name+'=; Max-Age=0; Path=/'
-        document.cookie=name+'=; Max-Age=0; Path=/; Domain='+location.hostname
-      }
-    }else{
-      try{localStorage.setItem(key,'yes')}catch{}
+  function change(enabled:boolean,explicit:boolean){
+    if(enabled){
       enable()
-      track('consent_granted')
+      if(explicit)track('consent_granted')
+      return
+    }
+    const clearCookies=!!frame||explicit
+    checkingRegion=false
+    frame?.remove()
+    frame=undefined
+    ready=false
+    queue=[]
+    lastPage=''
+    context={}
+    started=0
+    toggle.setAttribute('aria-pressed','false')
+    toggle.textContent='Allow analytics'
+    if(!clearCookies)return
+    for(const name of ['_ga','_ga_'+id.slice(2)]){
+      document.cookie=name+'=; Max-Age=0; Path=/'
+      document.cookie=name+'=; Max-Age=0; Path=/; Domain='+location.hostname
     }
   }
   watchUI()
+  if(videoEdition)return analyticsChoice(key,toggle,change,()=>{
+    // A share can arrive before the static host answers. Keep only sanitized
+    // packets in memory, then immediately discard them if consent is needed.
+    checkingRegion=true
+    initialView()
+  })
+  toggle.textContent='Allow analytics'
+  try{if(localStorage.getItem(key)==='yes')enable()}catch{}
+  toggle.onclick=()=>{
+    const enabled=!frame
+    try{localStorage.setItem(key,enabled?'yes':'no')}catch{}
+    change(enabled,true)
+  }
 }

@@ -1,7 +1,9 @@
-import {begin,track,failureReason} from './analytics'
+import {adFreeEdition,videoEdition} from './build'
+import {begin,track,failureReason,earned} from './analytics'
+import {record} from './activity'
 import {openLink} from './preview'
 import {extractLink} from './platform'
-import {appleMobile,setupAppleSharing} from './dialog'
+import {device,setupAppleSharing,setupInstructions} from './dialog'
 const $ = selector => document.querySelector(selector)
 const dialog = $('dialog')
 function show(title, body){
@@ -12,10 +14,10 @@ function show(title, body){
 $('dialog button').onclick = () => dialog.close()
 const picker = $('#picker')
 
-$('#file').onclick = () => {
+if(!videoEdition)$('#file').onclick = () => {
   picker.click()
 }
-picker.onchange = () => {
+if(!videoEdition)picker.onchange = () => {
   const file=picker.files[0]
   if(!file) return
   begin('picker')
@@ -24,7 +26,7 @@ picker.onchange = () => {
 }
 const pages = {
   terms:['Terms','Only save content you have permission to use. Keep the original until you’ve checked your copy.'],
-  about:['About KittyKit','Paste a link or tap + to open a file. Preview it, choose a format and download your copy. Your browser does the converting, right here on your device.']
+  about:['About KittyKit',videoEdition?'Paste or share a public video link. Preview it and download an MP4, or choose MP3 if it has audio.':adFreeEdition?'Paste a supported post or file link. KittyKit checks the file, then shows a preview and download options. Use + to convert a file on this device.':'Paste a link or tap + to open a file. Preview it, choose a format and download your copy. Your browser does the converting, right here on your device.']
 }
 document.querySelectorAll('a[href^="#"]').forEach(a => a.onclick = event => {
   event.preventDefault()
@@ -33,10 +35,11 @@ document.querySelectorAll('a[href^="#"]').forEach(a => a.onclick = event => {
   }
   else show(...pages[a.hash.slice(1)])
 })
-$('#total').onclick=()=>{
+if(!videoEdition)$('#total').onclick=()=>{
   track('counter_tap',{link_total:Number($('#total').dataset.count)})
   const total=Number($('#total').dataset.count)
-  show('Links Eaten',total===0?'An empty bowl. Got a link?':total===1?'One link down. Still room for dessert.':total.toLocaleString()+' links down. Somehow, I’m still hungry.')
+  const line=total===0?'An empty bowl. Got a link?':total===1?'One link down. Still room for dessert.':total.toLocaleString()+' links down. Somehow, I’m still hungry.'
+  show('Links Eaten',line)
 }
 const appUrl='https://kittykit.app/'
 const shareBox=$('#shareBox')
@@ -60,57 +63,69 @@ $('#share').onclick=async()=>{
   }
 }
 
-const install=$('#install')
-const standalone=matchMedia('(display-mode: standalone)')
-let promptEvent
-function installed(){
-  promptEvent=null
-  install.hidden=true
+const page=new URL(location.href)
+// Legacy setup links still use the current device. Incoming shares always take priority.
+const setupLink=['auto','ios','android','desktop'].includes(page.searchParams.get('setup'))
+if(setupLink){
+  page.searchParams.delete('setup')
+  history.replaceState(null,'',page)
 }
-const checkShortcut=appleMobile?setupAppleSharing():null
-if(!appleMobile && (standalone.matches || navigator.standalone))installed()
-window.addEventListener('appinstalled',installed)
-standalone.addEventListener('change',()=>{install.hidden=!appleMobile && standalone.matches})
-window.addEventListener('beforeinstallprompt',event=>{
-  event.preventDefault()
-  promptEvent=event
-})
-function instructions(){
-  if(location.protocol==='file:')return 'Bookmark this file to open KittyKit again. On Mac, press ⌘D. On Windows or Linux, press Ctrl+D.'
-  const ua=navigator.userAgent
-  const platform=navigator.userAgentData?.platform||navigator.platform
-  const ios=/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(platform)&&navigator.maxTouchPoints>1)
-  if(ios)return 'On iPhone or iPad, open KittyKit in Safari. Tap Share → Add to Home Screen. Turn on Open as Web App if shown, then tap Add.'
-  if(/Android/.test(ua))return 'On Android, open KittyKit in Chrome. Tap ⋮ → Add to Home screen, then choose Install or Create shortcut and confirm.'
-  const os=/Mac/.test(platform)?'Mac':/Win/.test(platform)?'Windows':'Linux'
-  if(os==='Mac' && /Safari/.test(ua)&& !/Chrome|Edg/.test(ua))return 'In Safari on Mac, choose File → Add to Dock, then click Add. This requires macOS Sonoma or later.'
-  if(/Edg\//.test(ua))return 'In Edge on '+os+', open … → Apps and choose Install this site as an app, then confirm.'
-  return 'In Chrome on '+os+', open ⋮ → Cast, save, and share → Create shortcut. Name it KittyKit and select Create.'
-}
-install.onclick=async()=>{
-  if(promptEvent){
+setupShortcut()
+
+function setupShortcut(){
+  const install=$('#install')
+  const setup=$('#shortcut')
+  const nativeInstall=$('#nativeInstall')
+  const appleMobile=device==='ios'
+  const checkShortcut=appleMobile?setupAppleSharing():null
+  if(!appleMobile)$('#appleSetup').remove()
+  const standalone=matchMedia('(display-mode: standalone)')
+  install.hidden=!appleMobile && (standalone.matches || !!navigator.standalone)
+  let promptEvent
+  if(!appleMobile){
+    window.addEventListener('appinstalled',()=>{
+      promptEvent=null
+      nativeInstall.hidden=true
+      install.hidden=true
+      setup.close()
+    })
+    standalone.addEventListener('change',()=>{install.hidden=standalone.matches})
+    window.addEventListener('beforeinstallprompt',event=>{
+      if(install.hidden)return
+      event.preventDefault()
+      promptEvent=event
+      nativeInstall.hidden=false
+    })
+  }
+  function showSetup(){
+    $('#shortcut p').textContent=setupInstructions()
+    track('shortcut_instructions')
+    setup.showModal()
+    void checkShortcut?.()
+  }
+  async function promptInstall(){
     const event=promptEvent
+    if(!event)return
     promptEvent=null
+    nativeInstall.hidden=true
     try{
       track('shortcut_prompt')
       await event.prompt()
       const accepted=(await event.userChoice).outcome==='accepted'
       track('shortcut_result',{action_result:accepted?'success':'denied'})
-      if(accepted)installed()
-      return
-    }catch(error){if(error.name==='AbortError')return}
+      if(accepted){
+        install.hidden=true
+        setup.close()
+      }
+    }catch(error){
+      if(error.name!=='AbortError' && !setup.open)showSetup()
+    }
   }
-  $('#shortcut p').textContent=instructions()
-  track('shortcut_instructions')
-  $('#shortcut').showModal()
-}
-$('#finishSetup').onclick=()=>$('#shortcut').close()
-const page=new URL(location.href)
-if(appleMobile && page.searchParams.get('setup')==='ios'){
-  page.searchParams.delete('setup')
-  history.replaceState(null,'',page)
-  install.click()
-  checkShortcut?.()
+  nativeInstall.onclick=promptInstall
+  install.onclick=()=>promptEvent?promptInstall():showSetup()
+  $('#finishSetup').onclick=()=>setup.close()
+  const incoming=page.hash || ['share','url','text','title'].some(key=>page.searchParams.has(key))
+  if(setupLink && device!=='desktop' && !install.hidden && !incoming)showSetup()
 }
 
 const cat = $('.perch')
@@ -175,6 +190,7 @@ function swipe(side,x,y){
 cat.onclick = event=>{
   if(!$('#entry').hidden && event.detail && event.clientY>=form.getBoundingClientRect().top-22)return
   track('cat_pet')
+  if(videoEdition)earned(record('paw'))
   say(['Prrr… ♥','Mrrp!','More please ♡'][pets++%3])
   motion($('.lids'),[{transform:'translateY(-160px)'},{transform:'translateY(0)'},{transform:'translateY(0)'},{transform:'translateY(-160px)'}],670)
 }
@@ -206,17 +222,43 @@ field.oninput=event=>{
   const paw=$(field.selectionStart%2?'.left':'.right')
   motion(paw,[{transform:'none'},{transform:'translateY(5px)'},{transform:'none'}],160)
 }
-function submitPaste(text){
+function submitPaste(text,method='paste'){
   const raw=text.trim()
   // Leave a bare URL byte-for-byte intact, including signed query punctuation.
   field.value=/^https?:\/\/\S+$/i.test(raw) ? raw : extractLink(raw) || raw
-  field.dataset.entry='paste'
+  field.dataset.entry=method
+  if(videoEdition && !reduced.matches){
+    const r=$('#paste').getBoundingClientRect()
+    swipe('left',r.left+r.width/2,r.top+r.height/2)
+  }
   form.requestSubmit()
+}
+if(videoEdition){
+  const paste=document.createElement('button')
+  paste.id='paste'
+  paste.type='button'
+  paste.title='Paste from clipboard'
+  paste.setAttribute('aria-label',paste.title)
+  paste.innerHTML='<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="5" rx="2"/><path d="M8 4H6a2 2 0 0 0-2 2v13a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V6a2 2 0 0 0-2-2h-2M9 13h6m-6 4h4"/></svg>'
+  field.before(paste)
+  paste.onclick=async()=>{
+    const before=field.value
+    paste.disabled=true
+    try{
+      const text=await navigator.clipboard?.readText()
+      if($('#entry').hidden||field.value!==before)return
+      if(text?.trim())submitPaste(text,'clipboard')
+      else warn('Copy a video link, then paste it here.')
+    }catch{
+      if(!$('#entry').hidden && field.value===before)warn('Use Paste in the link box to send Kitty a video.')
+    }finally{paste.disabled=false}
+  }
 }
 field.onpaste = event=>{
   const text=event.clipboardData?.getData('text/plain')
   if(!text?.trim() || field.readOnly)return
   event.preventDefault()
+  if(videoEdition)return submitPaste(text)
   const icon = $('#file')
   const r = icon.getBoundingClientRect()
   const box = cat.getBoundingClientRect()
@@ -256,7 +298,8 @@ function warn(text){
   motion($('.tail'),[{rotate:'0deg'},{rotate:'-10deg'},{rotate:'0deg'}],420)
 }
 // Register each pose at paw height, with a separate landing shadow.
-function fly(){
+function fly(loading=false){
+  track('cat_chase')
   bonus=false
   const runner=$('#runner'), shade=$('#shade')
   const tip=document.createElement('span')
@@ -266,6 +309,7 @@ function fly(){
   runner.onclick=()=>{
     if(!runner.classList.contains('highfive')||bonus)return
     bonus=true
+    track('cat_high_five')
     tip.textContent='High five! +5 ♡'
     for(let i=0;i<7;i++){
       const heart=document.createElement('span')
@@ -278,8 +322,13 @@ function fly(){
   }
   const area=stage.getBoundingClientRect()
   const room=area.bottom-Math.max($('header').getBoundingClientRect().bottom,$('#total').getBoundingClientRect().bottom)-48
-  const size=Math.min(310,innerWidth*.68,Math.max(90,room))
-  const edge=Math.max(0,Math.min(area.width*.42,innerWidth/2-size*.36-8))
+  // The download panel has a back button on its left. Keep the entire
+  // landing area clear of it, including on phones.
+  const left=loading?Math.max(area.left,$('#done').getBoundingClientRect().right+6):area.left
+  const space=area.right-left
+  const center=(left-area.left)/2
+  const size=Math.min(310,innerWidth*.68,Math.max(90,room),loading?space*.8:Infinity)
+  const edge=Math.max(0,Math.min(area.width*.42,innerWidth/2-size*.36-8,loading?space/2-size*.4:Infinity))
   const arc=Math.max(0,Math.min(190,room-size*.92+38))
   const feet=[.92,.92,.91,.92,.88,.68,.71,.88,.89,.86,.88,.91]
   runner.style.width=size+'px'
@@ -292,6 +341,7 @@ function fly(){
     return {star,u,caught:false}
   })
   function pose(frame,x,h,scale=1,opacity=1){
+    x+=center
     runner.style.backgroundPosition=(frame%4)*100/3+'% '+Math.floor(frame/4)*50+'%'
     runner.style.transform='translate('+(x-size/2)+'px,'+((1-feet[frame])*size-h)+'px) scale('+scale+')'
     runner.style.opacity=opacity
@@ -336,7 +386,17 @@ function fly(){
     const start=performance.now()
     function step(time){
       const t=time-start
-      if(t>=3800||reduced.matches)return finish()
+      if((!loading && t>=3800)||reduced.matches)return finish()
+      if(loading && t>=2280){
+        // Follow the original leap with a little hop and a rest on the rim.
+        const elapsed=t-2280
+        const u=Math.min(1,(elapsed%1550)/820)
+        const height=Math.min(32,size*.17)*4*u*(1-u)
+        const landing=Math.sin(Math.PI*Math.min(1,Math.max(0,(u-.85)/.15)))
+        pose(u<.1?9:u<.28?10:11,edge*Math.max(0,1-elapsed/500)**2,height,.74-landing*.045)
+        frame=requestAnimationFrame(step)
+        return
+      }
       if(t>=2280&&!runner.classList.contains('highfive')){
         runner.classList.add('highfive')
         runner.tabIndex=0
@@ -349,7 +409,7 @@ function fly(){
       for(const [i,prize] of stars.entries()){
         if(prize.caught)continue
         const p=prize.u
-        const targetX=Math.min(innerWidth/2-28,edge*(2*p-1)+size*.30)
+        const targetX=Math.min(innerWidth/2-28,center+edge*(2*p-1)+size*.30)
         prize.star.style.left='calc(50% + '+targetX+'px)'
         prize.star.style.bottom=(arc*4*p*(1-p)+size*(i===2?.26:.43))+'px'
         prize.star.style.opacity=Math.max(0,Math.min(1,(t-70-i*100)/180))
@@ -374,6 +434,28 @@ function fly(){
   }
   return finish
 }
+
+// Shared links and pasted links both use the video panel. Its busy state
+// also covers retries, so the animation stops on success, error or Back.
+if(videoEdition){
+  const panel=$('#local')
+  let active=false,delay,stop
+  function syncChase(){
+    const busy=!panel.hidden && !reduced.matches && innerHeight>=560 &&
+      !!panel.querySelector('.adFreeFile[aria-busy=true]')
+    if(active===busy)return
+    active=busy
+    clearTimeout(delay)
+    stop?.()
+    stop=undefined
+    if(busy)delay=setTimeout(()=>{stop=fly(true)},220)
+  }
+  new MutationObserver(syncChase).observe(panel,{
+    childList:true,subtree:true,attributes:true,attributeFilter:['aria-busy','hidden']
+  })
+  reduced.addEventListener('change',syncChase)
+  window.addEventListener('resize',syncChase)
+}
 form.onsubmit=async e=>{
   e.preventDefault()
   if($('#entry').hidden)return
@@ -381,10 +463,10 @@ form.onsubmit=async e=>{
   clearTimeout(timer)
   $('.reaction').textContent=''
   const value=field.value.trim()
-  const pasted=field.dataset.entry==='paste'
-  begin(pasted?'paste':'manual',value||'invalid')
+  begin(field.dataset.entry||'manual',value||'invalid')
   track('link_submit')
   if(!value)return warn('Psst… paste a link first.')
+  if(videoEdition && !/^https:\/\//i.test(value))return warn('Paste a video link that starts with https://')
   if(!/^https?:\/\//i.test(value)){
     return warn(/^[a-z][\w+.-]*:/i.test(value)?'I can only open http or https links.':'Paste the full link, starting with https://')
   }
@@ -398,7 +480,6 @@ form.onsubmit=async e=>{
   delete field.dataset.entry
   return openLink(url.href,()=>{
     if(reduced.matches || innerHeight<560)return
-    track('cat_chase')
     return fly()
   })
 }

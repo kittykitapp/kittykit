@@ -1,8 +1,10 @@
+import {adFreeEdition, singleFile, videoEdition} from './build'
 import './ui.js'
+import {setupProviders} from './providers'
 import {incoming, shortcutInput} from './platform'
 import {begin,setupAnalytics,track} from './analytics'
 import {encode} from './prepare'
-import {validate} from './validate'
+import {validate} from './files'
 import {publicPost} from './links'
 import {inBrowser} from './routes'
 import {openLink,showFile} from './preview'
@@ -12,12 +14,12 @@ import {onDevice,type Variants} from './device'
 declare global {
   interface Window {
     openKittyAsset:(link:string,signal:AbortSignal,status:(s:string)=>void)=>Promise<{file:File, preview?:Output, variants?:Variants}>
-    openKittyFile:(file:File,preview?:Output,variants?:Variants)=>void
+    openKittyFile:(file:File,preview?:Output,variants?:Variants)=>AbortSignal|void
     kittyWarn:(message:string)=>void
   }
 }
 window.openKittyFile=showFile
-window.openKittyAsset=async(link,signal,progress)=>{
+async function openAsset(link:string,signal:AbortSignal,progress:(s:string)=>void){
   const {download}=await import('./retrieve')
   const timeout=AbortSignal.timeout(180000)
   const request=AbortSignal.any([signal,timeout])
@@ -43,32 +45,66 @@ window.openKittyAsset=async(link,signal,progress)=>{
     throw error
   }
 }
-if(import.meta.env.MODE==='trial'){
-  document.querySelector('#privacy p')!.append(' The preview counter lasts for this tab.')
-  if(import.meta.env.VITE_SOURCE_ROUTER==='enabled'){
-    document.querySelector('#privacy p')!.append(' Find & Preview sends the public post path to KittyKit on Cloudflare and up to two named sites. Your browser requests the file from the media host. These services may log requests. Only use public posts you have permission to save.')
-    const footer=document.querySelector('.privacy-note')!
-    footer.lastChild!.textContent='Local File Processing'
-  }
-  if(import.meta.env.VITE_SAMPLE_RESOLVER==='enabled'){
-    document.querySelector('#privacy p')!.append(' The Airrack test checks one fixed video through Cloudflare.')
-  }
-  if(import.meta.env.VITE_HANDOFF_MODE){
-    document.querySelector('.privacy-note')!.lastChild!.textContent='Local File Processing'
-    document.querySelector('#privacy p')!.append(' The file handoff test contacts the named site only after you choose to connect. That site can see your IP address. A compatible site also receives the public link you approved.')
-  }
-}else setupAnalytics()
-const portable = import.meta.env.MODE==='trial' || import.meta.env.MODE === 'standalone' || import.meta.env.MODE === 'design-kit'
-const localPreview = ['localhost','127.0.0.1'].includes(location.hostname) && location.pathname.startsWith('/preview/')
+setupProviders()
+const trial = import.meta.env.MODE === 'trial'
+if(videoEdition && !singleFile)setupAnalytics()
+if (!adFreeEdition) {
+  window.openKittyAsset=openAsset
+  if(import.meta.env.MODE==='trial'){
+    document.querySelector('#privacy p')!.append(' The preview counter lasts for this tab.')
+    if(import.meta.env.VITE_SOURCE_ROUTER==='enabled'){
+      document.querySelector('#privacy p')!.append(' Find & Preview sends the public post path to KittyKit on Cloudflare and up to two named sites. Your browser requests the file from the media host. These services may log requests. Only use public posts you have permission to save.')
+      const footer=document.querySelector('.privacy-note')!
+      footer.lastChild!.textContent='Local File Processing'
+    }
+    if(import.meta.env.VITE_SAMPLE_RESOLVER==='enabled'){
+      document.querySelector('#privacy p')!.append(' The Airrack test checks one fixed video through Cloudflare.')
+    }
+    if(import.meta.env.VITE_HANDOFF_MODE){
+      document.querySelector('.privacy-note')!.lastChild!.textContent='Local File Processing'
+      document.querySelector('#privacy p')!.append(' The file handoff test contacts the named site only after you choose to connect. That site can see your IP address. A compatible site also receives the public link you approved.')
+    }
+  }else setupAnalytics()
+}
+const portable = trial || singleFile || import.meta.env.MODE === 'design-kit'
+const localHost = ['localhost','127.0.0.1'].includes(location.hostname)
+const localPreview = localHost && location.pathname.startsWith('/preview/')
 if(import.meta.env.PROD && !localPreview && !portable && 'serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw.js').catch(()=>window.kittyWarn('Sharing isn’t available. Reopen KittyKit online.'))
+  navigator.serviceWorker.register('./sw.js').then(registration=>{
+    if(videoEdition && localHost)watchLocalBuild(registration)
+  }).catch(()=>window.kittyWarn('Sharing isn’t available. Reopen KittyKit online.'))
+}
+
+// Rebuilding the local PWA replaces the worker, but an open tab keeps
+// running its old link parser. Never interrupt a share, preview or export.
+function watchLocalBuild(registration:ServiceWorkerRegistration){
+  const entry=document.getElementById('entry')!
+  const input=entry.querySelector('input')!
+  let controller=navigator.serviceWorker.controller
+  let changed=false
+  const refreshIfIdle=()=>{
+    if(document.hidden || entry.hidden || input.value || location.hash || location.search ||
+       document.querySelector('dialog[open]') || document.getElementById('feedback')?.textContent)return
+    if(changed)location.reload()
+  }
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    if(controller)changed=true
+    controller=navigator.serviceWorker.controller
+    refreshIfIdle()
+  })
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)return
+    if(changed)refreshIfIdle()
+    else void registration.update().catch(()=>{ /* Keep the offline build. */ })
+  })
 }
 async function readShare(){
   if(location.hash==='#/download')return
   try{
-    const data=shortcutInput() ?? await incoming()
-    if(!data)return
+    const data=shortcutInput() ?? (singleFile ? undefined : await incoming())
+    if(!data || location.hash==='#/download')return
     if(data instanceof File){
+      if(videoEdition)return window.kittyWarn('Share a video link to convert it.')
       begin('shared_file')
       track('share_received')
       return window.openKittyFile(data)
@@ -79,7 +115,7 @@ async function readShare(){
     await openLink(data.link)
   }catch(error){window.kittyWarn((error as Error).message)}
 }
-if (!portable) {
+if (!portable || adFreeEdition) {
   void readShare()
   window.addEventListener('hashchange',readShare)
 }

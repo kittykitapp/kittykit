@@ -1,7 +1,7 @@
 import type {Post} from './links'
 import {limit,read,tooLarge,type Report} from './source'
 import {mediaURL,pathFor,sites,inBrowser,type Site} from './routes'
-import {validate} from './validate'
+import {validate} from './files'
 
 const types:Record<string,string>={'video/mp4':'mp4','image/jpeg':'jpg','image/webp':'webp','image/png':'png'}
 const options={credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error'} as const
