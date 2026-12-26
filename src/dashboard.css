@@ -40,22 +40,16 @@ body[data-page=analytics] .storyPage .storyHead{margin:0}
 .insights .twin{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr)}
 .twin section{min-width:0;padding-right:8%}
 .twin .mix{padding-left:12%;border-left:1px solid var(--rule);text-align:center;display:grid;align-content:center}
-.boardTitle,.switch,.rankLabels,.audience li{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.boardTitle:has(.switch){margin-bottom:24px;padding-bottom:22px;border-bottom:1px solid var(--rule)}
+.boardTitle,.rankLabels,.audience li{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.statsContent>.boardTitle{margin-bottom:24px;padding-bottom:22px;border-bottom:1px solid var(--rule)}
 .rankLabels,.mix h3{color:var(--soft);font-size:14px;font-weight:500;margin:0 0 8px}
 .rankLabels{padding-left:71px}
-.noLeaders{display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;min-height:260px}
+.noLeaders{display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;height:100%;min-height:140px}
 .noLeaders img{width:45px;rotate:-14deg;margin-bottom:14px}
-.noLeaders h3{margin:0;font-size:21px;color:var(--ivory)}
-.insights .noLeaders p{max-width:30ch;margin-bottom:19px}
 .insights .noLeaders .bright{font-size:14px}
 .insights .stale button{color:var(--lime);margin-left:6px}
 .audience{border-top:1px solid var(--rule);padding-top:24px;margin-top:22px}
 .audience li{padding:5px 0}
-.insights .switch{border-radius:14px;background:#171521;padding:3px;gap:2px;width:fit-content}
-.boardTitle+.switch{margin-top:16px}
-.switch button{font-size:13px;border-radius:11px;padding:6px 15px;color:var(--soft);min-height:35px;white-space:nowrap}
-.switch button[aria-pressed=true]{color:#ffeafb;background:#573950;box-shadow:inset 0 1px #ae7397}
 .ranks li{display:grid;grid-template-columns:19px 31px minmax(70px,1.25fr) minmax(55px,1fr) auto;align-items:center;gap:10px;min-height:46px}
 .place{font-size:13px;color:var(--soft);text-align:center}
 .emblem{width:31px;aspect-ratio:1;display:grid;place-items:center;color:var(--tone);background:color-mix(in srgb,var(--tone) 13%,var(--shell));border-radius:10px;font-weight:700}
@@ -97,14 +91,12 @@ body[data-page=analytics] .storyPage .storyHead{margin:0}
  .reportKitty:before{font-size:15px}
  .reportPanel{border-radius:21px}
  .statsContent{padding:19px 5% 24px}
- .boardTitle:has(.switch){align-items:flex-start;flex-direction:column;gap:14px;margin-bottom:17px;padding-bottom:17px}
- .insights .switch{width:100%}
- .switch button{flex:1;min-height:38px}
+ .statsContent>.boardTitle{margin-bottom:17px;padding-bottom:17px}
  .twin .mix{margin-top:20px;padding:19px 0 0;border:0;border-top:1px solid var(--rule)}
  .twin section{padding:0}
  .insights .twin{display:block}
  .orbit{width:154px;margin:4px auto}
- .noLeaders{min-height:205px}
+ .noLeaders{min-height:125px}
  .rankLabels{padding-left:59px}
  .insights .fine{font-size:13px}
  .ranks li{gap:7px;grid-template-columns:16px 29px minmax(70px,1.5fr) minmax(38px,.8fr) auto}

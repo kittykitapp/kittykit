@@ -1,6 +1,6 @@
 import {activity,stamps,type Stamp} from './activity'
 import {track} from './analytics'
-import {boardEnabled,readBoard,type Board,type Row} from './leaderboard'
+import {boardEnabled,readBoard,type Row} from './leaderboard'
 import styles from './dashboard.css?inline'
 
 const designs:Record<Stamp,[string,string]>={
@@ -82,7 +82,7 @@ function leaders(rows:Row[]){
     (items.length>6?`<details class="moreRows"><summary><span>Show all ${items.length}</span><span>Show less</span></summary><ol class="ranks">${items.slice(6).join('')}</ol></details>`:'')
 }
 
-function ring(rows:Row[],noun:string){
+function ring(rows:Row[]){
   const total=sum(rows)
   let offset=0
   const slices=rows.slice(0,5)
@@ -95,20 +95,18 @@ function ring(rows:Row[],noun:string){
     offset+=angle
     return arc
   }).join('')
-  const title=rows.length===50?'Top 50 total':'Global total'
+  const title=rows.length===50?'Top 50 Total':'Global Total'
   return `<div class="mix"><h3>${title}</h3>
     <div class="orbit"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="49" fill="none" stroke="#443d53" stroke-width="13"/>${arcs}</svg>
-    <div><strong>${num(total)}</strong>${noun}${total===1?'':'s'} opened</div></div></div>`
+    <div><strong>${num(total)}</strong>Links Opened</div></div></div>`
 }
 
-function boardView(rows:Row[],board:Board){
-  const links=board==='domains'
+function boardView(rows:Row[]){
   const empty=`<div class="noLeaders"><img alt="" src="art/pad.svg">
-    <h3>First place is open</h3><p class="fine">${links?'The first link Kitty opens puts its domain here.':'Open a file with + to put its format here.'}</p>
-    <a class="bright" href="./" data-return>${links?'Paste a link':'Go to KittyKit'} ↗</a></div>`
+    <a class="bright" href="./" data-return>Paste a Link ↗</a></div>`
   return `<div class="twin"><section>
-    ${rows.length?`<div class="rankLabels"><span>${links?'Domain':'File format'}</span><span>Opens</span></div>${leaders(rows)}`:empty}
-    </section>${ring(rows,links?'link':'file')}</div>`
+    ${rows.length?`<div class="rankLabels"><span>Domain</span><span>Opens</span></div>${leaders(rows)}`:empty}
+    </section>${ring(rows)}</div>`
 }
 
 // The optional private build step delivers a separate, dated GA4 snapshot.
@@ -125,15 +123,10 @@ function snapshot(){
 export function mountDashboard(article:HTMLElement,signal:AbortSignal){
   article.innerHTML=`<div class="insights"><div class="reportHead"><h1>Analytics</h1><div class="reportKitty" aria-hidden="true"></div></div>
     <div class="reportPanel"><div class="statsContent">
-    <div class="boardTitle"><h2>Global leaderboard</h2>
-      <div class="switch" role="group" aria-label="Leaderboard">
-        <button data-board="domains" aria-pressed="true">Domains</button>
-        <button data-board="files" aria-pressed="false">Local files</button>
-      </div></div>
+    <div class="boardTitle"><h2>Global Leaderboard</h2></div>
     <div class="ranking" aria-live="polite"></div>${snapshot()}</div></div></div>`
   article.querySelector('.reportKitty')!.append(document.querySelector('.perch .fur')!.cloneNode())
   const content=article.querySelector<HTMLElement>('.ranking')!
-  let board:Board='domains'
   let request:AbortController|undefined
   let timer:number|undefined
   let previous=''
@@ -151,13 +144,13 @@ export function mountDashboard(article:HTMLElement,signal:AbortSignal){
     const job=request=new AbortController()
     if(!previous)content.innerHTML='<p class="fine loadingRanks">Counting paws…</p>'
     try{
-      const rows=await readBoard(board,job.signal)
+      const rows=await readBoard('domains',job.signal)
       if(job.signal.aborted)return
       const data=JSON.stringify(rows)
       if(data!==previous){
         const expanded=content.querySelector('details')?.open
         const focused=content.querySelector('summary:focus')
-        content.innerHTML=boardView(rows,board)
+        content.innerHTML=boardView(rows)
         const more=content.querySelector('details')
         if(more && expanded)more.open=true
         if(focused)more?.querySelector('summary')?.focus({preventScroll:true})
@@ -172,15 +165,6 @@ export function mountDashboard(article:HTMLElement,signal:AbortSignal){
     }
     timer=window.setTimeout(update,30000)
   }
-  const buttons=article.querySelectorAll<HTMLButtonElement>('[data-board]')
-  function select(next:Board){
-    board=next
-    for(const button of buttons)button.setAttribute('aria-pressed',String(button.dataset.board===board))
-    previous=''
-    track('dashboard_view',{section:board})
-    void update()
-  }
-  for(const button of buttons)button.onclick=()=>{if(button.dataset.board!==board)select(button.dataset.board as Board)}
   content.onclick=e=>{if((e.target as Element).closest('.stale button'))void update()}
   document.addEventListener('visibilitychange',update,{signal})
   window.addEventListener('online',update,{signal})
@@ -189,6 +173,7 @@ export function mountDashboard(article:HTMLElement,signal:AbortSignal){
   queueMicrotask(()=>{
     if(signal.aborted)return
     track('dashboard_open')
-    select('domains')
+    track('dashboard_view',{section:'domains'})
+    void update()
   })
 }
