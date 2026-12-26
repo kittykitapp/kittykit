@@ -2,9 +2,10 @@
   "rules": {
     "leaderboard": {
       "domains": {
-        ".read": "query.orderByValue === true && query.limitToLast != null && query.limitToLast <= 50 && query.startAt === null && query.endAt === null && query.equalTo === null",
+        ".read": "query.orderByValue === true && query.limitToLast != null && query.limitToLast <= 56 && query.startAt === null && query.endAt === null && query.equalTo === null",
         ".indexOn": ".value",
         "$key": {
+          ".read": "$key.matches(/^(youtu_be|youtube_com|twitter_com|x_com|dai_ly|dailymotion_com|lnkd_in|linkedin_com|pin_it|pinterest_com|redd_it|reddit_com)$/)",
           ".write": "$key.length <= 253 && $key.matches(/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?_)+([a-z]{2,63}|xn--[a-z0-9-]{1,59})$/) && newData.getPriority() === null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.isNumber() && newData.val() === data.val() + 1 && newData.val() <= 9007199254740991))",
           ".validate": "newData.parent().parent().child('total').val() === (root.child('leaderboard/total').exists() ? root.child('leaderboard/total').val() + 1 : 1)"
         }
@@ -19,6 +20,25 @@
       "total": {
         ".read": true,
         ".write": "newData.getPriority() === null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.isNumber() && newData.val() === data.val() + 1 && newData.val() <= 9007199254740991))"
+      },
+      "sources": {
+        ".read": "query.orderByValue === true && query.limitToLast != null && query.limitToLast <= 50 && query.startAt === null && query.endAt === null && query.equalTo === null",
+        ".indexOn": ".value",
+        "$key": {
+          ".write": "$key.matches(/^(FFX|WebDownloader|BTCH|IrengCloud|IG Linker|ClipDrop|TikWM|Jawad Tech|Video Downloader API|Void|FxTwitter|VXTwitter|Video Redes|PeerTube|MakerTube|InfoSec Video|Bluesky|FxBluesky|Slingshot|Bluesky PDS|Mastodon|Mastodon batch|Wikimedia|Commons REST|Direct)$/) && newData.getPriority() === null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.isNumber() && newData.val() === data.val() + 1 && newData.val() <= 9007199254740991))",
+          ".validate": "newData.parent().parent().child('total').val() === (root.child('leaderboard/total').exists() ? root.child('leaderboard/total').val() + 1 : 1)"
+        }
+      },
+      "traffic": {
+        "$metric": {
+          "$period": {
+            ".read": "($metric === 'links' || $metric === 'views') && query.orderByKey === true && query.startAt != null && query.limitToLast != null && (($period === 'hours' && query.limitToLast <= 24) || ($period === 'days' && query.limitToLast <= 1827))",
+            "$key": {
+              ".write": "($metric === 'links' || $metric === 'views') && (($period === 'hours' && ($key === 't' + (now - now % 3600000) || $key === 't' + ((now - 120000) - (now - 120000) % 3600000) || $key === 't' + ((now + 120000) - (now + 120000) % 3600000))) || ($period === 'days' && ($key === 't' + (now - now % 86400000) || $key === 't' + ((now - 120000) - (now - 120000) % 86400000) || $key === 't' + ((now + 120000) - (now + 120000) % 86400000)))) && newData.getPriority() === null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.isNumber() && newData.val() === data.val() + 1 && newData.val() <= 9007199254740991))",
+              ".validate": "$metric === 'views' || newData.parent().parent().parent().parent().child('total').val() === (root.child('leaderboard/total').exists() ? root.child('leaderboard/total').val() + 1 : 1)"
+            }
+          }
+        }
       }
     }
   }

@@ -67,7 +67,8 @@ const allowed = {
   quality_band:['small','sd','hd','full_hd','ultra_hd'],
   orientation:['portrait','landscape','square'],
   action_result:['success','cancel','failed','denied','copied','manual','native','superseded','closed','offline'],
-  section:['menu','about','privacy','terms','shortcut','share','file_share','choices','notice','counter','domains','files','analytics','stamps'],
+  section:['menu','about','privacy','terms','shortcut','share','file_share','choices','notice','counter','domains','sources','files','analytics','stamps','links','views'],
+  interval:['hourly','daily','weekly','monthly','yearly'],
   reason:['empty','invalid','access','network','timeout','size','unsupported','rate_limit','other'],
   direction:['next','previous','jump','in','out'],
   count_band:['zero','one','few','many'],
@@ -174,12 +175,14 @@ function screenName(){
   return document.getElementById('local')!.hidden?'home':'download'
 }
 
+let countView:(()=>void)|undefined
 export function pageView(){
   if(!frame)return
   const page=screenName()
   if(page===lastPage)return
   lastPage=page
   track('page_view')
+  countView?.()
 }
 export function finish(){
   if(!videoEdition || context.file_kind)track('preview_close')
@@ -214,8 +217,9 @@ function watchUI(){
   window.addEventListener('unhandledrejection',()=>track('app_error'))
 }
 
-export function setupAnalytics(){
+export function setupAnalytics(onView?:()=>void){
   if(singleFile || import.meta.env.MODE==='design-kit' || !id || !/^G-[A-Z0-9]{6,20}$/.test(id))return
+  countView=onView
   const toggle=document.getElementById('consent')!
   document.getElementById('tracking')!.hidden=false
   function initialView(){

@@ -113,7 +113,12 @@
 .videoMode #media .adFreeFile{position:relative;padding:26px clamp(12px,5vw,34px) 28px;max-height:none}
 .videoMode .adFreeFile:has(.earlyFrame)::before,.videoMode .adFreeFile:has(.earlyFrame) strong{display:none}
 .earlyFrame{position:relative;width:fit-content;max-width:100%;margin:0 auto 16px}
-.earlyFrame :is(canvas,.postCover){display:block;width:auto;max-width:100%;max-height:min(41svh,360px);border-radius:13px}
+/* Leave the transfer status and progress bar above the sticky signature. */
+.videoMode .study .tool:has(#local .earlyFrame){padding-block:6px 12px}
+.earlyFrame :is(canvas,.postCover){
+  display:block;width:auto;max-width:100%;border-radius:13px;
+  max-height:min(41svh,360px,max(110px,100svh - 430px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)))
+}
 .earlyFrame .postCover{width:min(480px,100%);object-fit:contain}
 .peekMovie{position:fixed;inset:0;width:1px;height:1px;opacity:0;pointer-events:none}
 .earlyFrame .peekMovie.showPeek{position:absolute;width:100%;height:100%;opacity:1;border-radius:13px}

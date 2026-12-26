@@ -259,7 +259,7 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
         if(!result.post)resolvedBy(directResolver,'direct')
         track('link_ready',{audio_mode:kindOf(file)!=='video'?undefined:hasAudioTrack(file)?'embedded':canExportMP3(file)?'separate':'silent'})
         countLink(providerFor(url))
-        void recordDomain(url)
+        void recordDomain(url,result.post?label:'Direct')
       }
       return file
     }

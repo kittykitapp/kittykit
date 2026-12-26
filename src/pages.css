@@ -170,7 +170,8 @@ html:has(#siteMenu[open]){overflow:hidden}
 .videoMode .storyWrap footer::after{background:var(--sky-edge);border-top:1px solid #51305a30}
 .videoMode .storyWrap article{padding-bottom:36px}
 @media(min-height:480px){
-  .videoMode .storyWrap footer,.videoMode .study.plain>footer{
+  /* On Analytics, the makers belong below the entire report. */
+  .videoMode:not([data-page=analytics]) .storyWrap footer,.videoMode .study.plain>footer{
     position:sticky;bottom:env(safe-area-inset-bottom,0px);z-index:3
   }
 }

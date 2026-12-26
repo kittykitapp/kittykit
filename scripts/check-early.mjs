@@ -109,6 +109,10 @@ async function check(engine){
       await enter('https://media.example.org/'+key+'.mp4')
       await page.waitForSelector('.earlyFrame canvas')
       await checkControls('.transferInfo summary')
+      assert.ok(await page.evaluate(()=>{
+        const bar=document.querySelector('.adFreeFile progress').getBoundingClientRect()
+        return bar.height>0 && bar.bottom<=document.querySelector('.study > footer').getBoundingClientRect().top
+      }),'The sticky footer must leave progress visible')
       assert.equal(await page.locator('#download[href]').count(),0)
       const sent=await page.evaluate(()=>window.requests)
       const offset=bytes.indexOf('moov')-4

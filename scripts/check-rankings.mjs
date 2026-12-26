@@ -26,7 +26,7 @@ const top=async board=>{
   return await response.json()
 }
 
-for(const path of ['/','/leaderboard','/leaderboard/domains','/leaderboard/files']){
+for(const path of ['/','/leaderboard','/leaderboard/domains','/leaderboard/files','/leaderboard/sources','/leaderboard/traffic','/leaderboard/traffic/views/days']){
   assert.equal((await fetch(endpoint(path))).status,401)
 }
 for(const [key,value] of [
@@ -40,6 +40,25 @@ assert.equal((await bump('domains/invalid')).status,401)
 assert.equal(await total(),null)
 assert.equal(await top('domains'),null)
 assert.equal(await top('files'),null)
+for(const domain of ['youtu_be','youtube_com','twitter_com','x_com','dai_ly','dailymotion_com',
+  'lnkd_in','linkedin_com','pin_it','pinterest_com','redd_it','reddit_com']){
+  assert.equal((await fetch(endpoint('/leaderboard/domains/'+domain))).status,200)
+}
+assert.equal((await fetch(endpoint('/leaderboard/domains/other_com'))).status,401)
+assert.equal((await fetch(endpoint('/leaderboard/domains')+'&orderBy=%22%24value%22&limitToLast=57')).status,401)
+const now=Date.now(), hour='hours/t'+(now-now%3600000), day='days/t'+(now-now%86400000)
+for(const key of ['sources/unverified','sources/FFX','traffic/links/'+hour,'traffic/views/days/t0','traffic/views/hours/t1','traffic/other/'+day]){
+  assert.equal((await put(key,increment)).status,401,key)
+}
+assert.equal((await bump('sources/example_com')).status,401)
+assert.equal((await put('traffic/views/'+day,20)).status,401)
+const traffic=async (metric,period,limit=14)=>{
+  const response=await fetch(endpoint('/leaderboard/traffic/'+metric+'/'+period)+'&orderBy=%22%24key%22&startAt=%22t1%22&limitToLast='+limit)
+  assert(response.ok,metric+' '+period+': '+response.status)
+  return response.json()
+}
+assert.equal((await fetch(endpoint('/leaderboard/traffic/views/hours')+'&orderBy=%22%24key%22&startAt=%22t1%22&limitToLast=25')).status,401)
+assert.equal(await traffic('views','days'),null)
 const writes=[]
 const errors=[]
 const browser=await chromium.launch()
@@ -64,8 +83,15 @@ async function session(optOut=false){
       if(request.method()==='OPTIONS')return route.fulfill({status:204,headers})
       if(request.method()==='PATCH'){
         assert(!request.headers().referer && !request.headers().cookie)
-        assert.deepEqual(request.postDataJSON(),{total:increment,'domains/sample_co_uk':increment})
-        writes.push(u.pathname)
+        const body=request.postDataJSON()
+        if(u.pathname==='/leaderboard/traffic/views.json'){
+          assert.deepEqual(body,{[hour]:increment,[day]:increment})
+          assert(!optOut)
+        }else{
+          assert.deepEqual(body,{total:increment,'domains/sample_co_uk':increment,'sources/Direct':increment,
+            ['traffic/links/'+hour]:increment,['traffic/links/'+day]:increment})
+          writes.push(u.pathname)
+        }
       }
       if(request.method()==='PUT'){
         assert(!request.headers().referer && !request.headers().cookie)
@@ -116,7 +142,20 @@ try{
   await p.click('#menuButton')
   await p.click('#stats')
   await p.waitForSelector('.ranks')
-  assert.equal(await p.locator('[data-board]').count(),0)
+  await p.click('[data-board=sources]')
+  await p.waitForSelector('.bySource .ranks')
+  assert.equal(await p.innerText('.ranks b'),'Direct')
+  assert.equal(await p.innerText('.ranks .portion'),'100%')
+  assert.deepEqual(await top('sources'),{Direct:1})
+  assert.deepEqual(await traffic('links','hours'),{[hour.slice(6)]:1})
+  assert.deepEqual(await traffic('links','days'),{[day.slice(5)]:1})
+  assert((await traffic('views','days'))[day.slice(5)]>0)
+  await p.click('[data-metric=links]')
+  for(const interval of ['hourly','daily','weekly','monthly','yearly']){
+    await p.click('[data-interval='+interval+']')
+    await p.waitForSelector('.columns button')
+    assert.equal(await p.innerText('.trafficStat strong'),'1')
+  }
   const second=await session(true)
   await second.waitForSelector('#total[data-count="1"]')
   assert.equal(await second.innerText('#total'),'1 link eaten')

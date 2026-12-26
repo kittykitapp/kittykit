@@ -25,7 +25,7 @@ const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':
 const browser=await chromium.launch()
 async function fixture(browser,locale,privacy=false){
   const page=await browser.newPage({locale,viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'})
-  const calls=[],errors=[],counts={domains:{},files:{}}
+  const calls=[],errors=[],counts={domains:{},sources:{},files:{},traffic:{}}
   const writes=[]
   page.setDefaultTimeout(9000)
   page.on('pageerror',e=>errors.push(e.message))
@@ -55,18 +55,41 @@ async function fixture(browser,locale,privacy=false){
         assert.equal(r.method(),'GET')
         return route.fulfill({headers:methods,json:Object.values(counts.domains).reduce((a,b)=>a+b,0)})
       }
+      if(path.startsWith('/leaderboard/traffic/')){
+        if(r.method()==='PATCH'){
+          assert.equal(path,'/leaderboard/traffic/views.json')
+          assert(!r.headers().referer && !r.headers().cookie)
+          const keys=Object.keys(r.postDataJSON())
+          assert.deepEqual(keys.map(k=>k.split('/')[0]).sort(),['days','hours'])
+          for(const key of keys){
+            assert.match(key,/^(days|hours)\/t\d{13}$/)
+            counts.traffic['views/'+key]=(counts.traffic['views/'+key]||0)+1
+          }
+          return route.fulfill({headers:methods,status:204})
+        }
+        assert.equal(u.searchParams.get('orderBy'),'"$key"')
+        const base=path.slice('/leaderboard/traffic/'.length,-5)+'/'
+        const data=Object.entries(counts.traffic).filter(([key])=>key.startsWith(base))
+        return route.fulfill({headers:methods,json:Object.fromEntries(data.map(([k,v])=>[k.slice(base.length),v]))})
+      }
       if(r.method()==='PATCH'){
         assert.equal(path,'/leaderboard.json')
         assert(!r.headers().referer && !r.headers().cookie)
         const body=r.postDataJSON()
         const key=Object.keys(body).find(k=>k.startsWith('domains/')).slice(8)
         const plusOne={'.sv':{increment:1}}
-        assert.deepEqual(body,{total:plusOne,['domains/'+key]:plusOne})
+        const source=Object.keys(body).find(k=>k.startsWith('sources/')).slice(8)
+        const buckets=Object.keys(body).filter(k=>k.startsWith('traffic/links/'))
+        assert.deepEqual(buckets.map(k=>k.split('/')[2]).sort(),['days','hours'])
+        assert.deepEqual(body,{total:plusOne,['domains/'+key]:plusOne,['sources/'+source]:plusOne,
+          [buckets[0]]:plusOne,[buckets[1]]:plusOne})
+        counts.sources[source]=(counts.sources[source]||0)+1
+        for(const k of buckets)counts.traffic[k.slice(8)]=(counts.traffic[k.slice(8)]||0)+1
         counts.domains[key]=(counts.domains[key]||0)+1
         writes.push(['domains',key])
         return route.fulfill({headers:methods,status:204})
       }
-      const [,board,key]=path.match(/^\/leaderboard\/(domains|files)(?:\/([a-z0-9_-]+))?\.json$/)
+      const [,board,key]=path.match(/^\/leaderboard\/(domains|sources|files)(?:\/([a-z0-9_-]+))?\.json$/)
       if(r.method()==='PUT'){
         assert(!r.headers().referer && !r.headers().cookie)
         assert.deepEqual(JSON.parse(r.postData()),{'.sv':{increment:1}})
@@ -74,9 +97,14 @@ async function fixture(browser,locale,privacy=false){
         writes.push([board,key])
         return route.fulfill({headers:methods,status:204})
       }
-      assert.equal(board,'domains')
-      assert.equal(u.searchParams.get('limitToLast'),'50')
-      return route.fulfill({headers:methods,json:Object.fromEntries(Object.entries(counts[board]).sort((a,b)=>b[1]-a[1]).slice(0,50))})
+      assert(['domains','sources'].includes(board))
+      if(key){
+        assert.equal(board,'domains')
+        return route.fulfill({headers:methods,json:counts.domains[key]??null})
+      }
+      const limit=board==='domains'?56:50
+      assert.equal(u.searchParams.get('limitToLast'),String(limit))
+      return route.fulfill({headers:methods,json:Object.fromEntries(Object.entries(counts[board]).sort((a,b)=>b[1]-a[1]).slice(0,limit))})
     }
     calls.push(u.hostname+path)
     if(r.method()==='OPTIONS')return route.fulfill({status:204,headers})
@@ -140,15 +168,26 @@ async function checkSharedCounter(){
   await page.click('#closePrivacy')
   assert.equal(await page.innerText('#total'),'13 links eaten')
   for(let i=0;i<60;i++)counts.domains['site'+i+'_com']=1
+  // youtu.be is outside the initial query and must still count toward YouTube.
+  counts.domains.youtube_com=2010
+  counts.domains.youtu_be=1
+  counts.domains.twitter_com=1010
+  counts.domains.x_com=1001
   counts.domains.example_org=2600000
   counts.domains.example_com=2300
   await page.evaluate(()=>window.dispatchEvent(new Event('online')))
-  await page.waitForSelector('#total[data-count="2602360"]')
+  await page.waitForSelector('#total[data-count="2606382"]')
   await page.click('#menuButton')
   await page.click('#stats')
   await page.waitForSelector('.orbit strong')
-  assert.equal(await page.innerText('.orbit strong'),'2,602,360')
+  assert.equal(await page.innerText('.orbit strong'),'2,606,382')
   assert.equal(await page.locator('.ranks li').count(),50)
+  for(const brand of ['YouTube','X']){
+    const row=page.locator('.ranks li').filter({has:page.getByText(brand,{exact:true})})
+    assert.equal(await row.count(),1)
+    assert.equal(await row.locator('strong').getAttribute('title'),'2,011')
+    assert.equal(await row.locator('.emblem svg').count(),1)
+  }
   assert.deepEqual((await page.locator('.ranks strong').allTextContents()).slice(0,2),['2.6M','2.3K'])
   assert.equal(await page.locator('.ranks strong').first().getAttribute('title'),'2,600,000')
   await page.click('#menuButton')
@@ -277,13 +316,28 @@ try{
   await p.click('#done')
   await p.click('#total')
   assert.equal(p.url(),origin+'/analytics')
-  assert.doesNotMatch(await p.innerText('article'),/My activity|Kitty Stamps|sources|coverage|connections/i)
+  assert.doesNotMatch(await p.innerText('article'),/My activity|Kitty Stamps|coverage|connections/i)
   await p.waitForSelector('.ranks')
-  assert.deepEqual(await p.locator('.ranks b').allTextContents(),['youtu.be'])
+  assert.deepEqual(await p.locator('.ranks b').allTextContents(),['YouTube'])
   assert.deepEqual(await p.locator('.ranks strong').allTextContents(),['1'])
-  assert.equal(await p.innerText('.statsContent h2'),'Global Leaderboard')
+  assert.equal(await p.innerText('.boardTitle h2'),'Global Leaderboard')
   assert.match(await p.innerText('.orbit'),/Links Opened/)
-  assert.equal(await p.locator('[data-board]').count(),0)
+  await p.click('[data-board=sources]')
+  await p.waitForSelector('.bySource .ranks')
+  assert.deepEqual(await p.locator('.ranks b').allTextContents(),['WebDownloader'])
+  assert.equal(await p.innerText('.ranks .portion'),'100%')
+  await p.click('[data-metric=links]')
+  await p.waitForSelector('.columns button')
+  assert.equal(await p.innerText('.trafficStat strong'),'1')
+  assert(await p.evaluate(()=>{
+    const footer=document.querySelector('.storyWrap footer')
+    return getComputedStyle(footer).position==='relative' &&
+      footer.getBoundingClientRect().top>=document.querySelector('.reportPanel').getBoundingClientRect().bottom
+  }),'The makers footer must follow the full report')
+  await p.click('[data-interval=hourly]')
+  await p.waitForSelector('.columns button')
+  assert.equal(await p.locator('.columns > *').count(),24)
+  assert.equal(await p.innerText('.trafficStat strong'),'1')
   await p.keyboard.press('Escape')
   assert.equal(await progress(),4)
   const count=calls.length
@@ -319,7 +373,7 @@ try{
   assert.equal(match('counter_tap').length,1)
   assert.deepEqual(writes,[['domains','youtu_be'],['files','txt']])
   assert.deepEqual(match('local_open').map(f=>f.input_format),['txt'])
-  assert.deepEqual(match('dashboard_view').map(f=>f.section),['domains'])
+  assert.deepEqual(match('dashboard_view').map(f=>f.section),['domains','sources','links','links'])
   assert.equal(match('link_ready').length,1)
   assert.equal(match('link_ready')[0].provider,'youtube')
   assert.equal(match('link_ready')[0].entry_method,'paste')
@@ -349,7 +403,7 @@ try{
   await p.click('#menuButton')
   await p.click('#stats')
   await p.waitForSelector('.ranks')
-  assert.deepEqual(await p.locator('.ranks b').allTextContents(),['youtu.be'])
+  assert.deepEqual(await p.locator('.ranks b').allTextContents(),['YouTube'])
   assert.doesNotMatch(await p.innerText('article'),/local files|TXT/i)
   assert.deepEqual(writes,[['domains','youtu_be'],['files','txt']])
   await p.keyboard.press('Escape')

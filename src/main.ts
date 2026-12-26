@@ -4,6 +4,7 @@ import './ui.js'
 import {clearAbandoned} from './scratch'
 import {setupPages,currentPage} from './pages'
 import {setupProviders} from './providers'
+import {recordView} from './leaderboard'
 import {incoming, shortcutInput} from './platform'
 import {begin,setupAnalytics,track} from './analytics'
 import {encode} from './prepare'
@@ -71,7 +72,7 @@ document.addEventListener('click',event=>{
   }else home.querySelector('form')!.focus({preventScroll:true})
 })
 const trial = import.meta.env.MODE === 'trial'
-if(videoEdition && !singleFile)setupAnalytics()
+if(videoEdition && !singleFile)setupAnalytics(recordView)
 if (!adFreeEdition) {
   window.openKittyAsset=openAsset
   if(import.meta.env.MODE==='trial'){

@@ -75,3 +75,63 @@ body[data-page=analytics] .storyPage article{padding-top:0}
  .ranks .rail{display:none}
  .ranks li{grid-template-columns:16px 29px 1fr auto}
 }
+
+/* Global activity, with the same colors as the domain ranking. */
+.insights .switches{display:flex;gap:3px;padding:3px;border-radius:14px;background:#181621}
+.insights .switches button{border-radius:11px;min-height:36px;padding:7px 14px;color:#d0c8dd}
+.insights .switches button[aria-pressed=true]{background:#574055;color:#ffd4f0;box-shadow:inset 0 1px #ffadd755}
+.insights .switches button:hover{color:#fff}
+.bySource .rankLabels span:first-child{margin-right:auto}
+.bySource .portion{width:54px;color:var(--soft);font-size:13px;text-align:right}
+.bySource .ranks li{grid-template-columns:19px 31px minmax(68px,1.25fr) minmax(41px,1fr) auto auto}
+.insights .traffic{margin-top:24px;padding-top:22px;border-top:1px solid var(--rule)}
+.trafficHead,.rangeControls,.trafficStat,.periods{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rangeControls{margin-top:16px;flex-wrap:wrap}
+.trafficStat{color:var(--soft);font-size:13px;min-height:40px;justify-content:start}
+.trafficStat strong{color:var(--ivory);font-size:26px;letter-spacing:-.035em}
+.periods{gap:3px}
+.insights .periods button{padding-inline:10px;color:var(--soft);font-size:13px;position:relative}
+.insights .periods button[aria-pressed=true]{color:var(--lime)}
+.periods button[aria-pressed=true]:after{content:'';position:absolute;inset:auto 10px 1px;height:3px;border-radius:3px;background:currentColor}
+@media(hover:hover){
+ .insights .periods button:hover{color:#ffe0f4}
+}
+.plot{padding:32px 0 27px;container-type:inline-size}
+.columns{height:142px;display:flex;position:relative;border-bottom:1px solid #ffffff30;
+ background:repeating-linear-gradient(#ffffff12 0 1px,transparent 1px 25%)}
+.insights .columns>*{position:relative;min-width:0;flex:1;padding:0;display:flex;justify-content:center;align-items:end}
+.columns i{display:block;width:min(61%,42px);height:var(--height);min-height:6px;border-radius:8px 8px 2px 2px;
+ background:linear-gradient(#ffa1d9,#f378bb 48%,#dc65b5)}
+.columns>:last-child i{background:linear-gradient(#efff88,#bde639);box-shadow:0 0 16px #d6ff3033}
+.columns .zeroCount,.columns .beforeStart:before{content:'';width:min(61%,42px);min-height:4px;border-radius:5px}
+.columns .beforeStart:before{background:#ffffff21}
+.columns .tick{position:absolute;top:calc(100% + 9px);font:12px var(--ui);color:var(--soft);white-space:nowrap}
+.columns>:first-child .tick{left:0}
+.columns>:last-child .tick{right:0;color:var(--lime)}
+.columns .barTip{display:none;position:absolute;bottom:calc(var(--height) + 7px);z-index:2;color:var(--shell);
+ background:#fff8fd;padding:5px 10px;border-radius:9px;white-space:nowrap;font:600 12px var(--ui);box-shadow:0 3px 12px #17142260}
+.columns .barTip{left:50%;translate:clamp(calc(0px - var(--center)),-50%,calc(100cqw - var(--center) - 100%)) 0}
+.columns button:is(.selected,:focus-visible) .barTip{display:block}
+@media(hover:hover){
+ .columns button:hover .barTip{display:block}
+ .columns:has(button:hover) button:not(:hover) .barTip{display:none}
+ .columns button:hover i{filter:brightness(1.15)}
+}
+.insights .chartError button{color:var(--lime)}
+@media(max-width:660px){
+ .statsContent>.boardTitle,.trafficHead{align-items:stretch;flex-direction:column;gap:14px}
+ .insights .switches button{min-height:38px;flex:1;font-size:13px;padding:6px}
+ .bySource .ranks li{gap:6px;grid-template-columns:16px 29px minmax(70px,1fr) minmax(28px,.6fr) auto auto}
+ .bySource .portion{width:45px;font-size:12px}
+ .rangeControls{margin-top:10px;gap:2px}
+ .periods{width:100%;gap:0}
+ .insights .periods button{padding-inline:1px;flex:1;font-size:clamp(11px,3.3vw,13px)}
+ .columns{height:118px}
+ .columns .tick{font-size:11px}
+ .columns .tick{max-width:60px}
+ .columns>:nth-child(even):not(:last-child) .tick{display:none}
+ .columns>:nth-last-child(2):nth-child(4) .tick{display:none}
+}
+@media(max-width:374px){
+ .bySource .ranks li{grid-template-columns:16px 29px 1fr auto auto}
+}
