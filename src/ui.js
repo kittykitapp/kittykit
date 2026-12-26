@@ -47,16 +47,11 @@ const shareBox=$('#shareBox')
 $('#shareBox button').onclick=()=>shareBox.close()
 const shareButton=$('#share')
 const shareLabel=$('#share span')
-const nativeShare=typeof navigator.share==='function'
-if(!nativeShare){
-  shareLabel.textContent='Copy Link'
-  shareButton.title='Copy the KittyKit link'
-  $('#share svg').innerHTML='<rect x="8" y="8" width="13" height="13" rx="3"/><path d="M4 15a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 1"/>'
-}
+if(typeof navigator.share!=='function')shareButton.title='Copy the KittyKit link'
 const shareText=shareLabel.textContent
 let copiedTimer
 shareButton.onclick=async()=>{
-  if(nativeShare){
+  if(typeof navigator.share==='function'){
     try{
       await navigator.share({title:'KittyKit',url:appUrl})
       track('share_result',{action_result:'native'})

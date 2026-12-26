@@ -64,9 +64,6 @@ button,.options,.options [role=option]{-webkit-tap-highlight-color:transparent}
 #share svg{margin-bottom:2px}
 #share.copied svg{display:none}
 #share.copied:before{content:"✓";font-size:18px}
-@media(max-width:370px){
-  #share.copied:before{content:"Copied!";font-size:11px}
-}
 #go,#download{
   display:inline-flex;align-items:center;justify-content:center;gap:9px;flex:none;
   min-height:46px;color:#221b29;border-radius:14px;text-decoration:none;
@@ -100,9 +97,9 @@ button,.options,.options [role=option]{-webkit-tap-highlight-color:transparent}
 }
 @media(max-width:370px){
   header{gap:8px}
-  #share{width:40px;justify-content:center}
-  #share span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  #share svg{width:19px;height:19px}
+  .social{gap:7px}
+  #share{gap:3px;font-size:11px}
+  #install{padding-inline:8px}
   #go{width:46px}
   form input{font-size:16px}
 }
