@@ -42,10 +42,26 @@ const pages={about:'About',privacy:'Privacy',terms:'Terms',analytics:'Analytics'
 type Page=keyof typeof pages
 const names=Object.keys(pages) as Page[]
 const path=(page:Page)=>singleFile?'#/'+page:'./'+page
-const link=(page:Page,label=pages[page])=>`<a href="${path(page)}" data-page="${page}">${label}</a>`
+const link=(page:Page,label=pages[page],anchor='')=>`<a href="${path(page)+anchor}" data-page="${page}">${label}</a>`
+
+const copyright=(name='KittyKit')=>`<small class="copyright">© 2026 ${name}. All rights reserved.</small>`
+const paw=`<svg viewBox="0 0 32 32" fill="currentColor">
+  <ellipse cx="5" cy="13" rx="3.2" ry="4.5" transform="rotate(-23 5 13)"/>
+  <ellipse cx="12" cy="7" rx="3.4" ry="4.9" transform="rotate(-9 12 7)"/>
+  <ellipse cx="21" cy="7" rx="3.4" ry="4.9" transform="rotate(9 21 7)"/>
+  <ellipse cx="27" cy="14" rx="3.2" ry="4.5" transform="rotate(23 27 14)"/>
+  <path d="M7 22c3-4 5-8 9-8s6 4 9 8c4 6-1 9-6 7q-3-1-6 0c-5 2-10-1-6-7"/>
+</svg>`
+function signature(){
+  const underline=`<svg class="inkStroke" aria-hidden="true" viewBox="0 0 100 10" preserveAspectRatio="none">
+    <path fill="currentColor" d="M1 6Q36 -2 97 3Q102 4 98 6Q42 4 4 10Q-1 10 1 6"/>
+  </svg>`
+  return `<span class="signature">Built by ${link('about','two humans'+underline,'#makers')}. Managed by a cat.<span class="pawTrail" aria-hidden="true">${paw.repeat(3)}</span></span>`
+}
 
 export function currentPage(){
-  return names.find(p=>location.hash==='#'+p || location.hash==='#/'+p ||
+  const route=location.hash.split('#')[1]
+  return names.find(p=>route===p || route==='/'+p ||
     (!singleFile && new RegExp('/'+p+'(?:\\.html)?$').test(location.pathname)))
 }
 
@@ -87,7 +103,7 @@ function about(){
     </section>
     <h2>Keep the creator in the picture</h2>
     <p>Save your own work and anything you have permission to download. When someone else’s work inspires you, keep their name and the original link with it. Before you use it in a project, check the license or ask the creator.</p>
-    <div class="makers"><h2>Meet the makers</h2>
+    <div class="makers"><h2 id="makers" tabindex="-1">Meet the makers</h2>
       <div>${out('Ameya Kulkarni','www.linkedin.com/in/ameya-kulkarni-/')}${out('Nirbhay Pherwani','www.linkedin.com/in/nirbhaypherwani/')}</div>
     </div>
     <a class="bright" href="./" data-paste-link>Try KittyKit</a>
@@ -173,19 +189,33 @@ export function setupPages(){
   view.innerHTML=`<div class="storyWrap"><div class="storyHead">
     <a class="brand" href="./" aria-label="KittyKit home"></a>
     </div>
-    <article tabindex="-1"></article></div>`
+    <article tabindex="-1"></article>
+    <footer>${copyright()}</footer></div>`
   document.body.append(view)
+  // Match the exact gradient of each page without measuring on every scroll.
+  const sky=new ResizeObserver(entries=>{
+    for(const entry of entries){
+      const page=entry.target as HTMLElement
+      if(page.clientHeight)page.style.setProperty('--sky-height',page.clientHeight+'px')
+    }
+  })
+  sky.observe(view)
+  sky.observe(app)
   view.querySelector('.brand')!.append(...Array.from(app.querySelectorAll('h1 img'),img=>img.cloneNode()))
-  const menu=siteMenu(app,link('about','two humans'))
+  const menu=siteMenu(app)
+  app.querySelector('footer')!.innerHTML=signature()+copyright(link('about','KittyKit'))
   const storyHead=view.querySelector<HTMLElement>('.storyHead')!
   const article=view.querySelector('article')!
   let last:Page|undefined
+  let atMakers=false
   menu.render(null)
   let trigger:HTMLElement|undefined
   let dashboard:AbortController|undefined
   function render(){
     const page=currentPage()
-    if(last===page)return
+    const makers=page==='about' && location.hash.endsWith('#makers')
+    if(last===page && makers===atMakers)return
+    atMakers=makers
     dashboard?.abort()
     last=page
     menu.render(page?storyHead:null,page)
@@ -207,8 +237,10 @@ export function setupPages(){
         article.querySelector('.storyCat')!.append(app.querySelector('.fur')!.cloneNode())
         setupGuide(article)
       }
-      article.focus({preventScroll:true})
-      window.scrollTo(0,0)
+      const target=makers?article.querySelector<HTMLElement>('#makers')!:article
+      target.focus({preventScroll:true})
+      if(makers)target.scrollIntoView({block:'center'})
+      else window.scrollTo(0,0)
     }else{
       document.title=document.getElementById('local')!.hidden?'KittyKit':'Download · KittyKit'
       trigger?.focus({preventScroll:true})
@@ -224,11 +256,11 @@ export function setupPages(){
       else {history.replaceState(null,'',singleFile?location.pathname:'./');render()}
       return
     }
-    const page=names.find(n=>a.dataset.page===n)!
+    const href=a.getAttribute('href') || path(a.dataset.page as Page)
     if(!last){
       trigger=a.closest('#siteMenu')?menu.trigger:a
-      history.pushState({kittyPage:true},'',path(page))
-    }else history.replaceState(history.state,'',path(page))
+      history.pushState({kittyPage:true},'',href)
+    }else history.replaceState(history.state,'',href)
     render()
   })
   document.addEventListener('keydown',event=>{

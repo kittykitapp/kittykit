@@ -1,6 +1,5 @@
-body[data-page=analytics] .storyWrap{width:min(900px,100% - 40px);display:flex;flex-direction:column}
-body[data-page=analytics] .storyPage article{padding:0}
-body[data-page=analytics] .storyPage .storyHead{margin:0}
+body[data-page=analytics] .storyWrap{width:min(900px,100% - 40px)}
+body[data-page=analytics] .storyPage article{padding-top:0}
 .insights{--soft:#c8bfd5;--rule:#fff3ff24;color:var(--ivory);font:15px/1.35 var(--ui);font-variant-numeric:tabular-nums}
 .insights .reportHead{display:flex;justify-content:space-between;align-items:end;position:relative;color:var(--ink)}
 .storyPage .insights h1{font-size:clamp(38px,7vw,65px);margin-bottom:24px}

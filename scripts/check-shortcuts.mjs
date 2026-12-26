@@ -69,7 +69,7 @@ try{
   await sharing.click('#share')
   assert.equal(await sharing.evaluate(()=>window.copied),'https://kittykit.app/')
   assert.equal(await sharing.innerText('#share'),'Copied!')
-  assert.equal(await sharing.locator('dialog[open]').count(),0)
+  assert.equal(await sharing.locator('dialog[open]:not(#siteMenu)').count(),0)
   await sharing.waitForFunction(()=>document.querySelector('#share span').textContent==='Share Kitty')
   await sharing.close()
   const cancelled=await open()
@@ -86,7 +86,7 @@ try{
   await cancelled.click('#share')
   assert.deepEqual(await cancelled.evaluate(()=>window.shared),{title:'KittyKit',url:'https://kittykit.app/'})
   assert.equal(await cancelled.evaluate(()=>window.copied),undefined)
-  assert.equal(await cancelled.locator('dialog[open]').count(),0)
+  assert.equal(await cancelled.locator('dialog[open]:not(#siteMenu)').count(),0)
   await cancelled.close()
   console.log('Passed native sharing cancellation, clean app URL and copy fallback.')
 
@@ -141,7 +141,7 @@ try{
   const inspector=await android.context().newCDPSession(android)
   for(const bottom of [24,48,0]){
     await inspector.send('Emulation.setSafeAreaInsetsOverride',{insets:{bottom,top:0,left:0,right:0}})
-    const gap=await android.evaluate(()=>innerHeight-document.querySelector('footer a').getBoundingClientRect().bottom)
+    const gap=await android.evaluate(()=>innerHeight-document.querySelector('footer .signature a').getBoundingClientRect().bottom)
     assert(gap>=bottom,'Navigation overlaps the footer')
   }
   await inspector.detach()
@@ -259,6 +259,18 @@ try{
   await fallback.waitForSelector('#bookmarkHelp')
   const pinned=await open(devices['Pixel 7'],{standalone:true})
   assert(await pinned.isHidden('#install'))
+  const cdp=await pinned.context().newCDPSession(pinned)
+  for(const bottom of [24,48,0]){
+    await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{bottom,bottomMax:bottom}})
+    await pinned.waitForFunction(inset=>{
+      const footer=document.querySelector('.study>footer')
+      return Math.abs(innerHeight-footer.getBoundingClientRect().bottom-inset)<1 &&
+        parseFloat(getComputedStyle(footer,'::after').bottom)===-inset
+    },bottom)
+  }
+  await pinned.getByRole('link',{name:'two humans'}).click()
+  await pinned.evaluate(()=>scrollTo(0,200))
+  assert(await pinned.locator('.storyWrap footer').evaluate(e=>Math.abs(e.getBoundingClientRect().bottom-innerHeight)<1))
   assert.deepEqual(errors,[])
   console.log('Passed Safari Dock, Mac/Windows/Linux bookmarks, install API, fallback and installed launch.')
 }finally{

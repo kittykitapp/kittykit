@@ -66,7 +66,7 @@ const allowed = {
   quality_band:['small','sd','hd','full_hd','ultra_hd'],
   orientation:['portrait','landscape','square'],
   action_result:['success','cancel','failed','denied','copied','manual','native','superseded','closed','offline'],
-  section:['about','privacy','terms','shortcut','share','file_share','choices','notice','counter','domains','files','analytics','stamps'],
+  section:['menu','about','privacy','terms','shortcut','share','file_share','choices','notice','counter','domains','files','analytics','stamps'],
   reason:['empty','invalid','access','network','timeout','size','unsupported','rate_limit','other'],
   direction:['next','previous','jump','in','out'],
   count_band:['zero','one','few','many'],
@@ -202,7 +202,7 @@ function watchUI(){
       if(section)track(el.closest('footer')?'footer_open':'menu_link',{section})
     }
   },true)
-  const sections:Record<string,string>={shortcut:'shortcut',shareBox:'share',fileShareHelp:'file_share',choices:'choices',privacy:'privacy'}
+  const sections:Record<string,string>={siteMenu:'menu',shortcut:'shortcut',shareBox:'share',fileShareHelp:'file_share',choices:'choices',privacy:'privacy'}
   document.querySelectorAll('dialog').forEach(el=>el.addEventListener('close',()=>track('dialog_close',{section:sections[el.id]||'notice'})))
   document.querySelector('form input')?.addEventListener('focus',()=>track('link_focus'))
   document.querySelector('form input')?.addEventListener('paste',()=>track('link_paste'))

@@ -201,7 +201,7 @@ export async function checkReaders(browser,origin){
     await page.waitForSelector('#converting:not(:empty)')
     assert.match(await page.innerText('#converting'),/wouldn’t save space/)
     assert.equal(await page.isVisible('#downloadZip'),false)
-    await page.click('footer [data-page=about]')
+    await page.click('footer [data-page=about]:visible')
     await page.click('.storyHead .brand')
     await page.waitForSelector('#entry form')
     assert.equal(new URL(page.url()).pathname,'/')

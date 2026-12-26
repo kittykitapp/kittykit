@@ -1,7 +1,7 @@
 .storyPage{font:16px/1.6 var(--ui)}
-.storyWrap{width:min(740px,100% - 36px);margin:0 auto;padding:clamp(16px,3vh,36px) 0 76px}
+.storyWrap{width:min(740px,100% - 36px);margin:0 auto;display:flex;flex-direction:column;flex:1 0 auto}
 .storyHead,.storyHead .brand,.storyPage .bright{display:flex;align-items:center}
-.storyHead{justify-content:space-between;margin-bottom:14px}
+.storyHead{justify-content:space-between;padding:15px 0}
 .storyHead .brand{gap:6px}
 .storyHead .brand img:first-child{width:36px}
 .storyHead .brand img:last-child{width:106px}
@@ -52,7 +52,7 @@
  .storyPage h1 em{display:inline}
  .storyPage h1{font-size:clamp(36px,10.7vw,50px)}
  .storyPage .paper{border-radius:20px;padding:24px 20px}
- .storyHead{margin-bottom:16px}
+ .storyHead{padding:12px 0}
  .storyHead .brand img:last-child{width:87px}
  .storyPage h2{margin-top:28px}
 }
@@ -66,30 +66,32 @@
 .makers{border-top:1px solid #ffffff28;margin-top:32px}
 .storyPage .makers h2{font-size:18px;margin:24px 0 4px}
 .makers div{display:flex;flex-wrap:wrap;gap:0 24px}
-.makers a{display:inline-flex;align-items:center;gap:8px;min-height:44px;font:600 16px var(--ui);text-underline-offset:4px}
-.makers a:before{content:'in';display:grid;place-items:center;width:19px;height:19px;border-radius:4px;background:#ff99db;color:var(--shell);font:700 15px/1 var(--ui);letter-spacing:-.04em}
-.makers a:after{content:'↗';font-size:15px}
+.makers a{
+  position:relative;padding-left:27px;font:600 16px/44px var(--ui);
+  text-underline-offset:4px;text-decoration-skip-ink:none;white-space:nowrap
+}
+.makers a:before{content:'in';position:absolute;left:0;top:calc(50% - 9.5px);display:grid;place-items:center;width:19px;height:19px;border-radius:4px;background:#ff99db;color:var(--shell);font:700 15px/1 var(--ui);letter-spacing:-.04em}
+.makers a:after{content:'↗'}
 
 /* Keep the controls in normal flow so the player and its cat keep their room. */
 .study.plain{overflow:clip}
 .study.plain>header,.storyHead{
   position:sticky;top:env(safe-area-inset-top,0px);z-index:7;isolation:isolate
 }
-.storyHead{padding:12px 0;margin-top:-12px;margin-bottom:2px}
-.storyPage .storyWrap>.storyHead{margin-top:-12px}
-.study.plain>header::before,.storyHead::before{
-  content:'';position:absolute;inset:calc(-1 * env(safe-area-inset-top,0px)) calc(50% - 50vw) 0;z-index:-1;pointer-events:none;opacity:0;
-  background:linear-gradient(110deg,#a2bced,#c4cdfd)
+/* The top edge is flush with the viewport. At rest the sky shows straight
+   through. As content passes beneath, continue the same sky behind the bar. */
+body.scrolled :is(.study.plain>header,.storyHead)::before{
+  content:'';position:absolute;inset:calc(-1 * env(safe-area-inset-top,0px)) calc(50% - 50vw) 0;
+  z-index:-1;pointer-events:none;background:var(--kitty-sky);background-size:100% var(--sky-height,100svh)
 }
-body.scrolled .study.plain>header::before,.storyHead::before{opacity:1}
 html:has(.study.plain){scroll-padding-top:126px}
-html:has(.storyPage:not([hidden])){scroll-padding-top:84px}
-@media(prefers-reduced-motion:no-preference){
-  .study.plain>header::before,.storyHead::before{transition:opacity .14s ease}
+html:has(.storyPage:not([hidden])){
+  scroll-padding-top:calc(84px + env(safe-area-inset-top,0px));
+  scroll-padding-bottom:calc(56px + env(safe-area-inset-bottom,0px))
 }
-/* A flat hairline keeps the sky continuous at the top of the page. */
 .study.plain>header::after,.storyHead::after{
-  content:'';position:absolute;inset:auto calc(50% - 50vw) 0;height:1px;background:#32214b30;pointer-events:none
+  content:'';position:absolute;inset:auto calc(50% - 50vw) 0;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,#34214812,#51305a55 32%,#92376966 50%,#51305a55 68%,#34214812)
 }
 .videoMode .social{gap:12px}
 .menuAnchor{position:relative;flex:none}
@@ -100,15 +102,21 @@ html:has(.storyPage:not([hidden])){scroll-padding-top:84px}
 #menuButton svg{width:25px;height:25px;stroke-width:2.2}
 #menuButton:is(:hover,[aria-expanded=true]){background:#30204213}
 #menuButton:focus-visible,.videoMode footer a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+html:has(#siteMenu[open]){overflow:hidden}
 #siteMenu{
-  position:absolute;right:0;top:calc(100% + 10px);z-index:1;overflow:auto;overscroll-behavior:contain;
-  width:min(294px,89vw);max-height:calc(100dvh - 110px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  padding:9px;background:var(--shell);color:var(--ivory);border-radius:20px;
-  box-shadow:0 12px 34px #261a3940;transform-origin:top right
+  position:fixed;inset:var(--menuTop) var(--menuRight) auto auto;margin:0;
+  width:min(300px,90vw);max-height:calc(100dvh - var(--menuTop) - 18px);
+  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:9px;
+  background:var(--shell);color:var(--ivory);border-radius:20px;
+  border:1px solid #64566e;transform-origin:top right;
+  box-shadow:inset 0 1px #fff2,0 3px 0 #18141e,0 8px 18px #24143138,0 24px 56px #26133352
 }
+#siteMenu::backdrop{background:#1c122721;backdrop-filter:none;-webkit-backdrop-filter:none}
+.drawerHead{display:none}
 #siteMenu nav{color:var(--ivory);display:block;margin:0;padding:0}
 #siteMenu :is(a,button){
   display:flex;align-items:center;gap:13px;width:100%;min-height:44px;padding:10px 12px;
+  margin:0;justify-content:flex-start;box-shadow:none;background:transparent;
   color:inherit;text-align:left;text-decoration:none;font:600 15px/1.25 var(--ui);border-radius:12px
 }
 #siteMenu svg{width:19px;height:19px;color:#ffa1d8;flex:none}
@@ -128,13 +136,59 @@ html:has(.storyPage:not([hidden])){scroll-padding-top:84px}
 #siteMenu [aria-checked=true] > span[aria-hidden]::before{translate:15px;background:var(--ink)}
 #shareHint{display:block;max-width:26ch;color:#d3cadd;font:400 13px/1.4 var(--ui);margin-top:4px}
 .videoMode footer{
-  gap:8px 20px;font:400 14px/1.4 var(--ui);color:#49374f;flex-wrap:wrap;text-align:center;
-  padding:14px 12px 20px
+  position:relative;isolation:isolate;
+  flex-direction:column;gap:5px;padding:12px 10px 20px;
+  font:400 clamp(13px,3.7vw,15px)/1.5 var(--ui);color:#392945;text-align:center
 }
-.videoMode footer::before{display:none}
-.videoMode footer a{font-weight:700;color:#75205a;text-decoration-color:#75205a80;text-underline-offset:3px}
-.videoMode footer a:hover{text-decoration-color:currentColor}
-.videoMode footer small{font-size:12px}
+/* Paint through the gesture area while keeping the link above it. */
+.videoMode footer::after{
+  content:'';position:absolute;z-index:-1;pointer-events:none;
+  inset:0 -100vw calc(-1 * env(safe-area-inset-bottom,0px));
+  background:linear-gradient(transparent,var(--sky-edge) 36px)
+}
+.videoMode .storyWrap footer{margin-top:auto;padding:13px 0}
+.videoMode .storyWrap footer::after{background:var(--sky-edge);border-top:1px solid #51305a30}
+.videoMode .storyWrap article{padding-bottom:36px}
+@media(min-height:480px){
+  .videoMode .storyWrap footer,.videoMode .tool:has(#local[hidden]) + footer{
+    position:sticky;bottom:env(safe-area-inset-bottom,0px);z-index:3
+  }
+}
+@media(pointer:coarse){
+  .videoMode .tool:has(input:focus) + footer{position:relative;bottom:auto}
+}
+.videoMode footer::before,
+.videoMode .tool:has(#local[hidden]) + footer .copyright,
+.videoMode .tool:has(#local:not([hidden])) + footer .signature{display:none}
+.copyright a{font-weight:700;color:#87114f;text-decoration-color:#d12784;text-underline-offset:3px}
+.copyright{font:400 13px/1.5 var(--ui);color:#51415d}
+.signature{display:block;text-wrap:balance}
+.signature a{
+  position:relative;display:inline-block;font-weight:700;color:#87114f;white-space:nowrap;
+  text-decoration:none;border-radius:3px
+}
+.signature a::before{content:'';position:absolute;inset:calc(50% - 22px) -3px}
+.inkStroke{width:105%;height:.58em;position:absolute;left:-2%;bottom:-.22em;color:#ee369b;pointer-events:none}
+.pawTrail{
+  display:inline-flex;align-items:center;vertical-align:middle;gap:.27em;margin-left:.56em;
+  color:#5b294d;user-select:none;pointer-events:none
+}
+.pawTrail svg{width:1.06em;height:1.06em;rotate:52deg;translate:0 .1em}
+.pawTrail svg:nth-child(2){rotate:64deg;translate:0 -.44em;color:#c02479;animation-delay:.1s}
+.pawTrail svg:last-child{rotate:37deg;translate:0 -.25em;color:#9b427c;animation-delay:.2s}
+.signature a:is(:hover,:focus-visible,:active){text-decoration:none;color:#4f163f}
+.signature a:is(:hover,:focus-visible,:active) .inkStroke{color:#e12493}
+@media(prefers-reduced-motion:no-preference){
+  .signature:is(:hover,:focus-within) .pawTrail svg{
+    animation-name:pawStep;animation-duration:.38s;animation-timing-function:ease-out
+  }
+  @keyframes pawStep{40%{transform:translateY(-3px) scale(1.19);color:#ea2488}}
+  .inkStroke{transition:transform .18s ease-out}
+  .signature a:is(:hover,:focus-visible) .inkStroke{transform:rotate(-2deg) scaleY(1.35)}
+}
+@media(max-width:355px){
+  .pawTrail{font-size:11px;gap:.16em;margin-left:.32em}
+}
 .setupGuide{margin-block:32px;padding-block:26px;border-block:1px solid #fff3}
 .storyPage .setupGuide h2{margin:0 0 20px}
 .phoneChoice{display:inline-flex;gap:4px;background:#15131e;border-radius:14px;padding:4px}
@@ -154,12 +208,42 @@ html:has(.storyPage:not([hidden])){scroll-padding-top:84px}
   .storyHead .brand{width:clamp(82px,100vw - 238px,133px)}
   .storyHead .brand img:first-child{width:23%}
   .storyHead .brand img:last-child{width:72%;display:block}
-  .videoMode footer{gap:6px;font-size:13px;padding-block:10px 14px}
+  .videoMode footer{padding-block:12px 19px}
   .setupGuide li{font-size:15px;gap:10px}
   .phoneChoice button{padding-inline:12px}
 }
 @media(prefers-reduced-motion:no-preference){
-  #siteMenu{animation:menuEnter .15s ease-out}
+  #siteMenu[open]{animation:menuEnter .15s ease-out}
   @keyframes menuEnter{from{opacity:0;transform:translateY(-4px) scale(.98)}}
   #siteMenu [role=switch] > span[aria-hidden]:before{transition:translate .14s ease-out}
+}
+
+@media(max-width:700px),(max-height:520px) and (pointer:coarse){
+  #siteMenu[open]{
+    display:flex;flex-direction:column;inset:0 0 0 auto;max-width:none;max-height:none;
+    width:min(90vw,372px);height:100vh;height:100dvh;
+    padding:0 max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) 16px;
+    border:0;border-radius:24px 0 0 24px;box-shadow:-12px 0 44px #20132f55
+  }
+  #siteMenu::backdrop{background:#20142f61;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+  #siteMenu .drawerHead{
+    position:sticky;top:0;background:var(--shell);z-index:1;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:calc(14px + env(safe-area-inset-top)) 4px 14px 10px;margin-bottom:12px;
+    border-bottom:1px solid #fff2
+  }
+  .drawerHead span{display:flex;align-items:center;gap:6px}
+  .drawerHead img:first-child{width:34px}
+  .drawerHead img:last-child{width:99px;filter:brightness(0) invert(1)}
+  #siteMenu #menuClose{width:44px;height:44px;background:#ffffff10;border-radius:50%;justify-content:center}
+  #siteMenu #menuClose svg{color:var(--ivory);width:20px;height:20px}
+  #siteMenu :is(nav,.menuActions) :is(a,button){font-size:16px;min-height:52px;gap:16px}
+  #siteMenu nav{padding-bottom:18px}
+  #siteMenu .preferences{margin-top:auto;padding-top:12px}
+  #siteMenu .preferences button{font-size:15px;min-height:52px}
+  #shareHint{max-width:none}
+  @media(prefers-reduced-motion:no-preference){
+    #siteMenu[open]{animation:drawerEnter .18s cubic-bezier(.22,.75,.25,1)}
+    @keyframes drawerEnter{from{transform:translateX(18px);opacity:.85}}
+  }
 }

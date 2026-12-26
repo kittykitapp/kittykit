@@ -63,6 +63,12 @@ try{
   await p.waitForSelector('.cinema.tall')
   await p.click('.playback')
   await p.waitForSelector('#screen>.soundViz.playing')
+  await p.waitForFunction(()=>[...document.querySelectorAll('.soundViz canvas')].every(c=>
+    c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3 && v>0)))
+  await p.locator('#media video').evaluate(video=>video.muted=true)
+  await p.waitForSelector('.soundViz.playing',{state:'detached'})
+  await p.locator('#media video').evaluate(video=>video.muted=false)
+  await p.waitForSelector('.soundViz.playing')
   for(const width of [320,390,1080]){
     await p.setViewportSize({width,height:844})
     const geometry=await p.evaluate(()=>{

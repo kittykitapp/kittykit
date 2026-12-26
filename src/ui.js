@@ -7,11 +7,11 @@ import {setupShortcut} from './dialog'
 const $ = selector => document.querySelector(selector)
 const dialog = $('dialog')
 function show(title, body){
-  $('dialog h3').textContent = title
-  $('dialog p').textContent = body
+  dialog.querySelector('h3').textContent = title
+  dialog.querySelector('p').textContent = body
   dialog.showModal()
 }
-$('dialog button').onclick = () => dialog.close()
+dialog.querySelector('button').onclick = () => dialog.close()
 const picker = $('#picker')
 
 $('#file').onclick = () => {
