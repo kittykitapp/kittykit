@@ -67,8 +67,8 @@ for(const file of ['tokens.css','kit.css','app.css']){
   const css=await text('public/'+file)
   html=html.replace('<link rel="stylesheet" href="/'+file+'">',()=>'<style>'+css+'</style>')
 }
-for(const file of new Set(html.match(/art\/[\w-]+\.(?:svg|png)/g))){
-  const mime=file.endsWith('.svg')?'image/svg+xml':'image/png'
+for(const file of new Set(html.match(/art\/[\w-]+\.(?:svg|png|gif)/g))){
+  const mime=file.endsWith('.svg')?'image/svg+xml':'image/'+file.split('.').pop()
   html=html.replaceAll(file,'data:'+mime+';base64,'+await readFile('public/'+file,'base64'))
 }
 const licenses=[]

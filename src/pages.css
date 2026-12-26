@@ -120,6 +120,13 @@ html:has(#siteMenu[open]){overflow:hidden}
   color:inherit;text-align:left;text-decoration:none;font:600 15px/1.25 var(--ui);border-radius:12px
 }
 #siteMenu svg{width:19px;height:19px;color:#ffa1d8;flex:none}
+#siteMenu #share img{
+  width:38px;height:26px;margin:-3px 0 -3px auto;
+  object-fit:cover;object-position:center top;border-radius:9px
+}
+@media(prefers-reduced-motion:reduce){
+  #siteMenu #share img{width:28px;height:28px;object-position:center}
+}
 #siteMenu a[aria-current]{color:var(--lime)}
 #siteMenu :is(a,button):focus-visible{outline:2px solid var(--pink);outline-offset:-2px}
 #siteMenu :is(a,button:enabled):hover{background:#ffffff10}
@@ -157,9 +164,8 @@ html:has(#siteMenu[open]){overflow:hidden}
 @media(pointer:coarse){
   .videoMode .tool:has(input:focus) + footer{position:relative;bottom:auto}
 }
-.videoMode footer::before,
-.videoMode .tool:has(#local[hidden]) + footer .copyright,
-.videoMode .tool:has(#local:not([hidden])) + footer .signature{display:none}
+.videoMode footer::before{display:none}
+.videoMode .study:has(#local:not([hidden])) footer{padding-block:12px 15px}
 .copyright a{font-weight:700;color:#87114f;text-decoration-color:#d12784;text-underline-offset:3px}
 .copyright{font:400 13px/1.5 var(--ui);color:#51415d}
 .signature{display:block;text-wrap:balance}

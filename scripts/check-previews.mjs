@@ -118,7 +118,10 @@ export async function checkPreviews({page:p,errors},origin,movie){
     await p.setViewportSize({width,height:800})
     await p.goto(origin+'/'+name)
     await p.waitForSelector('.storyHead #menuButton')
-    assert.equal(await p.innerText('footer:visible'),'© 2026 KittyKit. All rights reserved.')
+    const legal=name==='terms'||name==='privacy'
+    const footer=p.locator('footer:visible')
+    assert.equal((await footer.textContent()).replace(/\s+\./,".").trim(),legal?'© 2026 KittyKit. All rights reserved.':'Built by two humans. Managed by a cat.')
+    assert.equal(await footer.locator('a').getAttribute('href'),legal?'./about':'./about#makers')
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name)
     await p.evaluate(()=>window.scrollTo(0,document.body.scrollHeight))
     const top=await p.locator('.storyHead').evaluate(e=>e.getBoundingClientRect().top)
@@ -163,7 +166,7 @@ export async function checkPreviews({page:p,errors},origin,movie){
       assert.equal(await p.locator('#media li').count(),1)
     }
     if(file==='art.png'){
-      assert.equal(await p.innerText('footer:visible'),'© 2026 KittyKit. All rights reserved.')
+      assert.equal((await p.locator("footer:visible").textContent()).replace(/\s+\./,".").trim(),'Built by two humans. Managed by a cat.')
       await p.click('footer [data-page=about]:visible')
       await p.goBack()
       assert.equal(await p.getAttribute('#download','href'),url)

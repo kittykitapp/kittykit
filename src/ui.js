@@ -4,6 +4,7 @@ import {record} from './activity'
 import {openLink,openLocalFile} from './preview'
 import {extractLink} from './platform'
 import {setupShortcut} from './dialog'
+import {setupAppShare} from './share-app'
 const $ = selector => document.querySelector(selector)
 const dialog = $('dialog')
 function show(title, body){
@@ -42,39 +43,7 @@ if(!videoEdition)$('#total').onclick=()=>{
   const line=total===0?'An empty bowl. Got a link?':total===1?'One link down. Still room for dessert.':total.toLocaleString()+' links down. Somehow, I’m still hungry.'
   show('Links Eaten',line)
 }
-const appUrl='https://kittykit.app/'
-const shareBox=$('#shareBox')
-$('#shareBox button').onclick=()=>shareBox.close()
-const shareButton=$('#share')
-const shareLabel=$('#share span')
-if(typeof navigator.share!=='function')shareButton.title='Copy the KittyKit link'
-const shareText=shareLabel.textContent
-let copiedTimer
-shareButton.onclick=async()=>{
-  if(typeof navigator.share==='function'){
-    try{
-      await navigator.share({title:'KittyKit',url:appUrl})
-      track('share_result',{action_result:'native'})
-      return
-    }catch(error){if(error.name==='AbortError')return track('share_result',{action_result:'cancel'})}
-  }
-  try{
-    await navigator.clipboard.writeText(appUrl)
-    track('share_result',{action_result:'copied'})
-    clearTimeout(copiedTimer)
-    shareLabel.textContent='Copied!'
-    shareButton.classList.add('copied')
-    copiedTimer=setTimeout(()=>{
-      shareLabel.textContent=shareText
-      shareButton.classList.remove('copied')
-    },2200)
-  }catch{
-    track('share_result',{action_result:'manual'})
-    shareBox.showModal()
-    $('#shareBox input').select()
-  }
-}
-
+setupAppShare()
 setupShortcut()
 
 const cat = $('.perch')

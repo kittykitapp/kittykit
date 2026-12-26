@@ -26,6 +26,7 @@ try{
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   await page.addInitScript(()=>{
+    Object.defineProperty(navigator,'canShare',{value:()=>false})
     Object.defineProperty(navigator,'share',{value:async data=>window.shared=data})
   })
   await page.goto(origin)
@@ -49,7 +50,8 @@ try{
   await input.press('Home')
   await page.waitForFunction(old=>document.querySelector('.pupils').style.transform!==old,end)
   await page.tap('#share')
-  assert.deepEqual(await page.evaluate(()=>window.shared),{title:'KittyKit',url:'https://kittykit.app/'})
+  await page.waitForFunction(()=>window.shared)
+  assert.deepEqual(await page.evaluate(()=>window.shared),{title:'KittyKit',text:'I found a cat who plays fetch. 🐾 Send her a link and she’ll bring back a download.',url:'https://kittykit.app/'})
   await page.emulateMedia({reducedMotion:'reduce'})
   const remote='http://127.0.0.1:'+fixture.address().port
   for(const url of [origin+'/index.html',remote+'/fake.png',remote+'/blocked.png']){

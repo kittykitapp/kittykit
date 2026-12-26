@@ -35,6 +35,7 @@ async function fixture(browser,locale,privacy=false){
     Object.defineProperty(navigator,'doNotTrack',{value:privacy==='dnt'?'1':null})
     // Exercise the manual dialog here. check-shortcuts covers native install.
     Object.defineProperty(navigator,'install',{value:undefined})
+    Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false})
     Object.defineProperty(navigator,'share',{value:async data=>{window.shared=data}})
   },privacy)
   await page.route('**/*',async route=>{
@@ -239,8 +240,9 @@ try{
   await checkButton(p,'#total')
   await p.click('#menuButton')
   await p.click('#share')
-  await p.keyboard.press('Escape')
-  assert.deepEqual(await p.evaluate(()=>window.shared),{title:'KittyKit',url:'https://kittykit.app/'})
+  await p.waitForFunction(()=>window.shared)
+  assert(await p.isHidden('#siteMenu'))
+  assert.deepEqual(await p.evaluate(()=>window.shared),{title:'KittyKit',text:'I found a cat who plays fetch. 🐾 Send her a link and she’ll bring back a download.',url:'https://kittykit.app/'})
   await p.click('.perch')
   const progress=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('kittykit.activity.v1')).earned.length)
   assert.equal(await progress(),1)

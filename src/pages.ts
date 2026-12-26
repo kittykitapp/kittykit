@@ -44,7 +44,7 @@ const names=Object.keys(pages) as Page[]
 const path=(page:Page)=>singleFile?'#/'+page:'./'+page
 const link=(page:Page,label=pages[page],anchor='')=>`<a href="${path(page)+anchor}" data-page="${page}">${label}</a>`
 
-const copyright=(name='KittyKit')=>`<small class="copyright">© 2026 ${name}. All rights reserved.</small>`
+const copyright=()=>`<small class="copyright">© 2026 ${link('about','KittyKit')}. All rights reserved.</small>`
 const paw=`<svg viewBox="0 0 32 32" fill="currentColor">
   <ellipse cx="5" cy="13" rx="3.2" ry="4.5" transform="rotate(-23 5 13)"/>
   <ellipse cx="12" cy="7" rx="3.4" ry="4.9" transform="rotate(-9 12 7)"/>
@@ -190,7 +190,7 @@ export function setupPages(){
     <a class="brand" href="./" aria-label="KittyKit home"></a>
     </div>
     <article tabindex="-1"></article>
-    <footer>${copyright()}</footer></div>`
+    <footer></footer></div>`
   document.body.append(view)
   // Match the exact gradient of each page without measuring on every scroll.
   const sky=new ResizeObserver(entries=>{
@@ -203,7 +203,8 @@ export function setupPages(){
   sky.observe(app)
   view.querySelector('.brand')!.append(...Array.from(app.querySelectorAll('h1 img'),img=>img.cloneNode()))
   const menu=siteMenu(app)
-  app.querySelector('footer')!.innerHTML=signature()+copyright(link('about','KittyKit'))
+  app.querySelector('footer')!.innerHTML=signature()
+  const footer=view.querySelector('footer')!
   const storyHead=view.querySelector<HTMLElement>('.storyHead')!
   const article=view.querySelector('article')!
   let last:Page|undefined
@@ -214,7 +215,10 @@ export function setupPages(){
   function render(){
     const page=currentPage()
     const makers=page==='about' && location.hash.endsWith('#makers')
-    if(last===page && makers===atMakers)return
+    if(last===page && makers===atMakers){
+      if(makers)focusMakers()
+      return
+    }
     atMakers=makers
     dashboard?.abort()
     last=page
@@ -223,6 +227,7 @@ export function setupPages(){
     app.hidden=!!page
     document.body.dataset.page=page || ''
     if(page){
+      footer.innerHTML=page==='privacy'||page==='terms'?copyright():signature()
       app.querySelector<HTMLMediaElement>('video,audio')?.pause()
       document.title=pages[page]+' · KittyKit'
       parking.append(tracking)
@@ -237,15 +242,21 @@ export function setupPages(){
         article.querySelector('.storyCat')!.append(app.querySelector('.fur')!.cloneNode())
         setupGuide(article)
       }
-      const target=makers?article.querySelector<HTMLElement>('#makers')!:article
-      target.focus({preventScroll:true})
-      if(makers)target.scrollIntoView({block:'center'})
-      else window.scrollTo(0,0)
+      if(makers)focusMakers()
+      else{
+        article.focus({preventScroll:true})
+        window.scrollTo(0,0)
+      }
     }else{
       document.title=document.getElementById('local')!.hidden?'KittyKit':'Download · KittyKit'
       trigger?.focus({preventScroll:true})
     }
     pageView()
+  }
+  function focusMakers(){
+    const target=article.querySelector<HTMLElement>('#makers')!
+    target.focus({preventScroll:true})
+    target.scrollIntoView({block:'center'})
   }
   document.addEventListener('click',event=>{
     const a=(event.target as Element).closest<HTMLElement>('[data-page]:is(a,button),a[data-return]')

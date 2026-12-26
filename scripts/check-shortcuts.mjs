@@ -56,6 +56,27 @@ async function open(options={},settings={},address=local){
 }
 
 try{
+  const shareCaption='I found a cat who plays fetch. 🐾 Send her a link and she’ll bring back a download.'
+  const invite={title:'KittyKit',text:shareCaption,url:'https://kittykit.app/'}
+  const sticker=await readFile('public/art/kittykit.gif')
+  const native=await open(devices['Pixel 7'],{},local+'/?utm_source=ignored')
+  await native.evaluate(()=>{
+    Object.defineProperty(navigator,'canShare',{value:({files,url})=>files?.[0]?.type==='image/gif' && !(url && window.captionOnly)})
+    Object.defineProperty(navigator,'share',{value:async data=>window.shared=data})
+  })
+  await native.fill('#entry form input','private draft')
+  await native.click('#menuButton')
+  await native.click('#share')
+  await native.waitForFunction(()=>window.shared)
+  assert.deepEqual(await native.evaluate(async()=>{
+    const {files:[file],...data}=window.shared
+    return [data,file.name,file.type,file.size,await file.slice(0,6).text()]
+  }),[invite,'KittyKit.gif','image/gif',sticker.length,'GIF89a'])
+  await native.evaluate(()=>{window.captionOnly=true;window.shared=null})
+  await native.click('#menuButton')
+  await native.click('#share')
+  assert.deepEqual(await native.evaluate(()=>[window.shared.files[0].size,window.shared.text]),[sticker.length,shareCaption+'\n'+invite.url])
+  await native.close()
   const sharing=await open({}, {}, local+'/?utm_source=ignored')
   await sharing.addInitScript(()=>{
     Object.defineProperty(navigator,'share',{value:undefined})
@@ -64,16 +85,27 @@ try{
   await sharing.reload()
   await sharing.setViewportSize({width:320,height:640})
   await sharing.click('#menuButton')
-  assert.equal(await sharing.innerText('#share'),'Share Kitty')
+  assert.equal(await sharing.innerText('#share'),'Share KittyKit')
   assert((await sharing.locator('#share span').boundingBox()).width>40)
   await sharing.click('#share')
-  assert.equal(await sharing.evaluate(()=>window.copied),'https://kittykit.app/')
-  assert.equal(await sharing.innerText('#share'),'Copied!')
-  assert.equal(await sharing.locator('dialog[open]:not(#siteMenu)').count(),0)
-  await sharing.waitForFunction(()=>document.querySelector('#share span').textContent==='Share Kitty')
+  await sharing.waitForSelector('#shareBox[open] #saveKitty:not([hidden])')
+  assert.equal(await sharing.locator('dialog[open]').count(),1)
+  assert.equal(await sharing.locator('#shareBox').evaluate(el=>el.scrollWidth<=el.clientWidth),true)
+  await sharing.click('#copyKitty')
+  assert.equal(await sharing.evaluate(()=>window.copied),shareCaption+'\n'+invite.url)
+  assert.equal(await sharing.innerText('#copyKitty'),'Copied!')
+  const waiting=sharing.waitForEvent('download')
+  await sharing.click('#saveKitty')
+  const gif=await waiting
+  assert.equal(gif.suggestedFilename(),'KittyKit.gif')
+  assert((await readFile(await gif.path())).equals(sticker))
+  await gif.delete()
+  await sharing.click('#closeKitty')
+  assert.equal(await sharing.locator('dialog[open]').count(),0)
   await sharing.close()
   const cancelled=await open()
   await cancelled.addInitScript(()=>{
+    Object.defineProperty(navigator,'canShare',{value:()=>false})
     Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{window.copied=true}}})
     Object.defineProperty(navigator,'share',{value:async data=>{
       window.shared=data
@@ -82,13 +114,14 @@ try{
   })
   await cancelled.reload()
   await cancelled.click('#menuButton')
-  assert.equal(await cancelled.innerText('#share'),'Share Kitty')
+  assert.equal(await cancelled.innerText('#share'),'Share KittyKit')
   await cancelled.click('#share')
-  assert.deepEqual(await cancelled.evaluate(()=>window.shared),{title:'KittyKit',url:'https://kittykit.app/'})
+  await cancelled.waitForFunction(()=>window.shared)
+  assert.deepEqual(await cancelled.evaluate(()=>window.shared),invite)
   assert.equal(await cancelled.evaluate(()=>window.copied),undefined)
-  assert.equal(await cancelled.locator('dialog[open]:not(#siteMenu)').count(),0)
+  assert.equal(await cancelled.locator('dialog[open]').count(),0)
   await cancelled.close()
-  console.log('Passed native sharing cancellation, clean app URL and copy fallback.')
+  console.log('Passed native GIF invitation, clean link, cancellation, copy and GIF download.')
 
   const ios=await open(devices['iPhone 13'],{},preview)
   assert.equal(await ios.innerText('#install'),'Set Up on iPhone')
