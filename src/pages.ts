@@ -67,6 +67,11 @@ function about(){
     <p>We built KittyKit so you can get back to that moment as easily as you can share it.</p>
     <h2>From a link to your next project</h2>
     <p>Share a post with KittyKit or paste a link. Kitty checks the available sources for a copy you can preview. Pick a format and save it when you’re ready. You can also open a file with + and convert it right in your browser.</p>
+    <details class="setupGuide">
+      <summary>Share to KittyKit from your phone</summary>
+      <p><strong>iPhone or iPad</strong> · On the home page, tap Set Up, then Get Shortcut. Open the file and tap Add Shortcut. In your app, tap Share → Send to KittyKit.</p>
+      <p><strong>Android</strong> · In Chrome, tap Install on Android. If you see Add to Home screen, choose Install. Open KittyKit once, then tap Share → KittyKit in your app.</p>
+    </details>
     <h2>Keep the creator in the picture</h2>
     <p>Save your own work and anything you have permission to download. When someone else’s work inspires you, keep their name and the original link with it. Before you use it in a project, check the license or ask the creator.</p>
     <div class="makers"><h2>Meet the makers</h2>
@@ -79,6 +84,8 @@ function privacy(){
   return `<span class="kicker">Privacy</span><h1>Where your <em>link goes.</em></h1>
     <p>When you paste or share a link, KittyKit starts checking it right away. Use a public link you’re comfortable sharing with other services.</p>
     <div class="paper">
+    <h2>When you share a file</h2>
+    <p>Share opens your device’s picker with the selected file and the caption “Fetched with KittyKit.app”. You choose where it goes. Apps may drop the caption. If you turn on automatic sharing for pasted videos, this browser remembers the switch. KittyKit never picks a recipient.</p>
     <h2>How links are handled</h2>
     <p>For a social post, your browser can send the public address or post ID to several sources at once. If they can’t find the file, a backup may get it too. Your browser may also ask YouTube for a thumbnail using the video ID, or RapidCDN for an Instagram cover. Each service you reach can see your IP address and request details. It may log them or keep temporary copies under its own rules. For example, ${out('WebDownloader',services.WebDownloader)} describes operational records and file cleanup. ${out('ClipDrop',services.ClipDrop)} says it may cache results in memory for up to ten minutes. ${out('Domainee','domainee.dev/privacy')} collects request metadata.</p>
     <p>For a direct link, your browser asks the site for the file. It may also contact a media host named on that page. Google Drive and Dropbox sharing keys go to the storage provider. Keep private links and passwords out of KittyKit.</p>

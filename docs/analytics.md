@@ -52,6 +52,8 @@ The notice and **Privacy** share one preference. Revoking removes the frame, dis
 
 ## Event reference
 
+File sharing reports `share_mode` (manual or auto), output format and the browser result. A native result records the handoff only. It cannot confirm delivery. The auto-share switch reports on or off. No recipient or caption enters these events.
+
 `screen_name` identifies home, download, about, privacy, analytics or terms. `cover_preview` means a thumbnail appeared. `frame_preview` means an actual video frame was decoded. Both include the elapsed time band from submission. Neither increments Links Eaten. `preview_open` means the result was opened. `directory_open` counts expanded source groups. The + button records `file_tap` and a choice records `file_chosen`. A file received from the share sheet uses `shared_file`. Some setup events are specific to classic builds.
 
 | Interaction | Explicit events |
@@ -65,6 +67,6 @@ The notice and **Privacy** share one preference. Revoking removes the frame, dis
 | Export | `format_open`, `format_select`, `export_ready`, `export_error`, `export_cancel`, `save_tap` |
 | Playback | `player_play`, `player_pause`, `player_finish`, `player_seek`, `player_mute`, `player_unmute`, `player_progress`, `player_fullscreen`, `player_exit_fullscreen`, `player_error` |
 | Documents | `reader_expand`, `reader_collapse`, `reader_page`, `reader_zoom`, `archive_search` |
-| App sharing and shortcuts | `share_tap`, `share_result`, `shortcut_tap`, `shortcut_prompt`, `shortcut_result`, `shortcut_instructions`, `shortcut_download`, `app_installed` |
+| App sharing and shortcuts | `share_tap`, `share_result`, `file_share_tap`, `file_share_result`, `auto_share_change`, `shortcut_tap`, `shortcut_prompt`, `shortcut_result`, `shortcut_instructions`, `shortcut_download`, `app_installed` |
 | Navigation and kitty | `footer_open`, `dialog_close`, `cat_pet`, `cat_high_five`, `cat_chase` |
 | Link total | `counter_view`, `counter_tap`, `counter_recorded`, `counter_error` |

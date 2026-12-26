@@ -61,6 +61,7 @@ export function setupShortcut(){
   const localFile=location.protocol==='file:'
   const apple=ios && !localFile
   const phone=android && !localFile
+  const ipad=/iPad/i.test(ua) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)
   const mac=/Mac/i.test(platform) || /Macintosh/.test(ua)
   const safari=mac && /Version\/(1[7-9]|[2-9]\d)\..*Safari\//.test(ua) && !/Chrome|Edg|OPR/.test(ua)
   const appleSetup=apple?setupAppleSharing():null
@@ -84,9 +85,10 @@ export function setupShortcut(){
   function refresh(){
     button.hidden=!apple && (installed || standalone.matches || !!nav.standalone)
     const mode=apple || phone?'shortcut':'bookmark'
-    label.textContent=mode==='shortcut'?'Add Shortcut':'Bookmark'
+    label.textContent=apple?(ipad?'Set Up on iPad':'Set Up on iPhone'):phone?'Install on Android':'Bookmark'
     icon.innerHTML=mode==='bookmark'?'<path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4Z"/>':plus
     button.dataset.mode=mode
+    if(phone)native.textContent='Install on Android'
     button.draggable=mode==='bookmark'
     button.title=button.draggable?'Drag to your bookmarks toolbar or click for the keyboard shortcut':''
     native.hidden=!nativeReady() || button.hidden
@@ -102,7 +104,7 @@ export function setupShortcut(){
   }
   function showSetup(retry=false){
     if(apple){
-      help('Share to KittyKit','Add KittyKit to your Share menu.')
+      help('Send to KittyKit','Add KittyKit to your Share menu.')
       void appleSetup?.()
     }else if(phone){
       help('Share to KittyKit',retry?'Choose Install. Allow a scan if asked.'

@@ -5,6 +5,7 @@ import {inspect,type Listing} from './inspect'
 import {fileType, kindOf,sizeLabel} from './files'
 import {clearInfo, refreshInfo, setInfo, sourceInfo} from './info'
 import {details, documentPreview} from './documents'
+import {prepareShare,clearShare,sharePastedVideo} from './share-file'
 import {offerZip} from './file-zip'
 import {compressMedia} from './compress-media'
 import {Menu} from './menu'
@@ -56,6 +57,7 @@ let exportURL = ''
 function stopExport() {
   if (!making.hidden) track('export_cancel',{action_result:panel.hidden?'closed':'superseded'})
   clearStarted()
+  clearShare()
   making.hidden = true
   clearInfo()
   job.abort()
@@ -100,6 +102,7 @@ function ready(href: string, fileName: string, blob: Blob) {
   download.removeAttribute('aria-disabled')
   download.download = fileName
   download.href = href
+  prepareShare(blob,download)
   status.textContent = ''
 }
 // Only the view name enters history. The private file and source URL stay out of it.
@@ -318,7 +321,7 @@ function sourceOffer(post:Post,find:()=>void){
 }
 
 // Only metadata is requested until the person chooses an action.
-export async function openLink(link:string,chase?:()=>void|(()=>void)){
+export async function openLink(link:string,chase?:()=>void|(()=>void),pasted=false){
   const url=new URL(link)
   if (!['https:','http:'].includes(url.protocol) || url.username || url.password) {
     throw Error('Share a public link without login details.')
@@ -330,7 +333,9 @@ export async function openLink(link:string,chase?:()=>void|(()=>void)){
   if (adFreeEdition || (!post && handlesLink(url))) {
     reset()
     openPanel()
-    return showCheckedLink(url,media,job.signal)
+    const result=await showCheckedLink(url,media,job.signal)
+    if(pasted && result)sharePastedVideo(result)
+    return
   }
   const publisher=post?.platform || url.hostname.replace(/^www\./,'')
   reset()

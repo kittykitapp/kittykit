@@ -1,4 +1,5 @@
 import {elapsed, failureReason, track} from './analytics'
+import {prepareShare} from './share-file'
 import {sizeLabel} from './files'
 import {discard, storageMessage, storeStream} from './scratch'
 
@@ -107,6 +108,7 @@ export function offerZip(file:File,view:AbortSignal){
       const focused=document.activeElement===compress
       compress.hidden=true
       save.hidden=false
+      prepareShare(result,save)
       if(focused)save.focus({preventScroll:true})
       const pct=100*(1-result.size/file.size)
       status.textContent='ZIP · '+sizeLabel(result.size)+' · '+(pct<1?'<1':Math.min(99.9,Math.round(pct*10)/10))+'% smaller'

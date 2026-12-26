@@ -44,7 +44,7 @@ const events = new Set([
   'format_open','format_select','export_ready','export_error','export_cancel','save_tap',
   'player_play','player_pause','player_finish','player_seek','player_mute','player_unmute','player_error',
   'player_fullscreen','player_exit_fullscreen','player_progress','reader_expand','reader_collapse',
-  'reader_page','reader_zoom','reader_source','reader_preview','archive_search','share_tap','share_result','shortcut_tap','shortcut_prompt',
+  'reader_page','reader_zoom','reader_source','reader_preview','archive_search','share_tap','share_result','file_share_tap','file_share_result','auto_share_change','shortcut_tap','shortcut_prompt',
   'shortcut_result','shortcut_instructions','app_installed',
   'footer_open','dialog_close','cat_pet','cat_high_five','cat_chase','counter_view','counter_recorded',
   'shortcut_download','source_attempt','source_result','source_retry','transfer_result','backup_started','audio_retry',
@@ -60,11 +60,13 @@ const allowed = {
   audio_mode:['embedded','separate','silent'],
   file_kind:['video','audio','image','pdf','zip','text','file'],
   file_size_band:['under_1mb','1_10mb','10_50mb','50_100mb','100_256mb','over_256mb'],
+  share_mode:['auto','manual'],
+  auto_share:['on','off'],
   output_format:['original','zip','compress','pdf','print','mp4','m4a','mp3','png','jpeg','webp','srt','txt','vtt'],
   quality_band:['small','sd','hd','full_hd','ultra_hd'],
   orientation:['portrait','landscape','square'],
   action_result:['success','cancel','failed','denied','copied','manual','native','superseded','closed','offline'],
-  section:['about','privacy','terms','shortcut','share','choices','notice','counter','domains','files','analytics','stamps'],
+  section:['about','privacy','terms','shortcut','share','file_share','choices','notice','counter','domains','files','analytics','stamps'],
   reason:['empty','invalid','access','network','timeout','size','unsupported','rate_limit','other'],
   direction:['next','previous','jump','in','out'],
   count_band:['zero','one','few','many'],
@@ -200,7 +202,7 @@ function watchUI(){
       if(section)track('footer_open',{section})
     }
   },true)
-  const sections:Record<string,string>={shortcut:'shortcut',shareBox:'share',choices:'choices',privacy:'privacy'}
+  const sections:Record<string,string>={shortcut:'shortcut',shareBox:'share',fileShareHelp:'file_share',choices:'choices',privacy:'privacy'}
   document.querySelectorAll('dialog').forEach(el=>el.addEventListener('close',()=>track('dialog_close',{section:sections[el.id]||'notice'})))
   document.querySelector('form input')?.addEventListener('focus',()=>track('link_focus'))
   document.querySelector('form input')?.addEventListener('paste',()=>track('link_paste'))

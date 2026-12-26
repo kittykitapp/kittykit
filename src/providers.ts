@@ -261,7 +261,7 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
         countLink(providerFor(url))
         void recordDomain(url)
       }
-      return
+      return file
     }
     const file=drive?await verifyFile(await readDrive(drive,current,report),current,report)
       :post?await fetchPost(post,current,report)

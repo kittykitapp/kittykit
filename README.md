@@ -61,8 +61,10 @@ For production use `KITTYKIT_SHORTCUT_HOST=kittykit.app npm run build` after sig
 
 Use `/?setup=auto` for one setup link across devices. Incoming shares take precedence. On desktop, **Bookmark** shows the keyboard shortcut and a draggable link. It also offers the install prompt when available or **Add to Dock** instructions on recent macOS Safari. **Share Kitty** sends friends to the KittyKit homepage.
 
-- **Android** — Tap **Add Shortcut** in Chrome to install, then launch once online. Compatible apps can use the [PWA share target](https://developer.chrome.com/docs/capabilities/web-apis/web-share-target).
-- **iPhone and iPad** — Open **Add Shortcut → Get Shortcut** in Safari. Open the downloaded file in Files, tap **Add Shortcut** (choose **Replace** for an older version), then use **Share → Send to KittyKit**.
+- **Android** — Tap **Install on Android** in Chrome to install, then launch once online. Compatible apps can use the [PWA share target](https://developer.chrome.com/docs/capabilities/web-apis/web-share-target).
+- **iPhone and iPad** — Choose **Set Up on iPhone** or **Set Up on iPad**, then **Get Shortcut** in Safari. Open the downloaded file in Files, tap **Add Shortcut** (choose **Replace** for an older version), then use **Share → Send to KittyKit**.
+
+On a preview, **Share** passes the selected file and “Fetched with KittyKit.app” to the device’s share sheet. Recipients can ignore caption text. Without file sharing, the user can save and copy the caption. **Open Share for pasted videos** is opt-in on devices with file sharing. It only applies to verified videos pasted into the link box. A fresh tap may be necessary after a slow transfer.
 
 To provide the optional download, run `node scripts/shortcut.mjs https://your-site.example` on macOS with your actual HTTPS origin. Apple receives the workflow and site address for signing. Build with `KITTYKIT_SHORTCUT_HOST=your-site.example npm run build` to package the signed file and Pages headers. The default preview build picks up a signed workflow for `merged.kittykit-direct-trial.pages.dev` if present. Signed workflows stay out of Git. Hosts without a signed workflow offer paste instead. Sign again and replace the installed Shortcut if the hostname changes.
 

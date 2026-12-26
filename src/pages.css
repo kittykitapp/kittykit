@@ -101,3 +101,6 @@ html:has(.storyPage:not([hidden])){scroll-padding-top:84px}
 @media(prefers-reduced-motion:no-preference){
   .study.plain>header::before,.storyHead::before{transition:opacity .14s ease}
 }
+.setupGuide{margin-top:18px}
+.setupGuide summary{cursor:pointer;color:#ffaad9;font-weight:600;padding:9px 0}
+.setupGuide p{padding-top:6px}

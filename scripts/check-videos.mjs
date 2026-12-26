@@ -1,4 +1,5 @@
 // The shipping build, with fixture publishers and a recording-only Firebase SDK.
+import {checkSharing} from './check-sharing.mjs'
 import {checkPreviews} from './check-previews.mjs'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
@@ -179,6 +180,9 @@ try{
   await direct.page.goto(origin+'/#url='+encodeURIComponent('https://video.example.com/clip.mp4'))
   await direct.page.waitForSelector('#download[href]')
   await direct.page.waitForFunction(()=>document.querySelector('#kittykit-analytics')?.contentWindow.events?.some(([name])=>name==='link_ready'))
+  await direct.page.evaluate(()=>Object.defineProperty(navigator,'canShare',{value:()=>true}))
+  await direct.page.click('#shareFile')
+  await direct.page.waitForFunction(()=>document.querySelector('#kittykit-analytics').contentWindow.events.some(([name])=>name==='file_share_result'))
   const directEvents=await direct.page.evaluate(()=>document.querySelector('#kittykit-analytics').contentWindow.events)
   for(const event of ['source_attempt','source_result','link_ready']){
     const metrics=directEvents.filter(([name])=>name===event)
@@ -187,6 +191,9 @@ try{
     assert.equal(metrics[0][1].route_type,'direct')
   }
   assert(!JSON.stringify(directEvents).includes('video.example.com'))
+  assert(directEvents.some(([name,data])=>name==='file_share_result' && data.share_mode==='manual' && data.action_result==='native'))
+  assert(!directEvents.some(([name])=>name==='save_tap'))
+  assert(!JSON.stringify(directEvents).includes('Fetched with'))
   await direct.page.close()
   const privatePreview=await fixture(browser,'en-US','gpc')
   await checkPreviews(privatePreview,origin,mp4)
@@ -416,5 +423,6 @@ for(const engine of [chromium,firefox,webkit]){
     assert.deepEqual(errors,[])
     console.log('Passed shared video preview in '+engine.name())
     await checkPostShares(engine,b)
+    await checkSharing(engine,b,mp4)
   }finally{await b.close()}
 }

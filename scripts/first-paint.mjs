@@ -22,6 +22,11 @@ export async function firstPaint(root,html){
     .replaceAll('art/peek.png','art/peek.webp')
     .replace('<img class="fur"',`<img class="fur" fetchpriority="high" onload="document.getElementById('kitten')?.remove()"`)
     .replace('<img src="art/icon-192.png"', '<img loading="lazy" src="art/icon-192.png"')
+  // The mark and wordmark stay visible even on the first slow frame.
+  for(const name of ['mark.svg','wordmark.svg']){
+    const image=await readFile(art+name,'base64')
+    html=html.replace('src="art/'+name+'"','src="data:image/svg+xml;base64,'+image+'"')
+  }
   for(const name of ['tokens.css','kit.css','app.css']){
     const css=(await readFile(root+name,'utf8')).replaceAll('art/pounce.png','art/pounce.webp')
     const tag='<link rel="stylesheet" href="./'+name+'">'

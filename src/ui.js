@@ -392,11 +392,12 @@ form.onsubmit=async e=>{
   if(!/^https?:\/\/[^/\s]/i.test(value)||/[\s\\]/.test(value)||(!url.hostname.includes('.') && !url.hostname.includes(':') && url.hostname!=='localhost')){
     return warn('Is that the whole link? Try copying it again.')
   }
+  const pasted=field.dataset.entry==='paste'
   delete field.dataset.entry
   return openLink(value,()=>{
     if(videoEdition || reduced.matches || innerHeight<560)return
     return fly()
-  })
+  },pasted)
 }
 
 if(!videoEdition)$('#closePrivacy').onclick=()=>$('#privacy').close()

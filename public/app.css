@@ -705,3 +705,71 @@ body:has(.cinema.wide){overflow:hidden}
 .source-offer #saveAsset{width:auto;padding-inline:26px}
 #sourceCredit{margin:3px auto 10px;color:#e8def2;text-align:center;font:500 13px/1.4 var(--ui)}
 #sourceCredit:empty{display:none}
+
+/* Home shares KittyKit. The result shares just the selected file. */
+.study:has(#local:not([hidden])) #share{display:none}
+#autoShare{
+ position:absolute;left:50%;translate:-50% 0;margin-top:10px;min-height:44px;
+ display:flex;align-items:center;gap:9px;white-space:nowrap;font:600 13px var(--ui);
+ color:#372740;touch-action:manipulation
+}
+#feedback:not(:empty)~#autoShare{display:none}
+#autoShare span{
+ display:flex;align-items:center;background:#554561;width:34px;height:21px;
+ border-radius:20px;padding:3px;box-shadow:inset 0 2px 3px #18112444
+}
+#autoShare span:before{content:'';width:15px;height:15px;border-radius:50%;background:#fff8fc;box-shadow:0 1px 2px #21132866}
+#autoShare[aria-checked=true] span{background:var(--lime);outline:1px solid #45314f}
+#autoShare[aria-checked=true] span:before{translate:13px;background:#302335}
+#autoShare:focus-visible{outline:2px solid #892b6a;outline-offset:3px;border-radius:9px}
+#fileActions{display:flex;align-items:center;gap:11px;grid-column:1/-1}
+#fileActions:not(:has(#download[href])){display:none}
+#shareFile{
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 16px;
+ white-space:nowrap;min-height:46px;font:700 15px var(--ui);
+ color:#271529;background:#ff70c6;border-radius:14px;transform:translateY(-2px);
+ box-shadow:inset 0 2px #ffb8e2,0 4px #a32e78,0 7px 10px #09061055;
+ touch-action:manipulation
+}
+#shareFile:disabled{opacity:.72}
+#shareFile:focus-visible,#shareFile.needsTap{outline:2px solid white;outline-offset:3px}
+#shareFile:active{transform:translateY(1px);box-shadow:inset 0 2px #ffb8e2,0 1px #a32e78}
+@media(prefers-reduced-motion:no-preference){
+ #shareFile,#autoShare span:before{transition:transform .15s,translate .15s,box-shadow .15s}
+}
+@media(hover:hover){
+ #shareFile:hover{color:#251228;filter:brightness(1.06)}
+ #shareFile:hover svg{translate:0 -2px}
+}
+#fileShareHelp #closeShareHelp{position:absolute;top:13px;right:10px;margin:0;min-width:44px;padding:0;color:#ffe3f3;background:none;box-shadow:none;font-size:24px}
+#fileShareHelp input{color:#ffaad9;font-weight:600;text-align:center}
+#saveCaption{width:100%}
+@container (max-width:620px){
+ #saves:has(#download[href]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px}
+ #saves #format{width:100%}
+ #saves #download{flex:1.35;min-width:0;width:auto;padding:0 3px;gap:5px}
+ #saves #download span{min-width:0}
+ #shareFile{flex:1;padding:0 4px}
+}
+@container (max-width:325px){
+ #shareFile{font-size:13px;gap:5px}
+ #fileActions{gap:8px}
+ #fileActions svg{width:17px}
+ #saves:has(#download[href]){gap:11px 6px}
+}
+@media(max-height:420px){
+ #local:has(.document.expanded) #saves #fileActions{flex:auto}
+ #local:has(.document.expanded) #shareFile{min-height:40px;min-width:42px;padding:0 8px}
+ #local:has(.document.expanded) #shareFile span{display:none}
+}
+@media(max-width:425px){
+ header:has(#install[data-mode=shortcut]) h1{width:clamp(86px,100vw - 284px,119px)}
+ header:has(#install[data-mode=shortcut]) .social{gap:8px}
+}
+@media(max-width:380px){
+ .social:has(#install[data-mode=shortcut]) #share{font-size:11px;gap:4px}
+ .social #install[data-mode=shortcut]{padding-inline:9px;font-size:11px}
+}
+@media(max-width:353px){
+ .social:has(#install[data-mode=shortcut]) #share svg{display:none}
+}

@@ -40,11 +40,24 @@ try{
   await p.addInitScript(()=>{
     Object.defineProperty(navigator,'globalPrivacyControl',{value:true})
     Object.defineProperty(navigator,'storage',{value:undefined})
+    Object.defineProperty(navigator,'canShare',{value:({files})=>!!files?.length})
+    Object.defineProperty(navigator,'share',{value:async data=>{window.handoff=data}})
   })
   await p.route('https://**/*',route=>{
     errors.push('Unexpected remote request to '+new URL(route.request().url()).hostname)
     return route.abort()
   })
+  async function checkExportShare(type){
+    await p.click('#shareFile')
+    const selection=await p.evaluate(async()=>{
+      const {files:[file],text}=window.handoff
+      const link=document.querySelector('#download')
+      const saved=new Uint8Array(await (await fetch(link.href)).arrayBuffer())
+      const sent=new Uint8Array(await file.arrayBuffer())
+      return [file.name===link.download,file.type,text,saved.length===sent.length && saved.every((v,i)=>v===sent[i])]
+    })
+    assert.deepEqual(selection,[true,type,'Fetched with KittyKit.app',true])
+  }
   await p.goto(origin)
   await p.setInputFiles('#picker',{name:'short.mp4',mimeType:'video/mp4',buffer:movie})
   await p.waitForSelector('.cinema.tall')
@@ -83,6 +96,7 @@ try{
     await new Promise((ok,fail)=>{v.onloadeddata=ok;v.onerror=fail})
     return {width:v.videoWidth,duration:v.duration}
   })
+  await checkExportShare('video/mp4')
   assert(video.width<=190 && Math.abs(video.duration-11)<.25)
   await p.click('#done')
   assert.equal(await p.locator('#captionPanel,.soundViz,.grooving').count(),0)
@@ -102,8 +116,9 @@ try{
   await p.click('#format')
   await p.getByRole('option',{name:'Compress'}).click()
   await p.waitForSelector('#download[download$="-compressed.mp3"]')
+  await checkExportShare('audio/mpeg')
   assert.match(await p.innerText('#converting'),/^MP3 .*% smaller/)
   await p.click('#done')
   assert.deepEqual(errors,[])
-  console.log('Passed responsive playback, subtitle downloads, compression, transcript opt-in and cleanup.')
+  console.log('Passed responsive playback, subtitle downloads, compressed MP4 and MP3 share bytes, transcript opt-in and cleanup.')
 }finally{await browser.close();server.close()}

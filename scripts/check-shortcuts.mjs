@@ -89,7 +89,7 @@ try{
   console.log('Passed native sharing cancellation, clean app URL and copy fallback.')
 
   const ios=await open(devices['iPhone 13'],{},preview)
-  assert.equal(await ios.innerText('#install'),'Add Shortcut')
+  assert.equal(await ios.innerText('#install'),'Set Up on iPhone')
   await ios.click('#install')
   await ios.waitForSelector('#signedShortcut a[href]')
   assert.equal(await ios.locator('#shortcut details').count(),0)
@@ -126,6 +126,7 @@ try{
   assert.equal(ios.url(),preview+'/')
   const ipad=await open(devices['Desktop Safari'],{platform:'MacIntel',touches:5,standalone:true},local+'/?setup=auto')
   await ipad.waitForSelector('#shortcut[open]')
+  assert.equal(await ipad.innerText('#install'),'Set Up on iPad')
   assert.match(await ipad.innerText('#setupMessage'),/Paste a link/)
   assert(await ipad.isHidden('#signedShortcut'))
   await ipad.close()
@@ -133,6 +134,7 @@ try{
   console.log('Passed iOS shortcut download, unsigned iPad fallback, raw and encoded signed links, and mixed captions.')
 
   const android=await open(devices['Pixel 7'])
+  assert.equal(await android.innerText('#install'),'Install on Android')
   // Keep both gesture and three-button areas free of controls.
   const inspector=await android.context().newCDPSession(android)
   for(const bottom of [24,48,0]){
