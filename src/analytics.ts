@@ -1,5 +1,6 @@
 import {analyticsChoice} from './analytics-choice'
 import {kindOf} from './files'
+import {formats} from './input-format'
 import {videoEdition,singleFile} from './build'
 import {socialPost} from './social'
 import {driveFile,dropboxFile} from './drive'
@@ -37,7 +38,7 @@ const acquisition=trafficSource()
 const key = 'kittykit.analytics.v1'
 const events = new Set([
   'page_view','app_online','app_offline','link_focus','link_paste','link_submit','link_ready','open_error',
-  'file_tap','file_chosen','share_received','open_cancel','source_select','source_prompt','source_cancel',
+  'file_tap','local_open','file_chosen','share_received','open_cancel','source_select','source_prompt','source_cancel',
   'metadata_ready','preview_tap','preview_open','preview_close','preview_unavailable','another_link','details_open','details_close',
   'format_open','format_select','export_ready','export_error','export_cancel','save_tap',
   'player_play','player_pause','player_finish','player_seek','player_mute','player_unmute','player_error',
@@ -54,7 +55,7 @@ const allowed = {
   resolver:resolvers,
   route_type:['primary','backup','direct'],
   stamp_id:Object.keys(stamps),
-  period:['7d','30d'],
+  input_format:formats,
   audio_mode:['embedded','separate','silent'],
   file_kind:['video','audio','image','pdf','zip','text','file'],
   file_size_band:['under_1mb','1_10mb','10_50mb','50_100mb','100_256mb','over_256mb'],
@@ -62,7 +63,7 @@ const allowed = {
   quality_band:['small','sd','hd','full_hd','ultra_hd'],
   orientation:['portrait','landscape','square'],
   action_result:['success','cancel','failed','denied','copied','manual','native','superseded','closed','offline'],
-  section:['about','privacy','terms','shortcut','share','choices','notice','counter','activity','stamps','traffic','stats'],
+  section:['about','privacy','terms','shortcut','share','choices','notice','counter','domains','files','analytics','stamps'],
   reason:['empty','invalid','access','network','timeout','size','unsupported','rate_limit','other'],
   direction:['next','previous','jump','in','out'],
   count_band:['zero','one','few','many'],
@@ -72,6 +73,7 @@ const allowed = {
 type Fields = Partial<Record<keyof typeof allowed,string>> & {link_total?:number, progress_pct?:number}
 type Payload = {event:string,params:Record<string,string|number>}
 let frame:HTMLIFrameElement|undefined
+export const analyticsEnabled=()=>!!frame
 let ready=false
 let queue:Payload[]=[]
 let context:Fields={}
@@ -165,7 +167,7 @@ export function track(name:string,fields:Fields={}) {
 
 function screenName(){
   const page=document.body.dataset.page
-  if(page==='privacy' || page==='terms' || page==='about')return page
+  if(page==='privacy' || page==='terms' || page==='about' || page==='analytics')return page
   return document.getElementById('local')!.hidden?'home':'download'
 }
 
@@ -198,7 +200,7 @@ function watchUI(){
       if(section)track('footer_open',{section})
     }
   },true)
-  const sections:Record<string,string>={kittyStats:'stats',shortcut:'shortcut',shareBox:'share',choices:'choices',privacy:'privacy'}
+  const sections:Record<string,string>={shortcut:'shortcut',shareBox:'share',choices:'choices',privacy:'privacy'}
   document.querySelectorAll('dialog').forEach(el=>el.addEventListener('close',()=>track('dialog_close',{section:sections[el.id]||'notice'})))
   document.querySelector('form input')?.addEventListener('focus',()=>track('link_focus'))
   document.querySelector('form input')?.addEventListener('paste',()=>track('link_paste'))
@@ -228,7 +230,7 @@ export function setupAnalytics(){
     frame.hidden=true
     frame.referrerPolicy='no-referrer'
     frame.title='Optional analytics'
-    frame.src='./analytics.html#'+id
+    frame.src='./measure.html#'+id
     document.body.append(frame)
     toggle.setAttribute('aria-pressed','true')
     toggle.textContent='Turn off analytics'

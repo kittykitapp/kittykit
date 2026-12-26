@@ -4,7 +4,7 @@ Tap **+** to open a file on your device, or paste or share **one public link**. 
 
 - For video, KittyKit tries to show a still from the same transfer. MP3 needs an audio track. **Smaller MP4** reduces the short edge to about 70% of its size, up to 720 pixels, and keeps the original if it is smaller.
 - Direct file links support common images and audio, paged PDFs, searchable ZIP listings, plain text, Markdown, CSV and JSON. Office Open XML files can be saved and opened in another app. Some public Reddit, LinkedIn and Bluesky photo posts also work through FFX.
-- The hosted site has separate `/about`, `/privacy` and `/terms` routes. The standalone file uses fragment navigation. **File Info** names the service that supplied a file.
+- The hosted site has separate `/about`, `/privacy`, `/terms` and `/analytics` routes. The standalone file uses fragment navigation. **File Info** names the service that supplied a file.
 
 See the [source review](docs/source-review.md) for policy links, known coverage gaps and operational limits.
 
@@ -19,7 +19,7 @@ Use Node 22.13+ and run `npm ci` once.
 | `npm run build` | Static app in `dist/`. Run `npm start` to preview it at [localhost](http://localhost:8790/). |
 | `npm run videos` | Both `output/KittyKit-Video.html` and `output/video-pwa/` |
 
-Open **Stats** or tap the paw counter to see activity and six **Kitty Stamps**. With no recent activity, **Try a sample** opens a Wikimedia Commons video. The [source guide](docs/providers.md) explains how each lookup and download works. Paste starts the lookup immediately. Press Enter after typing. A link can also arrive in a URL-encoded `#url=` or `#text=` fragment. For sharing to an installed app, serve the static folder over HTTPS. The share target accepts a file or a link in the text, title or URL fields. A local HTML file cannot register as a share target.
+Open **Analytics** on KittyKit to see which domains and local file formats people open worldwide. Each successful link adds one to the paw counter on this device. Tap the paw to see your **Kitty Stamps**. The player animates Kitty and the waveform from the sound of the file on your device. The [source guide](docs/providers.md) explains how each lookup and download works. Paste starts the lookup immediately. Press Enter after typing. A link can also arrive in a URL-encoded `#url=` or `#text=` fragment. For sharing to an installed app, serve the static folder over HTTPS. The share target accepts a file or a link in the text, title or URL fields. A local HTML file cannot register as a share target.
 
 KittyKit needs internet access to retrieve a link. Matching sources receive the cleaned public post link or ID. The browser accepts the first valid offer, cancels remaining lookups and requests one file at a time. If playback verification stalls, KittyKit checks the same file again locally. After a failed transfer it tries another available source. After 12 seconds without a progress update, most sources offer **Retry now**. During WebDownloader transfers KittyKit waits for the current job and retries a refused start at most once. On Instagram, TikTok, LinkedIn, X, PeerTube.fr, Bluesky, Mastodon.social, Twitch clips and Wikimedia Commons, backups join if the primary lookups take eight seconds or fail. Some backups are alternative endpoints on the same service. Redirect Check or Domainee can expand a supported short link. A generic lnkd.in code must lead to a LinkedIn post and a pin.it code must lead to a Pinterest Pin before a video lookup. Dropbox file shares go directly to Dropbox. Google Drive links are tried only with Google and remain unverified. Other websites can work directly when the publisher allows browser access.
 
@@ -44,7 +44,7 @@ To provide the optional download, run `node scripts/shortcut.mjs https://your-si
 
 ## Browser tests
 
-After installing the Playwright browsers, run `npm run test:videos` for the default build. This checks a failed transfer followed by a working alternate source, MP4 bytes and MP3 conversion, stats, stamps, the cookie notice, event redaction, and document readers, delayed transfers, public pages and incoming video links in Chromium, Firefox and WebKit. The tests use a generated clip and intercept external requests.
+After installing the Playwright browsers, run `npm run test:videos` for the default build. This checks a failed transfer followed by a working alternate source, MP4 bytes and MP3 conversion, global rankings, stamps, the cookie notice, event redaction, and document readers, delayed transfers, public pages and incoming video links in Chromium, Firefox and WebKit. The tests use a generated clip and intercept external requests.
 
 Run `npm run test:large` to check the file picker, playback, original download, conversion, a transfer without a known length and cleanup in mobile layouts. The test uses a two-second silent MP4 padded to 300 MiB, so it exercises storage and byte counts without simulating the cost of a long transcode. Chromium also exercises the offline app, an MP3 export above 256 MiB using generated silence, and the file share target.
 

@@ -66,8 +66,7 @@ export async function checkPreviews({page:p,errors},origin,movie){
   assert.match(await p.innerText('article h1'),/Keep it/)
   await p.click('#closePrivacy')
   await p.click('#stats')
-  await p.click('[data-panel=traffic]')
-  assert.match(await p.innerText('.statsContent'),/43[\s\S]+Canada/)
+  assert.match(await p.innerText('.statsContent'),/20 active visitors[\s\S]+Canada/)
   await p.keyboard.press('Escape')
   await p.click('footer [data-page=about]')
   await p.click('.storyPage nav [data-page=terms]')
@@ -98,7 +97,7 @@ export async function checkPreviews({page:p,errors},origin,movie){
     await p.click('#done')
   }
   for(const [file,selector] of [
-    ['art.png','img'],['sound.wav','audio'],['archive.zip','.document[data-entries="51"]'],
+    ['art.png','img'],['sound.wav','.audioDeck .playback'],['archive.zip','.document[data-entries="51"]'],
     ['story.pdf','canvas[aria-label]'],['text.txt','pre'],['slides.pptx','.details'],
   ]){
     await open(file)

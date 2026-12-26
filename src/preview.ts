@@ -15,6 +15,7 @@ import {earned, elapsed, failureReason, finish, formatFields, mediaContext, page
 import {publicPost,type Post} from './links'
 import {inBrowser,sites} from './routes'
 import {countLink} from './counter'
+import {recordLocal} from './leaderboard'
 import {presentPair, clearPair} from './pair'
 import {postPreview} from './post-preview'
 import {limit} from './source'
@@ -438,6 +439,7 @@ export async function openLink(link:string,chase?:()=>void|(()=>void)){
 export function openLocalFile(file: File) {
   showFile(file)
   if(videoEdition){
+    recordLocal(file)
     openedLocally=true
     sourceInfo('This device')
     document.querySelector('#done span')!.textContent='Open Another'
@@ -483,7 +485,7 @@ function showMedia(file: File, source: string, type: string, original: string, p
     }
   } else {
     player.controls = true
-    if (player instanceof HTMLAudioElement) {
+    if (!videoEdition && player instanceof HTMLAudioElement) {
       for(const [event,name] of [['play','player_play'],['pause','player_pause'],['ended','player_finish'],['seeked','player_seek']]) {
         player.addEventListener(event,()=>track(name),{signal:viewing.signal})
       }
@@ -584,7 +586,7 @@ function showMedia(file: File, source: string, type: string, original: string, p
     } else status.textContent = 'This browser can’t preview the original. Choose another format.'
   }
   player.addEventListener(player instanceof HTMLImageElement ? 'load' : 'loadedmetadata',refreshInfo)
-  const surface = player instanceof HTMLVideoElement
+  const surface = player instanceof HTMLVideoElement || (videoEdition && player instanceof HTMLAudioElement)
     ? videoPlayer(player,panel.parentElement!,viewing.signal,!videoEdition || hasAudioTrack(file))
     : player
   media.replaceChildren(surface)

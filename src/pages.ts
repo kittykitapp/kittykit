@@ -1,3 +1,4 @@
+import {mountDashboard} from './dashboard'
 import {singleFile} from './build'
 import {pageView,track} from './analytics'
 import routes from './video-routes.json'
@@ -36,7 +37,7 @@ const services:Record<string,string>={
   Wikimedia:policies['Wikimedia Commons'],'Commons REST':policies['Wikimedia Commons'],
 }
 const out=(name:string,path:string)=>`<a href="https://${path}" target="_blank" rel="noopener noreferrer">${name}</a>`
-const pages={about:'About',privacy:'Privacy',terms:'Terms'}
+const pages={about:'About',privacy:'Privacy',terms:'Terms',analytics:'Analytics'}
 type Page=keyof typeof pages
 const names=Object.keys(pages) as Page[]
 const path=(page:Page)=>singleFile?'#/'+page:'./'+page
@@ -86,7 +87,7 @@ function privacy(){
     <h2>What stays on your device</h2>
     <p>When you tap + to open a file, KittyKit reads it on your device. It doesn’t upload it to a source. Shared files can wait in the browser’s local inbox until you open them.</p>
     <p>For links, your browser reads the file to build a preview. It can receive the whole file before you tap Download. Conversions run here, and KittyKit uses temporary browser storage for larger files. Closing the preview clears the working copy. An interrupted session can leave temporary files until the next visit or until you clear site data. Files you save stay wherever you put them.</p>
-    <p>Stats keeps 30 days of activity counts, a running total and your Kitty Stamps in this browser. It doesn’t keep a list of links. Clearing site data removes your local counts, preferences and offline app files.</p>
+    <p>This browser keeps your links eaten count and your progress toward Kitty Stamps. It doesn’t keep a list of links. Clearing site data removes your local counts, preferences and offline app files.</p>
     <div id="cookiePlace"></div>
     ${singleFile?'':`<h2>Hosting</h2><p>${out('Cloudflare','www.cloudflare.com/privacypolicy/')} serves the website and can receive standard request data, including your IP address. KittyKit doesn’t run a server that stores your downloads.</p>`}
     </div>`
@@ -113,7 +114,7 @@ export function setupPages(){
   const app=document.querySelector<HTMLElement>('.study')!
   const tracking=document.getElementById('tracking')!
   const prefs=tracking.querySelector('p')!
-  prefs.innerHTML=`${out('Google Analytics for Firebase','firebase.google.com/support/privacy')} uses cookies and an installation ID to measure visits, referral categories, device and approximate region, link types, sources tried, file size ranges, playback, errors and button taps. A Download tap doesn’t tell us whether you saved the file. We exclude pasted links, filenames and file contents from events. We may publish active user counts, links opened and top countries. Detailed reports stay private. ${out('How Google uses this data','policies.google.com/technologies/partner-sites')}.`
+  prefs.innerHTML=`${out('Google Analytics for Firebase','firebase.google.com/support/privacy')} uses cookies and an installation ID to measure visits, referral categories, device and approximate region, link types, sources tried, file size ranges, playback, errors and button taps. A Download tap doesn’t tell us whether you saved the file. We exclude pasted links, filenames and file contents from events. With analytics on, the global leaderboard counts each link that opens by its main domain, like instagram.com. For files you open from your device it counts the format, like PNG. Anyone can see these rankings. Firebase receives the domain or format and standard connection details. The counters store only totals. Detailed reports stay private. ${out('How Google uses this data','policies.google.com/technologies/partner-sites')}.`
   tracking.insertAdjacentHTML('afterbegin','<h2>Cookies and analytics</h2><p>Analytics is on by default. We switch it off if you ask us to or your browser sends Global Privacy Control or Do Not Track. We remember your choice in this browser. Turning it off stops future events and clears the site’s analytics cookies. It won’t delete past events.</p>')
   const parking=document.createElement('div')
   parking.hidden=true
@@ -140,9 +141,11 @@ export function setupPages(){
   const article=view.querySelector('article')!
   let last:Page|undefined
   let trigger:HTMLElement|undefined
+  let dashboard:AbortController|undefined
   function render(){
     const page=currentPage()
     if(last===page)return
+    dashboard?.abort()
     last=page
     view.hidden=!page
     app.hidden=!!page
@@ -155,7 +158,12 @@ export function setupPages(){
       }
       document.title=pages[page]+' · KittyKit'
       parking.append(tracking)
-      article.innerHTML=({about,privacy,terms})[page]()
+      article.replaceChildren()
+      if(page==='analytics'){
+        dashboard=new AbortController()
+        mountDashboard(article,dashboard.signal)
+      }
+      else article.innerHTML=({about,privacy,terms})[page]()
       if(page==='privacy')article.querySelector('#cookiePlace')!.append(tracking)
       if(page==='about')article.querySelector('.storyCat')!.append(app.querySelector('.fur')!.cloneNode())
       article.focus({preventScroll:true})
@@ -167,7 +175,7 @@ export function setupPages(){
     pageView()
   }
   document.addEventListener('click',event=>{
-    const a=(event.target as Element).closest<HTMLAnchorElement>('a[data-page],a[data-return]')
+    const a=(event.target as Element).closest<HTMLElement>('[data-page]:is(a,button),a[data-return]')
     if(!a || event.defaultPrevented || event.button || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey)return
     event.preventDefault()
     if(a.hasAttribute('data-return')){
@@ -182,11 +190,14 @@ export function setupPages(){
     }else history.replaceState(history.state,'',path(page))
     render()
   })
+  document.addEventListener('keydown',event=>{
+    if(last==='analytics' && event.key==='Escape' && !document.querySelector('dialog[open]'))view.querySelector<HTMLElement>('#closePrivacy')!.click()
+  })
   window.addEventListener('popstate',render)
   window.addEventListener('hashchange',render)
   view.addEventListener('toggle',event=>{
     const item=event.target
-    if(item instanceof HTMLDetailsElement && item.open)track('directory_open',{section:'privacy'})
+    if(currentPage()==='privacy' && item instanceof HTMLDetailsElement && item.open)track('directory_open',{section:'privacy'})
   },true)
   render()
 }

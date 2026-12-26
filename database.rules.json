@@ -1,0 +1,20 @@
+{
+  "rules": {
+    "leaderboard": {
+      "domains": {
+        ".read": "query.orderByValue === true && query.limitToLast != null && query.limitToLast <= 50 && query.startAt === null && query.endAt === null && query.equalTo === null",
+        ".indexOn": ".value",
+        "$key": {
+          ".write": "$key.length <= 253 && $key.matches(/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?_)+([a-z]{2,63}|xn--[a-z0-9-]{1,59})$/) && newData.getPriority() === null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.isNumber() && newData.val() === data.val() + 1 && newData.val() <= 9007199254740991))"
+        }
+      },
+      "files": {
+        ".read": "query.orderByValue === true && query.limitToLast != null && query.limitToLast <= 50 && query.startAt === null && query.endAt === null && query.equalTo === null",
+        ".indexOn": ".value",
+        "$key": {
+          ".write": "$key.matches(/^(jpg|png|webp|gif|avif|heic|heif|tiff|bmp|svg|ico|raw|dng|psd|mp4|mov|webm|mkv|m4v|avi|mpeg|3gp|m2ts|flv|wmv|mp3|m4a|wav|flac|aac|ogg|opus|aiff|wma|pdf|epub|zip|rar|7z|tar|gz|bz2|xz|txt|csv|md|json|xml|html|doc|docx|xls|xlsx|ppt|pptx|odt|ods|odp|rtf|pages|numbers|key|other)$/) && newData.getPriority() === null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.isNumber() && newData.val() === data.val() + 1 && newData.val() <= 9007199254740991))"
+        }
+      }
+    }
+  }
+}

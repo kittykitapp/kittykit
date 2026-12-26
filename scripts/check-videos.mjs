@@ -19,12 +19,13 @@ async function movie(){
   }finally{globalThis.self=before}
 }
 const mp4=await movie()
-const origin='https://kittykit.test'
+const origin='https://fixture.kittykit-direct-trial.pages.dev'
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'content-type'}
 const browser=await chromium.launch()
 async function fixture(browser,locale,privacy=false){
   const page=await browser.newPage({locale,viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'})
-  const calls=[],errors=[]
+  const calls=[],errors=[],counts={domains:{},files:{}}
+  const writes=[]
   page.setDefaultTimeout(9000)
   page.on('pageerror',e=>errors.push(e.message))
   await page.addInitScript(privacy=>{
@@ -38,9 +39,23 @@ async function fixture(browser,locale,privacy=false){
     if(u.origin===origin){
       assert.notEqual(path,'/cdn-cgi/trace')
       if(path.startsWith('/api/'))throw Error('Unexpected app service')
-      const file=resolve('dist','.'+(path==='/'?'/index.html':['/about','/privacy','/terms'].includes(path)?path+'.html':path))
+      const file=resolve('dist','.'+(path==='/'?'/index.html':['/about','/privacy','/terms','/analytics'].includes(path)?path+'.html':path))
       assert(file.startsWith(resolve('dist')+'/'))
       return route.fulfill({path:file})
+    }
+    if(u.hostname==='kittykit-225c0-default-rtdb.firebaseio.com'){
+      const methods={...headers,'Access-Control-Allow-Methods':'GET,PUT,OPTIONS'}
+      if(r.method()==='OPTIONS')return route.fulfill({status:204,headers:methods})
+      const [,board,key]=path.match(/^\/leaderboard\/(domains|files)(?:\/([a-z0-9_-]+))?\.json$/)
+      if(r.method()==='PUT'){
+        assert(!r.headers().referer && !r.headers().cookie)
+        assert.deepEqual(JSON.parse(r.postData()),{'.sv':{increment:1}})
+        counts[board][key]=(counts[board][key]||0)+1
+        writes.push([board,key])
+        return route.fulfill({headers:methods,status:204})
+      }
+      assert.equal(u.searchParams.get('limitToLast'),'50')
+      return route.fulfill({headers:methods,json:counts[board]})
     }
     calls.push(u.hostname+path)
     if(r.method()==='OPTIONS')return route.fulfill({status:204,headers})
@@ -66,7 +81,7 @@ async function fixture(browser,locale,privacy=false){
     errors.push('Unexpected '+u.hostname)
     return route.abort()
   })
-  return {page,calls,errors}
+  return {page,calls,errors,writes}
 }
 
 // Bright controls retain their ink color as the pointer and keyboard move.
@@ -87,8 +102,10 @@ async function checkButton(page,selector){
 }
 
 try{
-  await checkPreviews(await fixture(browser,'en-US','gpc'),origin,mp4)
-  const {page:p,calls,errors}=await fixture(browser,'fr-FR')
+  const privatePreview=await fixture(browser,'en-US','gpc')
+  await checkPreviews(privatePreview,origin,mp4)
+  assert.deepEqual(privatePreview.writes,[])
+  const {page:p,calls,errors,writes}=await fixture(browser,'fr-FR')
   await p.goto(origin+'/?utm_source=producthunt&unknown=privateQuery')
   await p.waitForSelector('#analyticsChoice:not([hidden])')
   assert.equal(await p.locator('#paste,#entry .handoff,#siteList').count(),0)
@@ -146,11 +163,15 @@ try{
   assert((await save()).length>500)
   await p.click('#done')
   await p.click('#stats')
-  assert.match(await p.innerText('.ranks'),/YouTube/)
-  assert.deepEqual(await p.locator('.saves b').allInnerTexts(),['1','1'])
-  await p.click('[data-days="30"]')
-  assert.equal(await p.locator('.week li').count(),30)
-  await p.click('[data-panel="stamps"]')
+  assert.equal(p.url(),origin+'/analytics')
+  assert.doesNotMatch(await p.innerText('article'),/My activity|Kitty Stamps|sources|coverage|connections/i)
+  await p.waitForSelector('.ranks')
+  assert.deepEqual(await p.locator('.ranks b').allTextContents(),['youtu.be'])
+  assert.deepEqual(await p.locator('.ranks strong').allTextContents(),['1'])
+  await p.click('[data-board=files]')
+  await p.waitForSelector('.noLeaders')
+  await p.keyboard.press('Escape')
+  await p.click('#total')
   assert.equal(await p.locator('.stamps .earned').count(),4)
   await p.keyboard.press('Escape')
   const count=calls.length
@@ -182,13 +203,16 @@ try{
     'counter_recorded','open_error','format_open','format_select','export_ready','dashboard_view'])assert(match(name).length>0,name)
   assert.equal(match('consent_granted').length,1)
   assert.equal(match('stamp_earned').length,4)
+  assert.deepEqual(writes,[['domains','youtu_be'],['files','txt']])
+  assert.deepEqual(match('local_open').map(f=>f.input_format),['txt'])
+  assert.deepEqual(match('dashboard_view').map(f=>f.section),['domains','files'])
   assert.equal(match('link_ready').length,1)
   assert.equal(match('link_ready')[0].provider,'youtube')
   assert.equal(match('link_ready')[0].entry_method,'paste')
   assert.equal(match('link_ready')[0].resolver,'WebDownloader')
   assert.deepEqual(match('transfer_result').map(e=>e.action_result),['failed','success'])
   assert.deepEqual(match('save_tap').map(e=>e.output_format),['mp4','mp3'])
-  assert.deepEqual(match('page_view').map(e=>e.screen_name),['home','privacy','home','download','home','download','home','download','home','privacy'])
+  assert.deepEqual(match('page_view').map(e=>e.screen_name),['home','privacy','home','download','home','analytics','home','download','home','download','home','privacy'])
   for(const [name,fields] of data){
     assert.equal(fields.traffic_source,'producthunt')
     assert(name.length<=40 && Object.keys(fields).length<=25)
@@ -201,8 +225,16 @@ try{
   const requests=calls.length
   await p.reload()
   await p.click('#closePrivacy')
+  await p.setInputFiles('#picker',{name:'secret-suffix.zzprivate',mimeType:'application/octet-stream',buffer:Buffer.from('private')})
+  await p.waitForSelector('#download[href]')
+  await p.click('#done')
   await p.click('#stats')
-  await p.click('[data-panel=stamps]')
+  await p.click('[data-board=files]')
+  await p.waitForSelector('.ranks')
+  assert.deepEqual(await p.locator('.ranks b').allTextContents(),['TXT'])
+  assert.deepEqual(writes,[['domains','youtu_be'],['files','txt']])
+  await p.keyboard.press('Escape')
+  await p.click('#total')
   assert.equal(await p.locator('.earned').count(),4)
   assert.equal(calls.length,requests)
   assert.deepEqual(errors,[])

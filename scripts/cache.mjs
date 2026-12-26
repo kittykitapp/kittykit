@@ -10,7 +10,7 @@ const root = process.argv[2]==='trial' ? 'output/edge/site/'
   : process.argv.includes('--dist') ? 'dist/'
   : videos ? 'output/video-pwa/' : prototype ? 'output/provider-pwa/' : 'dist/'
 if(prototype) {
-  if(!videos)await unlink(root + 'analytics.html').catch(e=>{if(e.code!=='ENOENT')throw e})
+  if(!videos)await unlink(root + 'measure.html').catch(e=>{if(e.code!=='ENOENT')throw e})
   await writeFile(root+'index.html',adFreeHTML(await readFile(root+'index.html','utf8'),videos,videos))
 }
 if(videos){
@@ -21,7 +21,7 @@ if(videos){
     shell=shell.replace('<body>',`<body><script type="application/json" id="publicTotals">${JSON.stringify(publicData)}</script>`)
     await writeFile(root+'index.html',shell)
   }
-  for(const title of ['About','Privacy','Terms']){
+  for(const title of ['About','Privacy','Terms','Analytics']){
     await writeFile(root+title.toLowerCase()+'.html',shell.replace('<title>KittyKit</title>',`<title>${title} · KittyKit</title>`))
   }
   const path=root+'manifest.webmanifest'
@@ -48,5 +48,5 @@ await writeFile(root + 'sw.js', template
     if(file==='index.html')return './'
     // Cache the canonical route, avoiding a redirected navigation response
     // on hosts that redirect /about.html to /about.
-    return videos ? file.replace(/^(about|privacy|terms)\.html$/, '$1') : file
+    return videos ? file.replace(/^(about|privacy|terms|analytics)\.html$/, '$1') : file
   }))))

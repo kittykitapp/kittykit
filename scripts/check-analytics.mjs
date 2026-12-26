@@ -44,7 +44,7 @@ try{
   await p.waitForSelector('#download[download$=".jpeg"]')
   await p.click('#done')
   await p.waitForURL(origin+'/')
-  const tracker=p.frames().find(f=>f.url().includes('analytics.html'))
+  const tracker=p.frames().find(f=>f.url().includes('measure.html'))
   assert(tracker)
   await tracker.waitForFunction(()=>window.dataLayer.some(e=>e[1]==='counter_recorded')&&window.dataLayer.some(e=>e[1]==='preview_close'))
   const events=await tracker.evaluate(()=>window.dataLayer.filter(e=>e[0]==='event').map(e=>[e[1],e[2]]))

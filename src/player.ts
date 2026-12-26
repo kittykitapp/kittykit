@@ -1,3 +1,5 @@
+import {videoEdition} from './build'
+import {soundMotion} from './sound-motion'
 import {track} from './analytics'
 const paths = {
   play:'M7 4.6a1 1 0 0 1 1.5-.87l12 7.4a1 1 0 0 1 0 1.74l-12 7.4A1 1 0 0 1 7 19.4Z',
@@ -33,11 +35,12 @@ function icon(button: HTMLButtonElement, name: keyof typeof paths, label: string
   button.title = label
 }
 
-export function videoPlayer(video: HTMLVideoElement, tool: HTMLElement, signal: AbortSignal, hasSound=true) {
+export function videoPlayer(video: HTMLVideoElement | HTMLAudioElement, tool: HTMLElement, signal: AbortSignal, hasSound=true) {
   const frame = document.createElement('div')
-  frame.className = 'cinema waiting'
+  const audio=video instanceof HTMLAudioElement
+  frame.className = audio?'cinema audioDeck':'cinema waiting'
   frame.setAttribute('role','group')
-  frame.setAttribute('aria-label','Video player')
+  frame.setAttribute('aria-label',audio?'Audio player':'Video player')
   video.controls = false
   video.preload = 'auto'
   const controls = document.createElement('div')
@@ -60,12 +63,13 @@ export function videoPlayer(video: HTMLVideoElement, tool: HTMLElement, signal: 
   seek.setAttribute('aria-label','Seek')
   controls.append(play,time,seek)
   if(hasSound)controls.append(sound)
-  controls.append(full)
+  if(!audio)controls.append(full)
   frame.append(video,controls)
+  const listen=videoEdition && hasSound?soundMotion(video,frame,tool,signal):undefined
   let timer = 0
   let wasFull = false
   const milestones = new Set<number>()
-  const orientation = () => video.videoWidth>video.videoHeight?'landscape':video.videoWidth<video.videoHeight?'portrait':'square'
+  const orientation = () => audio?undefined:video.videoWidth>video.videoHeight?'landscape':video.videoWidth<video.videoHeight?'portrait':'square'
   for (const [event,name] of [['play','player_play'],['pause','player_pause'],['ended','player_finish']]) {
     video.addEventListener(event,()=>{
       if (!signal.aborted && !(event==='pause' && video.ended)) track(name,{orientation:orientation()})
@@ -83,7 +87,7 @@ export function videoPlayer(video: HTMLVideoElement, tool: HTMLElement, signal: 
   function wake() {
     frame.classList.remove('quiet')
     clearTimeout(timer)
-    if (!video.paused) timer = window.setTimeout(()=>{
+    if (!audio && !video.paused) timer = window.setTimeout(()=>{
       if (!video.paused && !controls.matches(':focus-within:has(:focus-visible),:has(:active)')) frame.classList.add('quiet')
     },2300)
   }
@@ -129,6 +133,7 @@ export function videoPlayer(video: HTMLVideoElement, tool: HTMLElement, signal: 
     screen()
   }
   function toggle() {
+    if(video.paused)listen?.()
     if (video.paused) void video.play().catch(()=>{if (!signal.aborted) playback()})
     else video.pause()
   }
@@ -165,6 +170,7 @@ export function videoPlayer(video: HTMLVideoElement, tool: HTMLElement, signal: 
     }
   }
   video.addEventListener('loadedmetadata',()=>{
+    if(audio)return
     const ratio = video.videoWidth/video.videoHeight
     if (!Number.isFinite(ratio) || ratio <= 0) return
     tool.style.setProperty('--movie-ratio',String(ratio))
@@ -176,7 +182,7 @@ export function videoPlayer(video: HTMLVideoElement, tool: HTMLElement, signal: 
   // A very short window can have space on either side of a vertical clip.
   // Use one tiny local frame as a soft backdrop without decoding a second video.
   video.addEventListener('loadeddata',()=>{
-    if (!frame.classList.contains('tall')) return
+    if (audio || !frame.classList.contains('tall')) return
     const tint = document.createElement('canvas')
     tint.width = 12
     tint.height = 20

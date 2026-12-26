@@ -1,6 +1,6 @@
-import {activity,dayKey,platforms,stamps,type Stamp,type Platform} from './activity'
+import {activity,stamps,type Stamp} from './activity'
 import {track} from './analytics'
-import routes from './video-routes.json'
+import {boardEnabled,readBoard,type Board,type Row} from './leaderboard'
 import styles from './dashboard.css?inline'
 
 const designs:Record<Stamp,[string,string]>={
@@ -18,135 +18,177 @@ function badge(id:Stamp,unlocked:boolean){
     </div><b>${stamps[id][0]}</b><small>${unlocked?'Earned':stamps[id][1]}</small></li>`
 }
 const num=(n:number)=>n.toLocaleString()
-function chart(series:number[]){
-  const max=Math.max(1,...series)
-  const bars=series.map((value,index)=>{
-    const date=dayKey(index+1-series.length)
-    const label=new Date(date+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'})
-    return `<li title="${label} · ${num(value)}" aria-label="${label}, ${num(value)} links">
-      <div>${series.length===7 && value?'<b>'+num(value)+'</b>':''}<i style="height:${value/max*78}%"></i></div>
-      <span>${series.length===7?new Date(date+'T12:00:00').toLocaleDateString(undefined,{weekday:'short'}):''}</span>
-    </li>`
-  })
-  return `<ol class="week ${series.length===30?'month':''}" aria-label="Links opened each day">${bars.join('')}</ol>`
+
+const palette=['#d5ff49','#ff80c9','#a9adff','#73e4d9','#ffbc86','#87caff']
+const sum=(rows:Row[])=>rows.reduce((n,r)=>n+r.value,0)
+const icons:Record<string,string>={
+  'instagram.com':'<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17" cy="7" r=".6"/>',
+  'tiktok.com':'<path stroke-width="3.4" d="M14 4v12a4.5 4.5 0 1 1-5-4.5M14 4q1 5 6 5"/>',
+  'youtube.com':'<rect x="2" y="5" width="20" height="14" rx="4"/><path fill="currentColor" d="m10 9 5 3-5 3z"/>',
+  'x.com':'<path d="M3 3h5l13 18h-5zM4 21l7-8m3-3 6-7"/>',
+  'bsky.app':'<path fill="currentColor" stroke="none" d="M12 11C9 5 2 0 2 5q0 9 6 8c-10 1 0 13 4 4 4 9 14-3 4-4q6 1 6-8c0-5-7 0-10 6"/>',
+  'linkedin.com':'<path d="M5 9v11M5 4v.5M11 20V9m0 5c0-6 8-6 8 0v6" stroke-width="3"/>',
 }
-function globalPanel(){
-  const payload=document.getElementById('publicTotals')?.textContent
-  if(!payload)return ''
-  const totals=JSON.parse(payload)
-  const regions=new Intl.DisplayNames(['en'],{type:'region'})
-  const date=(day:string)=>new Date(day+'T00:00:00Z').toLocaleDateString(undefined,{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'})
-  const countries=totals.countries.map(({code,value}:{code:string,value:number})=>
-    `<li class="statsRow">${regions.of(code)} <b>${num(value)}</b></li>`).join('')
-  return `<div class="statsRow"><strong>${num(totals.links)}</strong> links opened</div>
-    <p>${date(totals.startDate)} – ${date(totals.endDate)}</p>
-    <div class="statsRow">Active users <b>${num(totals.users)}</b></div>
-    ${countries?'<h4>Top countries by active users</h4><ul>'+countries+'</ul>':''}
-    <small>Based on visits measured by analytics. Updated when we publish a new report.</small>`
-}
-function activityPanel(period:number){
-  const days=activity().days
-  const sites:Partial<Record<Platform,number>>={}
-  let mp4=0,mp3=0,other=0
-  const points=Array.from({length:period},(_,index)=>{
-    const day=days.find(d=>d.date===dayKey(index-period+1))
-    if(!day)return 0
-    mp4+=day.mp4
-    mp3+=day.mp3
-    other+=day.other
-    let count=0
-    for(const site of Object.keys(platforms) as Platform[]){
-      const n=day.opened[site]||0
-      if(n>0){sites[site]=(sites[site]||0)+n;count+=n}
-    }
-    return count
-  })
-  const opened=points.reduce((a,b)=>a+b,0)
-  const sorted=(Object.keys(sites) as Platform[]).sort((a,b)=>sites[b]!-sites[a]!)
-  const summary=sorted.slice(0,4).map(site=>`<li><b>${platforms[site]}</b><span><i style="width:${100*sites[site]!/opened}%"></i></span>${num(sites[site]!)}</li>`).join('')
-  return `<div class="statsRow"><div><strong>${num(opened)}</strong> ${opened===1?'link':'links'} eaten</div>
-    <div class="period" aria-label="Date range" role="group">${[7,30].map(n=>`<button data-days="${n}" aria-pressed="${period===n}">${n}D</button>`).join('')}</div></div>
-    ${chart(points)}
-    <div class="statsRow saves"><span>Downloads started</span><span>MP4 <b>${num(mp4)}</b> MP3 <b>${num(mp3)}</b>${other?' Other <b>'+num(other)+'</b>':''}</span></div>
-    ${opened?`<h4>Top platforms</h4><ul class="ranks">${summary}</ul>`:
-      `<div class="emptyStats">No links in ${period} days.${document.getElementById('entry')!.hidden?'':'<button id="tryClip">Try a sample</button>'}</div>`}`
+icons['youtu.be']=icons['youtube.com']
+icons['twitter.com']=icons['x.com']
+function mark(label:string){
+  label=label.toLowerCase()
+  return icons[label]?`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icons[label]}</svg>`:label[0].toUpperCase()
 }
 function stampPanel(){
   const {earned}=activity()
   const ids=Object.keys(stamps) as Stamp[]
-  return `<div class="statsRow"><div><strong>${earned.length}</strong> of ${ids.length} collected</div>
+  return `<div class="boardTitle"><h3 id="stampTitle">Kitty Stamps</h3>
     <div class="stampProgress" aria-hidden="true">${ids.map((_,i)=>`<i class="${i<earned.length?'lit':''}"></i>`).join('')}</div></div>
     <ul class="stamps">${ids.map(id=>badge(id,earned.includes(id))).join('')}</ul>`
 }
-
 export function setupDashboard(){
   const style=document.createElement('style')
   style.textContent=styles
   document.head.append(style)
-  const box=document.createElement('dialog')
-  box.id='kittyStats'
-  box.setAttribute('aria-labelledby','statsTitle')
-  box.innerHTML=`<div class="sitesTop"><h3 id="statsTitle">Kitty Stats</h3><small>This device</small>
-    <button aria-label="Close stats" autofocus><svg width="18" height="18" aria-hidden="true" viewBox="0 0 20 20"><path d="M4 4l12 12M16 4L4 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
-    <div class="statsNav" role="group" aria-label="Stats section"><button data-panel="activity">Activity</button><button data-panel="stamps">Kitty Stamps</button></div>
-    <div class="statsContent"></div>`
   const notice=document.createElement('div')
   notice.id='stampNotice'
   notice.setAttribute('role','status')
-  document.body.append(box,notice)
-  const content=box.querySelector<HTMLElement>('.statsContent')!
+  document.body.append(notice)
   const total=document.getElementById('total')!
-  const browse=document.createElement('button')
+  const album=document.createElement('dialog')
+  album.className='stampAlbum'
+  album.setAttribute('aria-labelledby','stampTitle')
+  document.body.append(album)
+  total.onclick=()=>{
+    track('counter_tap')
+    total.classList.remove('newStamp')
+    total.title='Your links eaten · Kitty Stamps'
+    album.innerHTML=stampPanel()+'<button>Done</button>'
+    album.querySelector('button')!.onclick=()=>album.close()
+    album.showModal()
+  }
+  const browse=document.createElement('a')
   browse.id='stats'
-  browse.innerHTML='<svg width="17" height="17" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 16V9m6 7V4m6 12v-5"/></svg>Stats'
+  browse.href='#analytics'
+  browse.innerHTML='<svg width="17" height="17" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 16V9m6 7V4m6 12v-5"/></svg>Analytics'
   document.querySelector('footer nav')!.prepend(browse)
-  const global=globalPanel()
-  if(global)box.querySelector('.statsNav')!.insertAdjacentHTML('beforeend','<button data-panel="traffic">Global</button>')
-  let period=7
-  let section='activity'
-  function show(){
-    if(section==='stamps'){
-      total.classList.remove('newStamp')
-      total.title='Links opened on this device'
-    }
-    for(const tab of box.querySelectorAll<HTMLButtonElement>('[data-panel]')){
-      tab.setAttribute('aria-pressed',String(section===tab.dataset.panel))
-    }
-    box.querySelector('.sitesTop small')!.textContent=section==='traffic'?'kittykit.app':'This device'
-    content.innerHTML=section==='traffic'?global:section==='activity'?activityPanel(period):stampPanel()
-    content.scrollTop=0
-    track('dashboard_view',{section,period:section==='activity'?period+'d':undefined})
+}
+
+function leaders(rows:Row[]){
+  let rank=0
+  const items=rows.map(({label,value},i)=>{
+    if(i===0 || rows[i-1].value!==value)rank=i+1
+    return `<li style="--tone:${palette[Math.min(i,5)]}"><span class="place">${rank}</span>
+      <span class="emblem" aria-hidden="true">${mark(label)}</span><b>${label}</b>
+      <span class="rail"><i style="width:${value/rows[0].value*100}%"></i></span><strong>${num(value)}</strong></li>`
+  })
+  return `<ol class="ranks">${items.slice(0,6).join('')}</ol>`+
+    (items.length>6?`<details class="moreRows"><summary><span>Show all ${items.length}</span><span>Show less</span></summary><ol class="ranks">${items.slice(6).join('')}</ol></details>`:'')
+}
+
+function ring(rows:Row[],noun:string){
+  const total=sum(rows)
+  let offset=0
+  const slices=rows.slice(0,5)
+  if(rows.length>5)slices.push({label:'Remaining',value:sum(rows.slice(5))})
+  const arcs=slices.map(({value},i)=>{
+    const angle=value/total*100
+    const gap=slices.length===1?0:Math.min(.9,angle*.1)
+    const arc=`<circle cx="60" cy="60" r="49" pathLength="100" fill="none" stroke="${palette[i]}" stroke-width="13"
+        stroke-dasharray="${angle-gap} 100" stroke-dashoffset="-${offset}"/>`
+    offset+=angle
+    return arc
+  }).join('')
+  const title=rows.length===50?'Top 50 total':'Global total'
+  return `<div class="mix"><h3>${title}</h3>
+    <div class="orbit"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="49" fill="none" stroke="#443d53" stroke-width="13"/>${arcs}</svg>
+    <div><strong>${num(total)}</strong>${noun}${total===1?'':'s'} opened</div></div></div>`
+}
+
+function boardView(rows:Row[],board:Board){
+  const links=board==='domains'
+  const empty=`<div class="noLeaders"><img alt="" src="art/pad.svg">
+    <h3>First place is open</h3><p class="fine">${links?'The first link Kitty opens puts its domain here.':'Open a file with + to put its format here.'}</p>
+    <a class="bright" href="./" data-return>${links?'Paste a link':'Go to KittyKit'} ↗</a></div>`
+  return `<div class="twin"><section>
+    ${rows.length?`<div class="rankLabels"><span>${links?'Domain':'File format'}</span><span>Opens</span></div>${leaders(rows)}`:empty}
+    </section>${ring(rows,links?'link':'file')}</div>`
+}
+
+// The optional private build step delivers a separate, dated GA4 snapshot.
+function snapshot(){
+  const payload=document.getElementById('publicTotals')?.textContent
+  if(!payload)return ''
+  const report=JSON.parse(payload)
+  const names=new Intl.DisplayNames(undefined,{type:'region'})
+  const countries=report.countries.map(({code,value}:{code:string,value:number})=>
+    `<li>${names.of(code)} <b>${num(value)}</b></li>`).join('')
+  return `<section class="audience"><h2>Visitors worldwide</h2>
+    <p class="fine">${num(report.users)} active visitors · ${report.startDate} – ${report.endDate}</p><ul>${countries}</ul></section>`
+}
+export function mountDashboard(article:HTMLElement,signal:AbortSignal){
+  article.innerHTML=`<div class="insights"><div class="reportHead"><h1>Analytics</h1><div class="reportKitty" aria-hidden="true"></div></div>
+    <div class="reportPanel"><div class="statsContent">
+    <div class="boardTitle"><h2>Global leaderboard</h2>
+      <div class="switch" role="group" aria-label="Leaderboard">
+        <button data-board="domains" aria-pressed="true">Domains</button>
+        <button data-board="files" aria-pressed="false">Local files</button>
+      </div></div>
+    <div class="ranking" aria-live="polite"></div>${snapshot()}</div></div></div>`
+  article.querySelector('.reportKitty')!.append(document.querySelector('.perch .fur')!.cloneNode())
+  const content=article.querySelector<HTMLElement>('.ranking')!
+  let board:Board='domains'
+  let request:AbortController|undefined
+  let timer:number|undefined
+  let previous=''
+  function stop(){
+    request?.abort()
+    window.clearTimeout(timer)
   }
-  for(const trigger of [total,browse]){
-    trigger.setAttribute('aria-haspopup','dialog')
-    trigger.setAttribute('aria-controls',box.id)
-    trigger.onclick=()=>{
-      if(trigger===total)track('counter_tap')
-      else track('footer_open',{section:'stats'})
-      track('dashboard_open')
-      section=trigger===total && total.classList.contains('newStamp')?'stamps':'activity'
-      show()
-      box.showModal()
+  async function update(){
+    stop()
+    if(!boardEnabled){
+      content.innerHTML='<p class="fine">This copy of KittyKit isn’t connected to the global leaderboard.</p>'
+      return
     }
+    if(document.hidden || signal.aborted)return
+    const job=request=new AbortController()
+    if(!previous)content.innerHTML='<p class="fine loadingRanks">Counting paws…</p>'
+    try{
+      const rows=await readBoard(board,job.signal)
+      if(job.signal.aborted)return
+      const data=JSON.stringify(rows)
+      if(data!==previous){
+        const expanded=content.querySelector('details')?.open
+        const focused=content.querySelector('summary:focus')
+        content.innerHTML=boardView(rows,board)
+        const more=content.querySelector('details')
+        if(more && expanded)more.open=true
+        if(focused)more?.querySelector('summary')?.focus({preventScroll:true})
+        previous=data
+      }
+      content.querySelector('.stale')?.remove()
+    }catch{
+      if(job.signal.aborted)return
+      if(!previous)content.replaceChildren()
+      if(!content.querySelector('.stale'))content.insertAdjacentHTML('beforeend',
+        `<div class="stale fine">${previous?'Showing the last counts.':'Kitty couldn’t reach the leaderboard.'} <button>Try again</button></div>`)
+    }
+    timer=window.setTimeout(update,30000)
   }
-  box.querySelector('button')!.onclick=()=>box.close()
-  box.addEventListener('click',event=>{
-    const b=(event.target as Element).closest('button')
-    if(!b)return
-    if(b.dataset.panel){section=b.dataset.panel;show()}
-    if(b.dataset.days){
-      period=Number(b.dataset.days)
-      show()
-      content.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus({preventScroll:true})
-    }
-    if(b.id==='tryClip'){
-      const input=document.querySelector<HTMLInputElement>('#entry form input')!
-      if(document.getElementById('entry')!.hidden)return
-      box.close()
-      track('sample_tap')
-      input.dataset.entry='sample'
-      input.value=routes.find(r=>r.platform==='Wikimedia Commons')!.samples[0].url
-      input.form!.requestSubmit()
-    }
+  const buttons=article.querySelectorAll<HTMLButtonElement>('[data-board]')
+  function select(next:Board){
+    board=next
+    for(const button of buttons)button.setAttribute('aria-pressed',String(button.dataset.board===board))
+    previous=''
+    track('dashboard_view',{section:board})
+    void update()
+  }
+  for(const button of buttons)button.onclick=()=>{if(button.dataset.board!==board)select(button.dataset.board as Board)}
+  content.onclick=e=>{if((e.target as Element).closest('.stale button'))void update()}
+  document.addEventListener('visibilitychange',update,{signal})
+  window.addEventListener('online',update,{signal})
+  signal.addEventListener('abort',stop,{once:true})
+  // The first navigation may precede analytics setup on a direct page load.
+  queueMicrotask(()=>{
+    if(signal.aborted)return
+    track('dashboard_open')
+    select('domains')
   })
 }

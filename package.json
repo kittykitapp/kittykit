@@ -30,7 +30,8 @@
     "@ffmpeg/ffmpeg": "^0.12.15",
     "@zip.js/zip.js": "^2.28.0",
     "pdfjs-dist": "^6.5.438",
-    "sirv": "^3.0.2"
+    "sirv": "^3.0.2",
+    "tldts": "^7.6.10"
   },
   "devDependencies": {
     "@4thel00z/ytdown": "0.6.0",

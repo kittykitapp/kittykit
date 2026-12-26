@@ -3,6 +3,7 @@ import {providerFor,track,failureReason} from './analytics'
 import {setupDashboard} from './dashboard'
 import {setupDirectory} from './source-list'
 import {countLink} from './counter'
+import {recordDomain} from './leaderboard'
 import {lookupFor,fromLookup,discover} from './discovery'
 import {driveFile,dropboxFile,readDrive} from './drive'
 import {fetchPost,reviewedPosts} from './ffx'
@@ -212,10 +213,10 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
     window.clearTimeout(deadline)
     deadline=window.setTimeout(()=>idle.abort(),videoEdition?300000:150000)
     if(videoEdition){
-      if(text.startsWith('Fetching'))title.textContent='Getting your preview'
+      if(text.startsWith('Fetching'))title.textContent='Caught it! Preparing your preview'
       else if(text.startsWith('Checking') || text.startsWith('Retrying playback'))title.textContent='One last check'
       else if(/MP4|converter/.test(text))title.textContent='Making your copy'
-      else title.textContent='Finding your file'
+      else title.textContent='Kitty’s on the hunt'
     }
     if(note.textContent!==text)note.textContent=text
     if(!videoEdition)return
@@ -253,6 +254,7 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
         const resolver=result.post?label:drive || dropboxFile(url)?'storage':'publisher'
         track('link_ready',{resolver,audio_mode:kindOf(file)!=='video'?undefined:hasAudioTrack(file)?'embedded':canExportMP3(file)?'separate':'silent'})
         countLink(providerFor(url))
+        recordDomain(url)
       }
       return
     }

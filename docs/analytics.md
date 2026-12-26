@@ -2,17 +2,29 @@
 
 ## What the numbers mean
 
-The hosted video app sends events to Firebase project `kittykit-225c0`, web stream `G-XYGBX42BLY`. It uses the modular Firebase Web SDK in [a separate document](../public/analytics.html). The default web configuration contains no report credentials. No reporting API or database is exposed to visitors. The standalone HTML does not initialize Analytics.
+The public **Analytics** page shows measured opens across browsers. **Domains** counts a link once when its file opens, including direct file links. Trying a backup, converting, playing and saving add no extra opens. The browser reduces a hostname such as `cdn.photos.example.co.uk` to `example.co.uk` with the public suffix list. IP addresses and hostnames without an ICANN suffix are excluded. Distinct short domains can rank separately.
 
-**Stats** and the paw counter are local to one browser profile. One successfully opened link earns one count, even if the user subsequently tries a different source for audio. The chart shows the last 7 or 30 local calendar days. The app retains the total, stamp progress and daily counts by platform and download format. Clearing site data removes them. Google Analytics can be off while these features work. The regular build keeps public reporting off.
+**Local files** counts a file opened from the picker or share sheet once under its input format. [Format detection](../src/input-format.ts) uses a fixed list, groups JPEG with JPG and puts unknown types under Other. The browser never sends file contents, names or arbitrary suffixes to the counter. The paw count and stamp progress stay on the device. The app no longer maintains daily personal charts.
+
+### Shared counters
+
+KittyKit and the Pages preview share the US Realtime Database in Firebase project `kittykit-225c0`. [The counter client](../src/leaderboard.ts) sends an atomic increment under `leaderboard/domains` or `leaderboard/files` with credentials and referrer omitted. Dots in a domain become underscores. A visitor who turns off analytics or sends GPC or DNT can read the public rankings without adding to them. Local development and standalone builds skip the database. Offline opens and failed writes are not replayed. Counts start when the integration ships.
+
+[Database rules](../database.rules.json) restrict writes to numeric increments of one per valid key. They deny deletion, arbitrary values and reads of the database root. Indexed queries return up to 50 top values on the selected board. The chart labels the sum as a top 50 total when the query fills up. The page refreshes every 30 seconds while visible. These are approximate popularity rankings. Public clients can repeat increments or submit plausible domain keys. Check abuse and Spark usage before a large rollout.
+
+Run `npm run test:videos` to exercise a simulated database and SDK. To check the deployed rule set locally, start the Firebase Realtime Database emulator on loopback, then run `KITTY_EMULATOR_PORT=9000 node scripts/check-rankings.mjs` with its port and the built app. The test uses a fresh demo namespace. Keep the rules in sync with the format list.
+
+### Private reporting
+
+The hosted video app sends events to Firebase web stream `G-XYGBX42BLY` using [a separate document](../public/measure.html). The standalone HTML never initializes Analytics. No report credentials are in the app. The event dimensions Link platform (`provider`), Local file format (`input_format`) and Download format (`output_format`) are configured in the property.
 
 ### Optional public snapshot
 
-With a numeric GA4 property ID in `GA4_PROPERTY_ID` and a short-lived access token with `analytics.readonly` permission in `GA4_READ_TOKEN`, `npm run build:traffic` creates a static site with a **Global** tab in Stats. Keep both variables in the private build environment. Never prefix them with `VITE_`. The Firebase web measurement ID cannot read reports.
+With a numeric GA4 property ID in `GA4_PROPERTY_ID` and a short-lived access token with `analytics.readonly` permission in `GA4_READ_TOKEN`, `npm run build:traffic` adds a dated audience summary below the live rankings. Keep both variables in the private build environment. Never prefix them with `VITE_`. The Firebase web measurement ID cannot read reports.
 
-[The reporting script](../scripts/traffic.mjs) uses the [Google Analytics Data API](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runReport) for the hostname `kittykit.app`. It requests 30 calendar days ending yesterday, using UTC to choose the date strings. GA interprets dates in the property’s time zone. Public fields are the dates, active users, `link_ready` count and up to five country codes with at least ten active users each. An incomplete report fails the build. Publishing a new report requires a new build. The regular build and the standalone file make no reporting requests.
+[The reporting script](../scripts/traffic.mjs) uses the [Google Analytics Data API](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runReport) for the hostname `kittykit.app`. It requests 30 calendar days ending yesterday, using UTC to choose the date strings. GA interprets dates in the property’s time zone. Public fields are the dates, active users, `link_ready` count and up to five country codes with at least ten active users each. An incomplete report fails the build. Publishing a new report requires a new build. The regular build and the standalone file skip the GA4 reporting API.
 
-The local paw counter stays independent. A snapshot includes only measured traffic and can lag. Visitors who block analytics still get their own Stats.
+The local paw counter stays independent. A snapshot includes only measured traffic and can lag. Visitors who turn off analytics can still earn stamps.
 
 | Question | Measurement |
 | --- | --- |
@@ -21,7 +33,7 @@ The local paw counter stays independent. A snapshot includes only measured traff
 | Which resolver succeeds? | `source_result` measures lookup results. `transfer_result` records the actual transfer attempt. `link_ready` names the verified winner. Canceled lookups do not count as failures. |
 | How often do people save? | `save_tap` counts download starts. Browsers do not confirm that a file reached disk. Repeated clicks count. Compare users through the funnel for conversion. |
 | How many people come back? | Use active users and retention in the property. Event totals count actions, and an individual can use several devices. |
-| What keeps people engaged? | Break down `dashboard_view` by `section` and `period`, and `stamp_earned` by `stamp_id`. Each stamp unlocks once per browser profile. |
+| What keeps people engaged? | Break down `dashboard_view` by `section`, and `stamp_earned` by `stamp_id`. Each stamp unlocks once per browser profile. |
 
 ## Choice and delivery
 
@@ -34,17 +46,17 @@ The notice and **Privacy** share one preference. Revoking removes the frame, dis
 ## Reporting setup
 
 - Confirm the correct web stream in the [Firebase console](https://console.firebase.google.com/project/kittykit-225c0/analytics). Use Realtime for a live check. Disable enhanced measurement if the stream should receive only the requested interactions.
-- In GA4 Admin, register event-scoped custom dimensions for `traffic_source`, `entry_method`, `provider`, `resolver`, `route_type`, `action_result`, `reason`, `speed_band`, `output_format`, `audio_mode`, `file_size_band`, `orientation`, `display_mode`, `section`, `period` and `stamp_id`. These are property settings. The web app has no permission to configure them.
+- For additional breakdowns in GA4 Admin, register event-scoped custom dimensions for `traffic_source`, `entry_method`, `resolver`, `route_type`, `action_result`, `reason`, `speed_band`, `audio_mode`, `file_size_band`, `orientation`, `display_mode`, `section` and `stamp_id`. These are property settings. The web app has no permission to configure them.
 - `npm run test:videos` runs the video build against a recording-only SDK fixture. `npm run test:web` covers the classic tag integration. Neither sends fixture events to Google. Set `VITE_GA4_ID=` (empty string) to disable analytics at build time, or set a different measurement ID to use a separate Google tag.
 
 ## Event reference
 
-`screen_name` identifies home, download, about, privacy or terms. `frame_preview` means a real still was decoded. `preview_open` means the result was opened. `directory_open` counts expanded source groups. The + button records `file_tap` and a choice records `file_chosen`. A file received from the share sheet uses `shared_file`. Some setup events are specific to classic builds.
+`screen_name` identifies home, download, about, privacy, analytics or terms. `frame_preview` means a real still was decoded. `preview_open` means the result was opened. `directory_open` counts expanded source groups. The + button records `file_tap` and a choice records `file_chosen`. A file received from the share sheet uses `shared_file`. Some setup events are specific to classic builds.
 
 | Interaction | Explicit events |
 | --- | --- |
 | App and privacy | `page_view`, `app_online`, `app_offline`, `app_error`, `consent_granted`, `directory_open` |
-| Entry | `link_focus`, `link_paste`, `link_submit`, `link_ready`, `open_error`, `open_cancel`, `file_tap`, `file_chosen`, `share_received` |
+| Entry | `link_focus`, `link_paste`, `link_submit`, `link_ready`, `open_error`, `open_cancel`, `file_tap`, `file_chosen`, `share_received`, `local_open` |
 | Routing | `sample_tap`, `source_result`, `source_retry`, `backup_started`, `transfer_result`, `audio_retry` |
 | Stats and stamps | `dashboard_open`, `dashboard_view`, `stamp_earned` |
 | File choice | `source_prompt`, `source_select`, `source_cancel` |
