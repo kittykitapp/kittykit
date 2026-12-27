@@ -61,18 +61,32 @@ try{
   await p.goto(origin)
   await p.setInputFiles('#picker',{name:'short.mp4',mimeType:'video/mp4',buffer:movie})
   await p.waitForSelector('.cinema.tall')
-  await p.waitForSelector('#screen>.soundViz.sampled')
-  assert(await p.locator('video').evaluate(el=>el.paused && getComputedStyle(document.querySelector('.soundViz')).display!=='none'))
-  assert(await p.locator('.soundViz canvas').evaluateAll(list=>list.length===2 && list.every(c=>
-    c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3 && v>0))))
+  async function checkQuietVideo(){
+    await p.waitForFunction(()=>!document.querySelector('.soundViz.playing') &&
+      getComputedStyle(document.querySelector('#screen>.soundViz')).opacity==='0')
+    assert.equal(await p.locator('.soundViz.sampled').count(),0)
+    assert(await p.locator('.soundViz canvas').evaluateAll(list=>list.length===2 && list.every(c=>
+      !c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3 && v>0))))
+  }
+  await p.waitForFunction(()=>document.querySelector('video').readyState>=2)
+  assert(await p.locator('video').evaluate(el=>el.paused))
+  await checkQuietVideo()
   await p.click('.playback')
-  await p.waitForSelector('#screen>.soundViz.playing')
+  await p.waitForFunction(()=>getComputedStyle(document.querySelector('#screen>.soundViz')).opacity==='1')
   await p.waitForFunction(()=>[...document.querySelectorAll('.soundViz canvas')].every(c=>
     c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3 && v>0)))
+  await p.click('.playback')
+  await checkQuietVideo()
+  await p.click('.playback')
+  await p.waitForSelector('.soundViz.playing')
   await p.locator('#media video').evaluate(video=>video.muted=true)
-  await p.waitForSelector('.soundViz.playing',{state:'detached'})
-  assert(await p.isVisible('.soundViz.sampled'))
+  await checkQuietVideo()
   await p.locator('#media video').evaluate(video=>video.muted=false)
+  await p.waitForSelector('.soundViz.playing')
+  await p.locator('#media video').evaluate(video=>video.currentTime=video.duration-.35)
+  await p.waitForFunction(()=>document.querySelector('video').ended)
+  await checkQuietVideo()
+  await p.click('.playback')
   await p.waitForSelector('.soundViz.playing')
   for(const width of [320,390,1080]){
     await p.setViewportSize({width,height:844})
@@ -146,6 +160,9 @@ try{
   await p.setInputFiles('#picker',{name:'sample.m4a',mimeType:'audio/mp4',buffer:audio})
   await p.waitForFunction(()=>document.querySelector('audio')?.duration>0)
   await p.waitForSelector('.audioDeck .soundViz.sampled')
+  assert(await p.locator('audio').evaluate(el=>el.paused))
+  assert(await p.locator('.audioDeck .soundViz canvas').evaluateAll(list=>list.length===2 && list.every(c=>
+    c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3 && v>0))))
   await p.click('.playback')
   await p.waitForFunction(()=>document.querySelector('audio').currentTime>.15)
   assert.equal(await p.locator('.soundViz.playing,.grooving').count(),0)

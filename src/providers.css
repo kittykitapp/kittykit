@@ -166,7 +166,6 @@
   position:absolute;inset:0 calc(-11px - var(--offset));gap:0;
   height:min(76%,264px);margin:auto 0;opacity:0;transition:opacity .18s
 }
-#screen>.soundViz.sampled{opacity:.8}
 #screen>.soundViz.playing{opacity:1}
 #screen>.soundViz canvas{
   position:absolute;height:100%;width:clamp(6px,calc(var(--gutter) - 2 * var(--offset)),112px);

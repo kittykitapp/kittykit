@@ -73,7 +73,7 @@ export function soundMotion(media:HTMLMediaElement,frame:HTMLElement,tool:HTMLEl
     pen.clearRect(0,0,width,height)
     mirror.clearRect(0,0,width,height)
     const preview=energy<=.01?still:undefined
-    if(!rows || (!audio && energy<=.01 && !preview))return
+    if(!rows || (!audio && energy<=.01))return
     // Retain transients in each range, including quiet spoken words.
     bands.fill(0)
     for(let i=0;i<columns;i++){
@@ -129,7 +129,8 @@ export function soundMotion(media:HTMLMediaElement,frame:HTMLElement,tool:HTMLEl
   }
   const observer=new ResizeObserver(resize)
   observer.observe(left)
-  if(import.meta.env.MODE==='videos' && localFile){
+  // Only audio files need a still. Video uses the live playback analyser.
+  if(import.meta.env.MODE==='videos' && audio && localFile){
     media.addEventListener('loadedmetadata',async()=>{
       const job=AbortSignal.any([signal,AbortSignal.timeout(5000)])
       try{

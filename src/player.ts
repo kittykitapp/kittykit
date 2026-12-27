@@ -103,7 +103,7 @@ export function videoPlayer(video: HTMLVideoElement | HTMLAudioElement, tool: HT
     seek.setAttribute('aria-valuetext',elapsed.textContent+' of '+total.textContent)
   }
   function playback() {
-    if (video.paused) icon(play,'play','Play')
+    if (video.paused || video.ended) icon(play,'play','Play')
     else icon(play,'pause','Pause')
     wake()
   }
@@ -133,9 +133,11 @@ export function videoPlayer(video: HTMLVideoElement | HTMLAudioElement, tool: HT
     screen()
   }
   function toggle() {
-    if(video.paused)listen?.()
-    if (video.paused) void video.play().catch(()=>{if (!signal.aborted) playback()})
-    else video.pause()
+    // WebKit can reach the last frame with ended=true while paused is still false.
+    if (!video.paused && !video.ended) return video.pause()
+    if (video.ended) video.currentTime=0
+    listen?.()
+    void video.play().catch(()=>{if (!signal.aborted) playback()})
   }
   play.onclick = toggle
   video.onclick = () => {
