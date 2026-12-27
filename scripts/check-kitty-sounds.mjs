@@ -1,0 +1,102 @@
+// Sample real decoded audio in each browser without accessing a microphone.
+import assert from 'node:assert/strict'
+import {createServer} from 'node:http'
+import {chromium,firefox,webkit,devices} from 'playwright'
+import sirv from 'sirv'
+
+const server=createServer(sirv('dist',{dev:true}))
+await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
+const origin=process.argv[2] || 'http://127.0.0.1:'+server.address().port
+
+async function check(engine,options){
+  const browser=await engine.launch()
+  try{
+    const page=await browser.newPage({...options,serviceWorkers:'block',reducedMotion:'reduce'})
+    page.setDefaultTimeout(5500)
+    const errors=[]
+    page.on('pageerror',e=>errors.push(e.message))
+    await page.addInitScript(()=>{
+      Object.defineProperty(navigator,'globalPrivacyControl',{value:true})
+      Object.defineProperty(window,'EventSource',{value:undefined})
+      window.notes=[]
+      const start=AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start=function(...args){
+        const note={loop:this.loop,ended:false,heard:false}
+        window.notes.push(note)
+        const meter=this.context.createAnalyser()
+        this.connect(meter)
+        const samples=new Uint8Array(meter.fftSize)
+        const probe=setInterval(()=>{
+          meter.getByteTimeDomainData(samples)
+          if(samples.some(x=>Math.abs(x-128)>2))note.heard=true
+        },25)
+        this.addEventListener('ended',()=>{
+          note.ended=true
+          clearInterval(probe)
+        })
+        return start.apply(this,args)
+      }
+    })
+    await page.goto(origin)
+    const cat=page.getByRole('button',{name:'Pet Kitty'})
+    const tap=()=>options.hasTouch?cat.tap():cat.click()
+    await page.waitForSelector('#menuButton')
+    const count=()=>page.evaluate(()=>window.notes.length)
+    assert.equal(await count(),0)
+    await tap()
+    await page.waitForFunction(()=>window.notes[0]?.heard)
+    assert.equal(await page.evaluate(()=>window.notes[0].loop),false)
+    // Dispatch the extra click during the meow. WebKit can take longer than
+    // the entire sound to finish a second synthetic touchscreen gesture.
+    await cat.evaluate(el=>{if(!window.notes[0].ended)el.click()})
+    assert.equal(await count(),1)
+    await page.waitForFunction(()=>window.notes[0].ended)
+    const {x,y,width,height}=await cat.boundingBox()
+    const mid=x+width/2
+    await page.mouse.move(mid,y+height/2)
+    await page.mouse.down()
+    await page.waitForFunction(()=>window.notes[1]?.loop && window.notes[1].heard)
+    await page.mouse.up()
+    await page.waitForFunction(()=>window.notes[1].ended)
+    assert.equal(await count(),2)
+    await page.mouse.down()
+    await page.mouse.move(mid+24,y+height/2)
+    await page.waitForFunction(()=>window.notes[2]?.loop && window.notes[2].heard)
+    await page.mouse.up()
+    await page.click('#menuButton')
+    const toggle=page.getByRole('switch',{name:'Kitty sounds'})
+    assert.equal(await toggle.getAttribute('aria-checked'),'true')
+    await toggle.click()
+    await page.waitForFunction(()=>window.notes[2].ended)
+    assert.equal(await toggle.getAttribute('aria-checked'),'false')
+    await page.reload()
+    await page.waitForSelector('#menuButton')
+    await tap()
+    await page.waitForSelector('.reaction:not(:empty)')
+    await page.click('#menuButton')
+    assert.equal(await toggle.getAttribute('aria-checked'),'false')
+    assert.equal(await count(),0)
+    await toggle.click()
+    if(options.hasTouch)await page.click('#menuClose')
+    else await page.keyboard.press('Escape')
+    await cat.press('Enter')
+    await page.waitForFunction(()=>window.notes[0]?.heard)
+    await page.setInputFiles('#picker','src/sounds/Kitty-Purr.mp3')
+    await page.click('.playback')
+    await page.waitForFunction(()=>!document.querySelector('#media audio').paused && window.notes[0].ended)
+    await tap()
+    assert.equal(await count(),1)
+    await page.click('.playback')
+    await tap()
+    await page.waitForFunction(()=>window.notes[1]?.heard)
+    assert.deepEqual(errors,[])
+    console.log(engine.name(),'passed tap, hold, stroke, mute, keyboard and media playback')
+  }finally{await browser.close()}
+}
+try{
+  await Promise.all([
+    check(chromium,devices['Pixel 7']),
+    check(webkit,devices['iPhone 13']),
+    check(firefox,{viewport:{width:1280,height:840}})
+  ])
+}finally{server.close()}

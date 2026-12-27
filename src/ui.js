@@ -5,6 +5,7 @@ import {openLink} from './preview'
 import {openInputFile,setupFileInput} from './input-file'
 import {extractLink} from './platform'
 import {setupAppShare} from './share-app'
+import {playKittySound,setupPetting} from './kitty-sounds'
 const $ = selector => document.querySelector(selector)
 const dialog = $('dialog')
 function show(title, body){
@@ -103,13 +104,15 @@ function swipe(side,x,y){
   motion(paw,[{transform:pos},{transform:end,offset:.36},{transform:end,offset:.5},{transform:pos}],680)
   motion($('.tail'),[{rotate:'0deg'},{rotate:'9deg'},{rotate:'0deg'}],500)
 }
-cat.onclick = event=>{
-  if(!$('#entry').hidden && event.detail && event.clientY>=form.getBoundingClientRect().top-22)return
+const canPet=y=>$('#entry').hidden || y<form.getBoundingClientRect().top-22
+function pet(held){
   track('cat_pet')
   if(videoEdition)earned(record('paw'))
-  say(['Prrr… ♥','Mrrp!','More please ♡'][pets++%3])
+  say(held?'Prrr… ♥':['Mrrp!','Meow ♡','More please ♡'][pets++%3])
   motion($('.lids'),[{transform:'translateY(-160px)'},{transform:'translateY(0)'},{transform:'translateY(0)'},{transform:'translateY(-160px)'}],670)
 }
+if(videoEdition)setupPetting(cat,canPet,pet)
+else cat.onclick=event=>{if(!event.detail || canPet(event.clientY))pet(false)}
 const measure = document.createElement('canvas').getContext('2d')
 function followText(){
   if(document.activeElement!==field) return
@@ -205,6 +208,7 @@ function fly(){
     if(!runner.classList.contains('highfive')||bonus)return
     bonus=true
     track('cat_high_five')
+    if(videoEdition)void playKittySound()
     tip.textContent='High five! +5 ♡'
     for(let i=0;i<7;i++){
       const heart=document.createElement('span')

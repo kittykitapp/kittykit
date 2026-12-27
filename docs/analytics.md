@@ -75,5 +75,5 @@ File sharing reports `share_mode` (manual or auto), output format and the browse
 | Playback | `player_play`, `player_pause`, `player_finish`, `player_seek`, `player_mute`, `player_unmute`, `player_progress`, `player_fullscreen`, `player_exit_fullscreen`, `player_error` |
 | Documents | `reader_expand`, `reader_collapse`, `reader_page`, `reader_zoom`, `archive_search` |
 | App sharing and shortcuts | `share_tap`, `share_result`, `file_share_tap`, `file_share_result`, `auto_share_change`, `shortcut_tap`, `shortcut_prompt`, `shortcut_result`, `shortcut_instructions`, `shortcut_download`, `app_installed` |
-| Navigation and kitty | `menu_open`, `menu_link`, `footer_open`, `dialog_close`, `cat_pet`, `cat_high_five`, `cat_chase` |
+| Navigation and kitty | `menu_open`, `menu_link`, `footer_open`, `dialog_close`, `cat_pet`, `cat_high_five`, `cat_chase`, `cat_sound_change` (`cat_sound` is `on` or `off`) |
 | Link total | `counter_view`, `counter_tap`, `counter_recorded`, `counter_error` |

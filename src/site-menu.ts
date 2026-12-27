@@ -1,5 +1,6 @@
 import {track} from './analytics'
 import {setupAppShare} from './share-app'
+import {setupSoundSwitch} from './kitty-sounds'
 
 const icon=(path:string)=>`<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="${path}"/></svg>`
 
@@ -24,6 +25,7 @@ export function siteMenu(app:HTMLElement){
         <a href="./" data-paste-link>${icon('M5 12h14M12 5v14')}Paste a Link</a>
       </div>
       <div class="preferences">
+        <button type="button" id="kittySounds" role="switch" aria-checked="true">Kitty sounds<span aria-hidden="true"></span></button>
         <button type="button" id="cookieSwitch" role="switch" aria-checked="false" hidden>Analytics cookies<span aria-hidden="true"></span></button>
       </div>
     </dialog>`
@@ -31,6 +33,7 @@ export function siteMenu(app:HTMLElement){
   const panel=root.querySelector<HTMLDialogElement>('#siteMenu')!
   panel.querySelector('.drawerHead span')!.append(...Array.from(header.querySelectorAll('h1 img'),img=>img.cloneNode()))
   const preferences=root.querySelector<HTMLElement>('.preferences')!
+  setupSoundSwitch(preferences.querySelector<HTMLButtonElement>('#kittySounds')!)
   const storyActions=root.querySelector<HTMLElement>('.menuActions')!
   preferences.prepend(auto)
   nav.setAttribute('aria-label','KittyKit pages')
