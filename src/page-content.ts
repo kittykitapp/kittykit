@@ -83,7 +83,7 @@ function about(){
     <h2>Keep the creator in the picture</h2>
     <p>Save your own work and anything you have permission to download. When someone else’s work inspires you, keep their name and the original link with it. Before you use it in a project, check the license or ask the creator.</p>
     <div class="makers"><h2 id="makers" tabindex="-1">Meet the makers</h2>
-      <p>We’re Ameya and Nirbhay. We wanted saving a file to feel as easy as sending a link to a friend. The tricky part was teaching a cat to fetch.</p>
+      <p>We’re Ameya and Nirbhay. We built KittyKit to make it easier to save your work. The tricky part was teaching a cat to fetch.</p>
       <div>${out('Ameya Kulkarni','www.linkedin.com/in/ameya-kulkarni-/')}${out('Nirbhay Pherwani','www.linkedin.com/in/nirbhaypherwani/')}</div>
     </div>
     <a class="bright" href="./" data-paste-link>Try KittyKit</a>
