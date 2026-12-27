@@ -63,7 +63,7 @@ export async function checkPreviews({page:p,errors},origin,movie){
     await route.fulfill({contentType:'text/html',body:html.replace(/<body[^>]*>/,`$&<script id="publicTotals" type="application/json">${JSON.stringify(snapshot)}</script>`)})
   })
   await p.goto(origin+'/about')
-  assert.equal(await p.innerText('article h1').then(s=>s.replace(/\s+/g,' ')),'That shot at 0:12.')
+  assert.equal(await p.innerText('article h1').then(s=>s.replace(/\s+/g,' ')),'Save the spark.')
   assert.match(await p.innerText('article'),/permission to download/)
   assert.equal(await p.locator('.setupGuide summary').count(),0)
   await p.click('[aria-controls=androidSteps]')
