@@ -32,6 +32,22 @@ export function socialPost(input: URL): SocialPost | undefined {
   const post = (platform: string, id: string, address: string): SocialPost =>
     ({platform, id, url: 'https://' + address})
 
+  if(videoEdition && /^(?:(?:www|m|mbasic)\.)?facebook\.com$/.test(host)){
+    // Only the video ID goes to a provider. Never forward the sharer's
+    // profile, tracking parameters, or an opaque group/post permalink.
+    const watch=path==='/watch' || path==='/video.php'
+    const id=watch && input.searchParams.getAll('v').length===1 ? input.searchParams.get('v')
+      : path.match(/^\/(?:reel|(?:[\w.]+\/)?videos)\/(\d+)$/)?.[1]
+    if(id && /^\d{8,22}$/.test(id) && !/^\/(?:groups|private|messages)\//i.test(path)){
+      return post('Facebook',id,'www.facebook.com/watch/?v='+id)
+    }
+    const share=path.match(/^\/share\/(?:v|r)\/([\w-]{6,64})$/)
+    if(share)return {...post('Facebook',share[1],'www.facebook.com'+path+'/'),short:true,expandFirst:true}
+  }
+  if(videoEdition && host==='fb.watch' && /^\/[\w-]{5,64}$/.test(path)){
+    return {...post('Facebook',path.slice(1),host+path+'/'),short:true,expandFirst:true}
+  }
+
   if (videoEdition && ['twitch.tv','www.twitch.tv','m.twitch.tv','clips.twitch.tv'].includes(host)) {
     // Clip IDs are case-sensitive and can end in a hyphen.
     const clip = host === 'clips.twitch.tv' ? path.match(/^\/([\w-]{8,128})$/)

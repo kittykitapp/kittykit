@@ -8,6 +8,7 @@ import css from './pages.css?inline'
 // The source names come from the router. These are public reference pages,
 // never a request URL with a post ID, a token or a storage key.
 const policies:Record<string,string>={
+  Facebook:'www.facebook.com/privacy/policy/',
   YouTube:'policies.google.com/privacy',Instagram:'privacycenter.instagram.com/policy/',
   TikTok:'www.tiktok.com/legal/page/us/privacy-policy/en',Dailymotion:'legal.dailymotion.com/en/privacy-policy/',
   Twitch:'www.twitch.tv/p/en/legal/privacy-notice/',Pinterest:'policy.pinterest.com/en/privacy-policy',
@@ -16,6 +17,7 @@ const policies:Record<string,string>={
   Mastodon:'mastodon.social/privacy-policy','Wikimedia Commons':'foundation.wikimedia.org/wiki/Policy:Privacy_policy',
 }
 const termsLinks:Record<string,string>={
+  Facebook:'www.facebook.com/terms.php',
   YouTube:'www.youtube.com/t/terms',Instagram:'help.instagram.com/581066165581870',
   TikTok:'www.tiktok.com/legal/page/us/terms-of-service/en',Dailymotion:'legal.dailymotion.com/en/terms-of-use/',
   Twitch:'www.twitch.tv/p/en/legal/terms-of-service/',Pinterest:'policy.pinterest.com/en/terms-of-service',

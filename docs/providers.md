@@ -10,6 +10,7 @@ The default app accepts a public HTTPS post or direct file link. See the [source
 | Instagram | 6 | [BTCH](https://github.com/hostinger-bot/btch-downloader), [IrengCloud](https://apiku.irengcloud.com/swagger.json), WebDownloader, FFX and [IG Linker](https://dowdstagram.com/), with ClipDrop as backup |
 | TikTok | 6 | [TikWM](https://www.tikwm.com/), Jawad Tech, WebDownloader, IrengCloud and [Video Downloader API](https://huggingface.co/spaces/asdffdgdf/video-downloader-api/blob/main/README.md), with [Void](https://ivoid.web.id/openapi.json) as backup |
 | Reddit native video posts | 1 | FFX |
+| Facebook videos (beta) | 3 | ClipDrop, with Video Redes and WebDownloader as backups |
 | Dailymotion and dai.ly (beta) | 1 | Dailymotion confirms public visibility before WebDownloader receives the cleaned link. |
 | Twitch clips (beta) | 2 | FFX, with ClipDrop as backup |
 | Pinterest video Pins and pin.it (beta) | 1 | WebDownloader |
@@ -22,7 +23,13 @@ The default app accepts a public HTTPS post or direct file link. See the [source
 | Dropbox shared videos | 1 | Dropbox’s file host |
 | Google Drive shared videos | 0 verified | A direct read is attempted with Google only. The checked links failed in Chrome. |
 
-The app has 41 checked combinations and four beta combinations across 25 source names, plus Dropbox. Eleven combinations are backups. The counts include alternate publisher endpoints. Several may lead to the same file host, upstream service or operator. Some short share links supply too little information for every lookup.
+The app has 41 checked combinations and seven beta combinations across 25 source names, plus Dropbox. Thirteen combinations are backups. The counts include alternate publisher endpoints. Several may lead to the same file host, upstream service or operator. Some short share links supply too little information for every lookup.
+
+### Facebook videos (beta)
+
+KittyKit extracts a numeric ID from Watch, video.php, Reel or page video links. A short fb.watch or Facebook share link must first resolve to an HTTPS Facebook video or Reel. The redirect checkers receive the clean short link. The video services receive only a standard Watch link with the ID. KittyKit excludes group URLs and never sends browser cookies or a Facebook login to the services.
+
+ClipDrop goes first. If its lookup fails, takes eight seconds or returns a broken file, Video Redes and WebDownloader can try. The first two services must echo the correct link and supply a signed MP4 on a Facebook video host. Both can point to the same underlying asset. WebDownloader checks the ID and can deliver the file from its own infrastructure. The browser checks the file type and playback before enabling Download. See [results and limitations](source-checks.md#facebook-follow-up).
 
 ### Twitch clips and Pinterest video Pins (beta)
 
@@ -51,7 +58,7 @@ The following describes the requests the app makes. Each provider controls its o
 | FFX | Public post URL via `/ffx/`. The reply lists media choices. | A signed FFX stream, a reviewed delivery service or the publisher, depending on the platform. |
 | WebDownloader | `POST /api/v1/info` for the available formats. | The winner receives a separate download job. Its server can combine tracks and streams the MP4 back. |
 | Video Downloader API | `POST /extract` for available formats. | A second request gets a combined TikTok MP4 or asks the winning server to merge X video and sound. |
-| Video Redes | If the main sources are slow or fail, the browser sends a public LinkedIn or X post to the community server’s `/api/extract` endpoint. | A verified LinkedIn or X file host. KittyKit ignores document previews and server download jobs. |
+| Video Redes | If the main sources are slow or fail, the browser sends a public Facebook, LinkedIn or X post to the community server’s `/api/extract` endpoint. | A verified Facebook, LinkedIn or X file host. KittyKit ignores document previews and server download jobs. |
 | Void | If the primary TikTok services fail or stall, verifies the input link, platform and video response. | A permitted TikTok video host. |
 | TikWM | TikTok URL and an ID check for full-length links. | TikTok’s video host. |
 | Jawad Tech | TikTok URL and checks for a video result. | TikTok’s video host. |
@@ -63,7 +70,7 @@ The following describes the requests the app makes. Each provider controls its o
 | Bluesky | The public post thread, author identity and video content ID. | The author’s Bluesky storage server. |
 | FxBluesky | The post record and the video ID in its cache URL. | KittyKit uses the ID to get the original from Bluesky storage. |
 | Slingshot | The public post and the author’s storage address in parallel. | The author’s Bluesky storage server. |
-| ClipDrop | Public link and matching video details. | A LinkedIn or Mastodon file, a Twitch clip, a Bluesky file identified from a playlist, or an Instagram video. For Instagram, KittyKit can verify and combine separate audio and video tracks locally. |
+| ClipDrop | Public link and matching video details. | A Facebook, LinkedIn or Mastodon file, a Twitch clip, a Bluesky file identified from a playlist, or an Instagram video. For Instagram, KittyKit can verify and combine separate audio and video tracks locally. |
 | Mastodon | Public status and video attachments. | The Mastodon.social file host. |
 | PeerTube | Local video details including the publisher’s download setting. | An eligible MP4 on PeerTube.fr. |
 | Wikimedia | Original file information for a Commons WebM page. | Wikimedia’s upload server. KittyKit converts WebM to MP4 on the device. |
@@ -150,7 +157,7 @@ The [video registry](../src/video-routes.json) enables FFX for YouTube, Instagra
 
 ## WebDownloader requests
 
-KittyKit uses [the public two-step API](https://save.brianrianrehan.com/docs). The initial POST to `/api/v1/info` must advertise an MP4 video track. For YouTube, TikTok, Dailymotion and Pinterest, KittyKit checks the video ID. For Instagram the service can return an internal item ID. For X it reports a media ID, so KittyKit checks the thumbnail path for that ID and requires an audio offer. This cannot independently confirm the original tweet ID. Only a winner receives a second POST to `/api/v1/download`, with a 720p MP4 preference and a binary response.
+KittyKit uses [the public two-step API](https://save.brianrianrehan.com/docs). The initial POST to `/api/v1/info` must advertise an MP4 video track. For YouTube, TikTok, Dailymotion, Facebook and Pinterest, KittyKit checks the video ID. Facebook may omit track flags on progressive MP4s marked `sd` or `hd`. Those entries also require a positive duration. For Instagram the service can return an internal item ID. For X it reports a media ID, so KittyKit checks the thumbnail path for that ID and requires an audio offer. This cannot independently confirm the original tweet ID. Only a winner receives a second POST to `/api/v1/download`, for a binary MP4, preferring 720p or the best available quality for Facebook.
 
 WebDownloader can take 80 seconds to return the file. KittyKit hides the early restart button during that transfer. HTTP 409 can mean the same URL is already queued from this IP or the file is still being prepared. KittyKit tries remaining sources first. If none succeeds, it retries the refused request once after 30 seconds, respecting a longer visible `Retry-After` up to 60 seconds. Longer delays require a manual retry. Leaving the preview cancels the countdown. HTTP 425 means a job exceeded the wait window, so KittyKit does not resubmit it automatically.
 

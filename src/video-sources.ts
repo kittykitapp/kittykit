@@ -69,8 +69,11 @@ const webDownloader:Resolver=async(post,signal)=>{
   const matches=post.platform==='X' ? xMedia : info?.id===post.id || (post.platform==='Instagram' &&
     info?.downloadEngine==='brr-snapsaver' && /^[a-f0-9]{12}$/.test(info.id))
   if(reply?.success!==true || !matches || !Array.isArray(info.formats) ||
-     !info.formats.some((f:{hasVideo?:boolean,hasAudio?:boolean,ext?:string})=>
-       f?.hasVideo===true && f.ext==='mp4') ||
+     !info.formats.some((f:{hasVideo?:boolean,formatId?:string,ext?:string})=>
+       f?.ext==='mp4' && (f.hasVideo===true ||
+         // Facebook's progressive sd/hd files may have no stream flags.
+         // Require a duration and exact ID, then verify the actual MP4 below.
+         (post.platform==='Facebook' && info.durationSeconds>0 && (f.formatId==='sd'||f.formatId==='hd')))) ||
      info.galleryFileCount || info.galleryWillCreateVideo)return {urls:[]}
   const endpoint=new URL('/api/v1/download?wait=true&download=true',origin)
   const separate=info.formats.some((f:{hasVideo?:boolean,hasAudio?:boolean,resolution?:string,abr?:number})=>
@@ -78,7 +81,7 @@ const webDownloader:Resolver=async(post,signal)=>{
   return {
     urls:[endpoint],
     ...(separate ? {mp3:endpoint,audioBody:JSON.stringify({url:post.url,format:'audio',outputFormat:'mp3'})} : {}),
-    downloadBody:JSON.stringify({url:post.url,format:'video',quality:'720p',outputFormat:'mp4'})
+    downloadBody:JSON.stringify({url:post.url,format:'video',quality:post.platform==='Facebook'?'best':'720p',outputFormat:'mp4'})
   }
 }
 
@@ -190,11 +193,28 @@ function linkedInVideo(file:URL){
     /^\/playlist\/vid\/v2\/[\w-]+\/mp4-[\w-]+\/[\w-]+\/\d+\/\d+$/.test(file.pathname)
 }
 
+function facebookVideo(value:unknown){
+  const file=publicFile(value)
+  if(file && /^video-[a-z0-9-]+\.xx\.fbcdn\.net$/.test(file.hostname) &&
+     /^\/o1\/v\/t2\/f2\/m\d+\/[\w-]+\.mp4$/.test(file.pathname) &&
+     file.searchParams.get('oh') && file.searchParams.get('oe'))return file
+}
+
 const clipDrop:Resolver=async(post,signal)=>{
   const endpoint=new URL('https://clipdrop-ten-sage.vercel.app/api/v1/download')
   const data=await metadata(endpoint,signal,JSON.stringify({url:post.url}))
   if(data?.ok!==true || data.kind!=='video' || data.platform_id!==post.platform.toLowerCase() ||
      data.source_url!==post.url.replace('https://www.','https://') || !Array.isArray(data.downloads))return {urls:[]}
+  if(post.platform==='Facebook'){
+    // Only use signed progressive MP4s. Separate tracks need the merge job.
+    if(!(data.duration_seconds>0))return {urls:[]}
+    for(const entry of data.downloads){
+      if(entry?.type!=='video' || entry.format!=='MP4' || entry.quality!=='MP4' || entry.label!=='Download file')continue
+      const file=facebookVideo(entry.url)
+      if(file)return {urls:[file]}
+    }
+    return {urls:[]}
+  }
   const item=data.downloads.find((entry:{type:string,format:string})=>entry?.type==='video' && entry.format==='MP4')
   const file=publicFile(item?.url)
   if(!file)return {urls:[]}
@@ -230,6 +250,18 @@ function xVideo(value:unknown,id?:string){
 const videoRedes:Resolver=async(post,signal)=>{
   const url=post.platform==='LinkedIn' && !post.short && !post.url.endsWith('/')?post.url+'/':post.url
   const result=await metadata(new URL('https://redes-download.up.railway.app/api/extract'),signal,JSON.stringify({url}))
+  if(post.platform==='Facebook'){
+    // This provider returns Facebook metadata at the top level. Never use
+    // its suggested request headers or fetch unrecognized fallback URLs.
+    if(result?.success!==true || result.platform!=='facebook' || result.original_url!==post.url ||
+       !(result.duration>0) || !Array.isArray(result.formats))return {urls:[]}
+    for(const quality of ['hd','sd']){
+      const item=result.formats.find((f:{format_id?:string,ext?:string})=>f?.format_id===quality && f.ext==='mp4')
+      const file=facebookVideo(item?.url)
+      if(file)return {urls:[file]}
+    }
+    return {urls:[]}
+  }
   const data=result?.data
   const original=publicFile(data?.original_url)
   const resolved=original && socialPost(original)
@@ -388,6 +420,7 @@ export async function raceVideo(post:SocialPost,signal:AbortSignal,report:VideoR
     signal.throwIfAborted()
     if(!expanded)throw Error(post.platform==='Pinterest'
       ?'Couldn’t find a video Pin from this short link. Copy the full Pin link from Pinterest.'
+      :post.platform==='Facebook'?'Open the video on Facebook and copy its full video or Reel link.'
       :'This short link didn’t lead to a public LinkedIn post. Copy the full post link from LinkedIn.')
     post=expanded
   }

@@ -43,7 +43,7 @@ function decodeLayer(value:string){
 // Recover a half-escaped post only when the original has no usable ID.
 // Never reinterpret a valid query, a signed file path or an embedded URL.
 function recoverPost(link:string){
-  if(!/^https:\/\/(?:[\w-]+\.)?(?:youtube\.com|youtu\.be|instagram\.com|tiktok\.com|reddit\.com|redd\.it)\//i.test(link) ||
+  if(!/^https:\/\/(?:[\w-]+\.)?(?:youtube\.com|youtu\.be|instagram\.com|tiktok\.com|reddit\.com|redd\.it|facebook\.com|fb\.watch)\//i.test(link) ||
      !/%(?:25|3f|3d|2f|26)/i.test(link) || priority(link)===3)return link
   let candidate=link
   for(let i=0;i<2;i++){

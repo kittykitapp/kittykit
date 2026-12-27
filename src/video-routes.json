@@ -3,6 +3,7 @@
   {"platform":"Instagram","sources":["BTCH","IrengCloud","WebDownloader","FFX","IG Linker","ClipDrop"],"backups":["ClipDrop"],"samples":[{"url":"https://www.instagram.com/reel/DNA6xIMhsdJ/"},{"url":"https://www.instagram.com/reel/DdHAoUpDZ5C/"}]},
   {"platform":"TikTok","sources":["TikWM","Jawad Tech","WebDownloader","IrengCloud","Video Downloader API","Void"],"backups":["Void"],"samples":[{"url":"https://www.tiktok.com/@aquietjourneybyana/video/7652063290713017622"},{"url":"https://www.tiktok.com/@quran_bgv14/video/7666205846820474134"}]},
   {"platform":"Dailymotion","sources":["WebDownloader"],"status":"beta","samples":[]},
+  {"platform":"Facebook","sources":["ClipDrop","Video Redes","WebDownloader"],"backups":["Video Redes","WebDownloader"],"status":"beta","samples":[{"url":"https://www.facebook.com/USGSDakotas/videos/368820610386931/"},{"url":"https://www.facebook.com/NWSMoreheadCity/videos/978020408902604/"}]},
   {"platform":"Twitch","sources":["FFX","ClipDrop"],"backups":["ClipDrop"],"status":"beta","samples":[]},
   {"platform":"Pinterest","sources":["WebDownloader"],"status":"beta","samples":[]},
   {"platform":"Reddit","sources":["FFX"],"samples":[{"url":"https://www.reddit.com/r/astrophotography/comments/1vmoj5j/"},{"url":"https://www.reddit.com/r/astrophotography/comments/1vn2u3f/"}]},

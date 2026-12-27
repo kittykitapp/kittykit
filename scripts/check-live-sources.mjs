@@ -12,7 +12,8 @@ const samples={
   Twitch:'https://clips.twitch.tv/TameBelovedPassionfruitRlyTho-sKqWTb5BYvbobSkk',
   Pinterest:'https://www.pinterest.com/pin/664281013778109217/',
   Dailymotion:'https://www.dailymotion.com/video/xb6j0xm',
-  Facebook:'https://www.facebook.com/video.php?v=637842556329505',
+  FacebookSecond:routes.find(row=>row.platform==='Facebook').samples[1].url,
+  FacebookLegacy:'https://www.facebook.com/video.php?v=637842556329505',
   Vimeo:'https://vimeo.com/56015672',
   GIPHY:'https://giphy.com/gifs/cat-JIX9t2j0ZTN9S',
   Imgur:'https://imgur.com/OB0y6MR',
@@ -44,6 +45,9 @@ const production=process.argv.includes('--production')
 const failover=process.argv.includes('--fail-first')
 function offline(sample,url){
   const host=url.hostname, path=url.pathname
+  if(sample.startsWith('Facebook'))return host==='clipdrop-ten-sage.vercel.app' ||
+    (process.argv.includes('--no-webdownloader') && host==='save.brianrianrehan.com') ||
+    (process.argv.includes('--no-redes') && host==='redes-download.up.railway.app')
   if(sample.startsWith('PeerTube') && process.argv.includes('--pair2jeux'))return path.startsWith('/api/') && host!=='videos.pair2jeux.tube'
   if(sample==='GitHub')return host==='raw.githubusercontent.com'
   if(sample==='CommonsPhoto')return path==='/w/api.php'

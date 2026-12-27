@@ -14,6 +14,7 @@ export const aliases=new Map([
 ])
 const brands=new Map([
   ['youtube.com','YouTube'],['instagram.com','Instagram'],['tiktok.com','TikTok'],
+  ['facebook.com','Facebook'],
   ['x.com','X'],['dailymotion.com','Dailymotion'],['linkedin.com','LinkedIn'],
   ['pinterest.com','Pinterest'],['reddit.com','Reddit'],['twitch.tv','Twitch'],
   ['bsky.app','Bluesky'],['mastodon.social','Mastodon'],

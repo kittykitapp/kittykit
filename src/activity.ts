@@ -1,7 +1,7 @@
 // Only stamp progress is kept. No link history or visitor ID.
 export const platforms = {
   youtube:'YouTube',instagram:'Instagram',tiktok:'TikTok',dailymotion:'Dailymotion',twitch:'Twitch',
-  pinterest:'Pinterest',reddit:'Reddit',x:'X',peertube:'PeerTube',bluesky:'Bluesky',linkedin:'LinkedIn',
+  pinterest:'Pinterest',reddit:'Reddit',x:'X',peertube:'PeerTube',bluesky:'Bluesky',linkedin:'LinkedIn',facebook:'Facebook',
   mastodon:'Mastodon',commons:'Wikimedia Commons',dropbox:'Dropbox',drive:'Google Drive',web:'Other sites',
   imgur:'Imgur',github:'GitHub',giphy:'GIPHY',adobe:'Adobe',vecteezy:'Vecteezy',
 }
