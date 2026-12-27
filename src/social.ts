@@ -1,5 +1,6 @@
 import {publicPost} from './links'
 import {videoEdition} from './build'
+import {redditHost} from './shared-sites'
 
 export type SocialPost = {platform: string; url: string; id: string; short?: boolean; expandFirst?:boolean}
 
@@ -54,7 +55,7 @@ export function socialPost(input: URL): SocialPost | undefined {
   }
 
   if (videoEdition && /^(?:(?:www|mobile|m)\.)?(?:twitter|x)\.com$/.test(host)) {
-    const tweet=path.match(/^\/([\w]{1,15}|i\/web)\/status\/(\d{10,22})(?:\/video\/1)?$/)
+    const tweet=path.match(/^\/([\w]{1,15}|i\/web)\/status\/(\d{10,22})(?:\/(?:video|photo)\/[1-4])?$/)
     if(tweet)return post('X',tweet[2],'x.com/'+tweet[1]+'/status/'+tweet[2])
   }
 
@@ -75,15 +76,15 @@ export function socialPost(input: URL): SocialPost | undefined {
     }
   }
 
-  if (['reddit.com', 'www.reddit.com', 'old.reddit.com', 'new.reddit.com', 'm.reddit.com', 'redd.it'].includes(host)) {
+  if (redditHost(host) && (host==='redd.it'||host.endsWith('reddit.com'))) {
     const match = host === 'redd.it' ? path.match(/^\/([a-z0-9]{3,12})$/i)
-      : path.match(/^\/(?:(?:r|user)\/[\w-]{2,32}\/)?comments\/([a-z0-9]{3,12})(?:\/[^/]{1,512}(?:\/[a-z0-9]{3,12})?)?$/i)
+      : path.match(/^\/(?:(?:r|user|u)\/[\w-]{1,32}\/)?(?:comments|gallery|duplicates)\/([a-z0-9]{3,12})(?:\/[^/]{1,512}(?:\/[a-z0-9]{3,12})?)?$/i)
     if (match) {
       const community = path.match(/^\/r\/\w{2,32}\//)?.[0] || '/'
       return post('Reddit', match[1], 'www.reddit.com' + community + 'comments/' + match[1] + '/')
     }
     if (host !== 'redd.it') {
-      const share = path.match(/^\/r\/\w{2,32}\/s\/([a-zA-Z0-9]{6,24})$/)
+      const share = path.match(/^\/(?:(?:r|user|u)\/[\w-]{1,32}\/)?s\/([a-zA-Z0-9]{5,40})$/)
       if (share) return {...post('Reddit', share[1], 'www.reddit.com' + path), short:true}
     }
   }

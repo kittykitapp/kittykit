@@ -1,11 +1,12 @@
 import {singleFile,videoEdition} from './build'
 import {analyticsEnabled,track} from './analytics'
 import {inputFormat} from './input-format'
-import routes from './video-routes.json'
+import routes from './active-routes'
 import {bucketKeys,type Metric,type WindowRange} from './periods'
 
 export type Board='domains'|'sources'
-const sources=new Set([...routes.flatMap(route=>route.sources),'Direct'])
+// Retain valid historical totals when a provider is turned off.
+const sources=new Set([...routes.flatMap(route=>route.sources),'FFX','Direct'])
 
 export type Row={label:string,value:number}
 export type DomainStats={rows:Row[],total:number}
@@ -33,6 +34,11 @@ async function write(section:'domains'|'views'|'files',key:string,source?:string
   })
   try{
     let response=await send(values)
+    // During a rollout the database can still have the previous source list.
+    // Keep totals and traffic together without attributing a win to another host.
+    if(section==='domains' && source && [401,403].includes(response.status) && ['Pair 2 Jeux','Cobalt'].includes(source)){
+      response=await send(Object.fromEntries(Object.entries(values).filter(([key])=>!key.startsWith('sources/'))))
+    }
     // A device clock outside the server's current buckets should still count.
     if(section==='domains' && [401,403].includes(response.status))response=await send(basic)
     if(!response.ok)throw Error('Counter unavailable')

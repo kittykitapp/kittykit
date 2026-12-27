@@ -6,8 +6,9 @@ import {videoEdition,singleFile} from './build'
 import {socialPost} from './social'
 import {driveFile,dropboxFile} from './drive'
 import {platforms,stamps,type Stamp,type Platform} from './activity'
-import routes from './video-routes.json'
+import routes from './active-routes'
 import {lookupFor} from './discovery'
+import {adobeViewer,redditHost,stockPage} from './shared-sites'
 
 // The only analytics boundary. No arbitrary strings, URLs, DOM text or errors.
 const id = import.meta.env.VITE_GA4_ID ?? import.meta.env.VITE_FIREBASE_MEASUREMENT_ID ?? (videoEdition && !singleFile ? 'G-XYGBX42BLY' : '')
@@ -50,9 +51,10 @@ const events = new Set([
   'menu_open','menu_link','footer_open','dialog_close','cat_pet','cat_high_five','cat_chase','counter_view','counter_recorded',
   'shortcut_download','source_attempt','source_result','source_retry','transfer_result','backup_started','audio_retry',
   'directory_open','cover_preview','frame_preview','dashboard_open','dashboard_view','stamp_earned','sample_tap','counter_error','counter_tap','consent_granted','app_error',
+  'source_handoff',
 ])
 const allowed = {
-  entry_method:['manual','paste','clipboard','sample','picker','shared_file','shared_url','shared_text','shared_title','shortcut','query'],
+  entry_method:['manual','paste','clipboard','drop','sample','picker','shared_file','shared_url','shared_text','shared_title','shortcut','query'],
   provider:[...Object.keys(platforms),'device'],
   resolver:resolvers,
   route_type:['primary','backup','direct'],
@@ -102,6 +104,12 @@ export function providerFor(url:URL):Platform{
   if(platform && Object.hasOwn(platforms,platform))return platform as Platform
   if(driveFile(url))return 'drive'
   if(dropboxFile(url))return 'dropbox'
+  if(redditHost(url.hostname))return 'reddit'
+  if(adobeViewer(url))return 'adobe'
+  if(stockPage(url))return 'vecteezy'
+  if(/^(?:www\.)?github\.com$|^raw\.githubusercontent\.com$/.test(url.hostname))return 'github'
+  if(/^(?:(?:www|i|m)\.)?imgur\.com$/.test(url.hostname))return 'imgur'
+  if(/^(?:(?:www|media\d*)\.)?giphy\.com$/.test(url.hostname))return 'giphy'
   return lookupFor(url)?.kind||'web'
 }
 export function earned(ids:Stamp[]){
@@ -210,7 +218,7 @@ function watchUI(){
   const sections:Record<string,string>={siteMenu:'menu',shortcut:'shortcut',fileShareHelp:'file_share',choices:'choices',privacy:'privacy'}
   document.querySelectorAll('dialog').forEach(el=>el.addEventListener('close',()=>track('dialog_close',{section:sections[el.id]||'notice'})))
   document.querySelector('form input')?.addEventListener('focus',()=>track('link_focus'))
-  document.querySelector('form input')?.addEventListener('paste',()=>track('link_paste'))
+  document.querySelector('form input')?.addEventListener('paste',e=>{if(!(e as ClipboardEvent).clipboardData?.files?.length)track('link_paste')})
   window.addEventListener('appinstalled',()=>track('app_installed'))
   window.addEventListener('online',()=>track('app_online'))
   window.addEventListener('offline',()=>track('app_offline'))

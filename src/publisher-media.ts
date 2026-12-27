@@ -1,6 +1,6 @@
 import type {SocialPost} from './social'
 import {lookupFor,fromLookup} from './discovery'
-import {request,read,fileLimit} from './source'
+import {request,read,fileLimit,HttpError,UnreadableLink} from './source'
 
 const missing='No usable media details were returned.'
 export async function metadata(url: URL,signal: AbortSignal,payload?:string) {
@@ -73,10 +73,16 @@ export async function mastodon(post:SocialPost,signal:AbortSignal,batch=false) {
   const data=await metadata(url,signal)
   const status=batch ? data?.[0] : data
   if(status?.id!==post.id || status.visibility!=='public' || status.url!==post.url || !Array.isArray(status.media_attachments))throw Error(missing)
-  for(const item of status.media_attachments){
+  const items:{url:URL,kind:'image'|'video'}[]=[]
+  for(const item of status.media_attachments.slice(0,8)){
     const file=publicFile(item?.url)
-    if(file && ['video','gifv'].includes(item.type) && attachment(file,post))return {urls:[file]}
+    if(!file)continue
+    if(['video','gifv'].includes(item.type) && attachment(file,post))items.push({url:file,kind:'video'})
+    if(item.type==='image' && file.hostname==='files.mastodon.social' &&
+      /^\/media_attachments\/files\/(?:[0-9]{3}\/){6}original\/[a-z0-9]+\.(?:jpe?g|webp|png|gif)$/i.test(file.pathname))
+      items.push({url:file,kind:'image'})
   }
+  if(items.length)return {items,urls:items.map(item=>item.url)}
   throw Error(missing)
 }
 
@@ -105,14 +111,26 @@ export async function bluesky(post:SocialPost,signal:AbortSignal) {
   const path='/app.bsky.feed.post/'+post.id
   const url=new URL('https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread')
   url.search=new URLSearchParams({uri:'at://'+actor+path,depth:'0',parentHeight:'0'}).toString()
-  const record=(await metadata(url,signal))?.thread?.post
+  let record
+  try{record=(await metadata(url,signal))?.thread?.post}
+  catch(error){
+    signal.throwIfAborted()
+    if(!(error instanceof UnreadableLink || (error instanceof HttpError && error.status>=500)))throw error
+    // The thread endpoint may be unavailable even when public individual
+    // records still work. Resolve the handle, then verify the full record URI.
+    const identity=new URL('https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle')
+    identity.searchParams.set('handle',actor)
+    const repo=actor.startsWith('did:')?actor:(await metadata(identity,signal))?.did
+    if(!/^did:plc:[a-z2-7]{24}$/.test(repo))throw Error(missing)
+    const single=new URL('https://public.api.bsky.app/xrpc/app.bsky.feed.getPosts')
+    single.searchParams.set('uris','at://'+repo+path)
+    record=(await metadata(single,signal))?.posts?.[0]
+    if(record?.author?.did!==repo)throw Error(missing)
+  }
   const did=record?.author?.did
-  const video=record?.record?.embed?.video
-  const cid=video?.ref?.$link
   if(!/^did:plc:[a-z2-7]{24}$/.test(did) || record?.uri!=='at://'+did+path ||
-    (actor!==did && actor.toLowerCase()!==record.author.handle?.toLowerCase()) ||
-    video?.mimeType!=='video/mp4' || typeof cid!=='string')throw Error(missing)
-  return skyBlob(post,signal,did,cid)
+    (actor!==did && actor.toLowerCase()!==record.author.handle?.toLowerCase()))throw Error(missing)
+  return skyMedia(post,signal,did,record?.record?.embed)
 }
 
 // The lookup services can identify the same author. Share one identity
@@ -146,9 +164,24 @@ export async function skyRecord(post:SocialPost,signal:AbortSignal){
   url.search=new URLSearchParams({repo:did,collection:'app.bsky.feed.post',rkey:post.id}).toString()
   const record=await metadata(url,signal)
   const embed=record?.value?.embed
-  if(record?.uri!=='at://'+did+'/app.bsky.feed.post/'+post.id ||
-     embed?.$type!=='app.bsky.embed.video' || embed.video?.mimeType!=='video/mp4')throw Error(missing)
-  return skyBlob(post,signal,did,embed.video.ref?.$link,origin.origin)
+  if(record?.uri!=='at://'+did+'/app.bsky.feed.post/'+post.id)throw Error(missing)
+  return skyMedia(post,signal,did,embed,origin.origin)
+}
+
+type SkyEmbed={$type?:string,video?:{mimeType:string,ref?:{$link:string}},images?:{image?:{mimeType:string,ref?:{$link:string}}}[],media?:SkyEmbed}
+async function skyMedia(post:SocialPost,signal:AbortSignal,did:string,record?:SkyEmbed,pds?:string){
+  const embed=record?.$type==='app.bsky.embed.recordWithMedia'?record.media:record
+  if(embed?.$type==='app.bsky.embed.images' && Array.isArray(embed.images)){
+    const urls:URL[]=[]
+    for(const entry of embed.images.slice(0,4)){
+      const image=entry?.image
+      if(!image?.ref?.$link || !/^image\/(jpeg|png|webp|gif)$/.test(image.mimeType))continue
+      urls.push(...(await skyBlob(post,signal,did,image.ref.$link,pds)).urls)
+    }
+    return {urls,photos:true}
+  }
+  if(embed?.video?.mimeType!=='video/mp4' || !embed.video.ref?.$link)throw Error(missing)
+  return skyBlob(post,signal,did,embed.video.ref.$link,pds)
 }
 
 async function skyBlob(post:SocialPost,signal:AbortSignal,did:string,cid:string,pds?:unknown){
@@ -169,9 +202,8 @@ export async function slingshot(post:SocialPost,signal:AbortSignal){
   const [record,identity]=await Promise.all([metadata(recordURL,signal),metadata(idURL,signal)])
   const embed=record?.value?.embed
   if((actor!==identity?.did && actor!==identity?.handle) || !identity?.pds ||
-     record?.uri!=='at://'+identity.did+'/app.bsky.feed.post/'+post.id ||
-     embed?.$type!=='app.bsky.embed.video' || embed.video?.mimeType!=='video/mp4')throw Error(missing)
-  return skyBlob(post,signal,identity.did,embed.video.ref?.$link,identity.pds)
+     record?.uri!=='at://'+identity.did+'/app.bsky.feed.post/'+post.id)throw Error(missing)
+  return skyMedia(post,signal,identity.did,embed,identity.pds)
 }
 
 export async function fxBluesky(post:SocialPost,signal:AbortSignal){

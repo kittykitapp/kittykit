@@ -13,15 +13,16 @@ export class HttpError extends Error {
     super(`The site returned HTTP ${status}. Check the link and try again.`)
   }
 }
+export class UnreadableLink extends Error {}
 
-export async function request(url: URL, signal: AbortSignal, redirect: RequestRedirect = 'follow', body?: URLSearchParams | string) {
+export async function request(url: URL, signal: AbortSignal, redirect: RequestRedirect = 'follow', body?: URLSearchParams | string, accept?:string) {
   const response = await fetch(url, {
     method: body === undefined ? 'GET' : 'POST', body,
-    headers: typeof body === 'string' ? {'Content-Type':'application/json'} : undefined,
+    headers: {...(typeof body==='string'?{'Content-Type':'application/json'}:{}),...(accept?{Accept:accept}:{})},
     signal, redirect, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store',
   }).catch(() => {
     signal.throwIfAborted()
-    throw Error('I couldn’t read this link. The site may limit browser access or be offline.')
+    throw new UnreadableLink('I couldn’t read this link. The site may limit browser access or be offline.')
   })
   if (!response.ok || !response.body || response.status === 206) {
     await response.body?.cancel()

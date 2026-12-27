@@ -13,7 +13,7 @@ export function dropboxFile(url: URL): URL | undefined {
   if (!match) return
   let name: string
   try { name = decodeURIComponent(match[2]) } catch { return }
-  if (/[\\/\p{C}]/u.test(name) || !/\.(mp4|m4v|webm|mov|mp3|wav|m4a|ogg|flac|aac|gif|bmp|avif|png|jpe?g|webp|pdf|zip|txt|md|csv|json|docx|pptx|xlsx)$/i.test(name)) return
+  if (!name || name==='.' || name==='..' || /[\\/\p{C}]/u.test(name)) return
   const keys = url.searchParams.getAll('rlkey')
   if (keys.length > 1 || (keys.length && !/^[\w-]{1,128}$/.test(keys[0]))) return
   if (match[1] === 'scl/fi' && !keys.length) return

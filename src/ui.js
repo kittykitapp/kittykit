@@ -1,7 +1,8 @@
 import {adFreeEdition,videoEdition} from './build'
 import {begin,track,failureReason,earned} from './analytics'
 import {record} from './activity'
-import {openLink,openLocalFile} from './preview'
+import {openLink} from './preview'
+import {openInputFile,setupFileInput} from './input-file'
 import {extractLink} from './platform'
 import {setupShortcut} from './dialog'
 import {setupAppShare} from './share-app'
@@ -22,10 +23,9 @@ picker.onchange = () => {
   const file=picker.files[0]
   if(!file) return
   clearFeedback()
-  begin('picker')
-  track('file_chosen')
-  openLocalFile(file)
+  openInputFile(file,'picker')
 }
+if(videoEdition)setupFileInput()
 const pages = {
   terms:['Terms','Only save content you have permission to use. Keep the original until you’ve checked your copy.'],
   about:['About KittyKit',adFreeEdition?'Paste a supported post or file link. KittyKit checks the file, then shows a preview and download options. Use + to convert a file on this device.':'Paste a link or tap + to open a file. Preview it, choose a format and download your copy. Your browser does the converting, right here on your device.']

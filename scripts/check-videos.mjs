@@ -1,3 +1,5 @@
+import {checkFallbacks} from './check-fallbacks.mjs'
+import {checkCobalt} from './check-cobalt.mjs'
 // The shipping build, with fixture publishers and a recording-only Firebase SDK.
 import {checkSharing} from './check-sharing.mjs'
 import {checkPreviews} from './check-previews.mjs'
@@ -242,6 +244,8 @@ try{
   await direct.page.close()
   const privatePreview=await fixture(browser,'en-US','gpc')
   await checkPreviews(privatePreview,origin,mp4)
+  await checkCobalt(browser,mp4)
+  await checkFallbacks(browser,mp4)
   assert.deepEqual(privatePreview.writes,[])
   const {page:p,calls,errors,writes}=await fixture(browser,'fr-FR')
   await p.goto(origin+'/?utm_source=producthunt&unknown=privateQuery')

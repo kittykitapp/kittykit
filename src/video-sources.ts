@@ -1,16 +1,19 @@
+import {redditTracks} from './reddit-video'
+import {resolveCobalt} from './cobalt'
 import {track,elapsed,failureReason} from './analytics'
 import {choosePhoto,resolveFFX} from './ffx'
+import {choose} from './choices'
 import {expandShare} from './expand-share'
 import {instagramPermalink,socialPost,type SocialPost} from './social'
 import {metadata,publicFile,attachment,twitchClip,bluesky,fxBluesky,slingshot,skyPlaylist,skyRecord,mastodon,peerTube,wikimedia,commonsRest} from './publisher-media'
-import routes from './video-routes.json'
+import routes from './active-routes'
 import {asFile,keepFor,storageMessage} from './scratch'
 import {HttpError,fileLimit,request,type Report} from './source'
 import {hasAudioTrack,verifyResponse,verifyFile} from './verified'
 import {encode} from './prepare'
 
 export type VideoReport = ((text:string, options?:{allowRestart:boolean,source?:string})=>void) & Pick<Report,'preview'>
-type Offer = {urls:URL[],cover?:URL,photos?:boolean,mp3?:URL,audioBody?:string,downloadBody?:string,soundtrack?:URL}
+type Offer = {urls:URL[],items?:{url:URL,kind:'video'|'image'}[],cover?:URL,photos?:boolean,mp3?:URL,audioBody?:string,downloadBody?:string,soundtrack?:URL}
 type Resolver = (post:SocialPost, signal:AbortSignal)=>Promise<Offer>
 type Source = {name:string, resolve:Resolver, fallback?:boolean}
 
@@ -67,7 +70,7 @@ const webDownloader:Resolver=async(post,signal)=>{
     info?.downloadEngine==='brr-snapsaver' && /^[a-f0-9]{12}$/.test(info.id))
   if(reply?.success!==true || !matches || !Array.isArray(info.formats) ||
      !info.formats.some((f:{hasVideo?:boolean,hasAudio?:boolean,ext?:string})=>
-       f?.hasVideo===true && f.ext==='mp4' && (post.platform!=='Dailymotion' || f.hasAudio===true)) ||
+       f?.hasVideo===true && f.ext==='mp4') ||
      info.galleryFileCount || info.galleryWillCreateVideo)return {urls:[]}
   const endpoint=new URL('/api/v1/download?wait=true&download=true',origin)
   const separate=info.formats.some((f:{hasVideo?:boolean,hasAudio?:boolean,resolution?:string,abr?:number})=>
@@ -238,28 +241,45 @@ const videoRedes:Resolver=async(post,signal)=>{
   return {urls:[]}
 }
 
+// Never treat the card, avatar or preview image as an attachment. Keep
+// each post's order and fetch only the item selected in the gallery.
+function xAttachments(entries:unknown,vx:boolean):Offer{
+  const items:NonNullable<Offer['items']>=[]
+  if(!Array.isArray(entries) || entries.length>4)return {urls:[]}
+  for(const item of entries){
+    if(item?.type==='photo' || item?.type==='image'){
+      const file=publicFile(item.url)
+      if(file?.origin!=='https://pbs.twimg.com' || !/^\/media\/[\w-]+\.(?:jpeg|jpg|png|webp)$/i.test(file.pathname))continue
+      file.search='?name=orig'
+      items.push({url:file,kind:'image'})
+    }else if(item?.type==='video' && (vx?typeof item.id_str==='string':item.format==='video/mp4')){
+      const url=xVideo(item.url,vx?item.id_str:undefined)[0]
+      if(url)items.push({url,kind:'video'})
+    }
+  }
+  return {items,urls:items.map(item=>item.url)}
+}
+
 const fxTwitter:Resolver=async(post,signal)=>{
   const data=await metadata(new URL('https://api.fxtwitter.com/status/'+post.id),signal)
-  const videos=data?.tweet?.media?.videos
-  if(data?.code!==200 || data.tweet?.id!==post.id || !Array.isArray(videos) || videos.length!==1)return {urls:[]}
-  const item=videos[0]
-  return {urls:item?.type==='video' && item.format==='video/mp4'?xVideo(item.url):[]}
+  if(data?.code!==200 || data.tweet?.id!==post.id)return {urls:[]}
+  const media=data.tweet.media
+  return xAttachments(media?.all??media?.videos??media?.photos,false)
 }
 
 const vxTwitter:Resolver=async(post,signal)=>{
   const api=new URL('https://api.vxtwitter.com')
   api.pathname=new URL(post.url).pathname
   const data=await metadata(api,signal)
-  const media=data?.media_extended
-  if(data?.tweetID!==post.id || !Array.isArray(media) || media.length!==1)return {urls:[]}
-  const item=media[0]
-  return {urls:item?.type==='video' && typeof item.id_str==='string'?xVideo(item.url,item.id_str):[]}
+  if(data?.tweetID!==post.id)return {urls:[]}
+  return xAttachments(data.media_extended,true)
 }
 
 // This is the executable registry. Only the reviewed platform/source pairs
-// in video-routes.json may receive a share. No remote provider configuration.
+// in active-routes.ts may receive a share. No remote provider configuration.
 const sources:Source[]=[
   {name:'FFX',resolve:resolveFFX},
+  {name:'Cobalt',resolve:resolveCobalt},
   {name:'WebDownloader',resolve:webDownloader},
   {name:'TikWM',resolve:tikwm},
   {name:'Video Downloader API',resolve:videoDownloaderAPI},
@@ -280,6 +300,7 @@ const sources:Source[]=[
   {name:'Void',resolve:voidTikTok},
   {name:'MakerTube',resolve:(post,signal)=>peerTube(post,signal,'makertube.net')},
   {name:'InfoSec Video',resolve:(post,signal)=>peerTube(post,signal,'video.infosec.exchange')},
+  {name:'Pair 2 Jeux',resolve:(post,signal)=>peerTube(post,signal,'videos.pair2jeux.tube')},
   {name:'Commons REST',resolve:commonsRest},
   {name:'Mastodon batch',resolve:(post,signal)=>mastodon(post,signal,true)},
   {name:'Bluesky PDS',resolve:skyRecord},
@@ -442,9 +463,31 @@ export async function raceVideo(post:SocialPost,signal:AbortSignal,report:VideoR
   throw failure ?? Error(unavailable)
 }
 
+// A direct Reddit clip never goes to a post resolver. If a rendition is
+// missing or fails playback, try the next declared size on the same host.
+export async function directReddit(id:string,signal:AbortSignal,report:VideoReport){
+  const post={platform:'Reddit',id,url:'https://v.redd.it/'+id}
+  report('Checking Reddit for the video…')
+  const {urls,soundtrack}=await redditTracks(id,AbortSignal.any([signal,AbortSignal.timeout(12000)]))
+  for(const [index,url] of urls.entries()){
+    try{
+      return await transferVideo(post,'v.redd.it',{urls:[url],soundtrack},signal,report,false)
+    }catch(error){
+      signal.throwIfAborted()
+      if(index===urls.length-1 || !(error instanceof Error) || error.message===storageMessage ||
+        /HTTP 429|without access/.test(error.message))throw error
+      report('Trying another size…')
+    }
+  }
+  throw Error('No video available.')
+}
+
 async function transferVideo(post:SocialPost,label:string,offer:Offer,signal:AbortSignal,report:VideoReport,backupReady:boolean){
   signal.throwIfAborted()
-  const url=offer.photos ? await choosePhoto(offer.urls,post,signal) : offer.urls[0]
+  const url=offer.items && offer.items.length>1
+    ?await choose(offer.items.map(({url,kind},index)=>({url,label:(kind==='image'?'Photo ':'Video ')+(index+1)})),new URL(post.url),signal)
+    :offer.photos ? await choosePhoto(offer.urls,post,signal) : offer.urls[0]
+  const image=offer.photos || offer.items?.find(item=>item.url===url)?.kind==='image'
   const stalled=new AbortController()
   const transfer=AbortSignal.any([signal,stalled.signal])
   let timer=0
@@ -460,7 +503,7 @@ async function transferVideo(post:SocialPost,label:string,offer:Offer,signal:Abo
   // progress watchdog. Server-side merge jobs need their preparation time.
   if(label==='WebDownloader')progress('Preparing video… This can take up to 80 seconds.',90000)
   else if(offer.downloadBody)progress('Preparing video…',90000)
-  else progress(offer.photos?'Opening photo…':'Getting video…',backupReady?backupDelay:45000)
+  else progress(image?'Opening photo…':'Getting video…',backupReady?backupDelay:45000)
   try{
     // Bluesky's public getBlob endpoint may redirect a GET to its R2 bucket.
     // Accept only that account, the matching server and exactly the same blob.
@@ -477,9 +520,12 @@ async function transferVideo(post:SocialPost,label:string,offer:Offer,signal:Abo
         throw Error('Unexpected Bluesky delivery address.')
       }
     }
-    const file=await verifyResponse(response,post.platform+'-'+post.id,transfer,progress,offer.photos?'image':'video')
+    const file=await verifyResponse(response,post.platform+'-'+post.id,transfer,progress,image?'image':'video')
     transfer.throwIfAborted()
-    if(offer.photos)return keepFor(file,signal)
+    if(image)return keepFor(file,signal)
+    // Dailymotion often lists the sound and picture as separate tracks.
+    // Its combined job must actually return audio before it can win.
+    if(post.platform==='Dailymotion' && !hasAudioTrack(file))throw Error('This copy is missing its audio.')
     if(offer.soundtrack && !hasAudioTrack(file)){
       progress('Getting the audio track…')
       const audio=await request(offer.soundtrack,transfer,'error')

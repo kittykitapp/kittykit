@@ -25,7 +25,7 @@
         ".read": "query.orderByValue === true && query.limitToLast != null && query.limitToLast <= 50 && query.startAt === null && query.endAt === null && query.equalTo === null",
         ".indexOn": ".value",
         "$key": {
-          ".write": "$key.matches(/^(FFX|WebDownloader|BTCH|IrengCloud|IG Linker|ClipDrop|TikWM|Jawad Tech|Video Downloader API|Void|FxTwitter|VXTwitter|Video Redes|PeerTube|MakerTube|InfoSec Video|Bluesky|FxBluesky|Slingshot|Bluesky PDS|Mastodon|Mastodon batch|Wikimedia|Commons REST|Direct)$/) && newData.getPriority() === null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.isNumber() && newData.val() === data.val() + 1 && newData.val() <= 9007199254740991))",
+          ".write": "$key.matches(/^(FFX|WebDownloader|BTCH|IrengCloud|IG Linker|ClipDrop|TikWM|Jawad Tech|Video Downloader API|Void|FxTwitter|VXTwitter|Video Redes|PeerTube|MakerTube|InfoSec Video|Bluesky|FxBluesky|Slingshot|Bluesky PDS|Mastodon|Mastodon batch|Wikimedia|Commons REST|Pair 2 Jeux|Direct)$/) && newData.getPriority() === null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.isNumber() && newData.val() === data.val() + 1 && newData.val() <= 9007199254740991))",
           ".validate": "newData.parent().parent().child('total').val() === (root.child('leaderboard/total').exists() ? root.child('leaderboard/total').val() + 1 : 1)"
         }
       },

@@ -17,6 +17,7 @@ const brands=new Map([
   ['x.com','X'],['dailymotion.com','Dailymotion'],['linkedin.com','LinkedIn'],
   ['pinterest.com','Pinterest'],['reddit.com','Reddit'],['twitch.tv','Twitch'],
   ['bsky.app','Bluesky'],['mastodon.social','Mastodon'],
+  ['github.com','GitHub'],['imgur.com','Imgur'],['giphy.com','GIPHY'],['adobe.com','Adobe'],
 ])
 export function domainLabel(domain:string){
   return brands.get(aliases.get(domain)??domain)??domain

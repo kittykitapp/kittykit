@@ -35,5 +35,10 @@ export async function firstPaint(root,html){
     html=html.replace(tag,()=>'<style>'+css+'</style>')
     await unlink(root+name)
   }
-  return html.replace('</head>',preview+'</head>')
+  // Standalone launches paint a lightweight still while the local GIF decodes.
+  const still=await sharp(art+'kitty-launch.gif').resize(240).webp().toBuffer()
+  const launch=(await readFile('src/launch.html','utf8'))
+    .replace('__STILL__','data:image/webp;base64,'+still.toString('base64'))
+    .replace('__SIGNATURE__','data:image/svg+xml;base64,'+await readFile(art+'wordmark.svg','base64'))
+  return html.replace('</head>',preview+'</head>').replace('<body>',()=>'<body>'+launch)
 }

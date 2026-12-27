@@ -3,6 +3,7 @@ export const platforms = {
   youtube:'YouTube',instagram:'Instagram',tiktok:'TikTok',dailymotion:'Dailymotion',twitch:'Twitch',
   pinterest:'Pinterest',reddit:'Reddit',x:'X',peertube:'PeerTube',bluesky:'Bluesky',linkedin:'LinkedIn',
   mastodon:'Mastodon',commons:'Wikimedia Commons',dropbox:'Dropbox',drive:'Google Drive',web:'Other sites',
+  imgur:'Imgur',github:'GitHub',giphy:'GIPHY',adobe:'Adobe',vecteezy:'Vecteezy',
 }
 export type Platform = keyof typeof platforms
 export const stamps = {

@@ -88,7 +88,7 @@ html:has(.storyPage:not([hidden])){
   scroll-padding-top:calc(84px + env(safe-area-inset-top,0px));
   scroll-padding-bottom:calc(56px + env(safe-area-inset-bottom,0px))
 }
-.study.plain>header::after,.storyHead::after{
+.study.plain>header::after,.storyHead::after,.videoMode footer::before{
   content:'';position:absolute;inset:auto calc(50% - 50vw) 0;height:1px;pointer-events:none;
   background:linear-gradient(90deg,#34214812,#51305a55 32%,#92376966 50%,#51305a55 68%,#34214812)
 }
@@ -160,14 +160,24 @@ html:has(#siteMenu[open]){overflow:hidden}
   flex-direction:column;gap:5px;padding:12px 10px 20px;
   font:400 clamp(13px,3.7vw,15px)/1.5 var(--ui);color:#392945;text-align:center
 }
-/* Paint through the gesture area while keeping the link above it. */
+/* One flat surface below the same hairline as the header. Extend only
+   the background into an inset, keeping the makers link above the gesture bar. */
+.videoMode footer::before{
+  inset:0 calc(50% - 50vw) auto;transform:none;z-index:0
+}
 .videoMode footer::after{
   content:'';position:absolute;z-index:-1;pointer-events:none;
-  inset:0 -100vw calc(-1 * env(safe-area-inset-bottom,0px));
-  background:linear-gradient(transparent,var(--sky-edge) 36px)
+  inset:0 calc(50% - 50vw) calc(-1 * env(safe-area-inset-bottom,0px));
+  background:var(--sky-edge)
+}
+/* Installed Android sometimes reserves its own light navigation strip.
+   With no inset, match it with a solid fill instead of fading the wallpaper. */
+@supports (height:calc(1px * sign(1px))){
+  .androidApp .videoMode footer::after{
+    background:color-mix(in srgb,var(--sky-edge) calc(100% * sign(env(safe-area-inset-bottom,0px))),#f6f6f6)
+  }
 }
 .videoMode .storyWrap footer{margin-top:auto;padding:13px 0}
-.videoMode .storyWrap footer::after{background:var(--sky-edge);border-top:1px solid #51305a30}
 .videoMode .storyWrap article{padding-bottom:36px}
 @media(min-height:480px){
   /* On Analytics, the makers belong below the entire report. */
@@ -178,11 +188,7 @@ html:has(#siteMenu[open]){overflow:hidden}
 @media(pointer:coarse){
   .videoMode .tool:has(input:focus) + footer{position:relative;bottom:auto}
 }
-.videoMode footer::before{display:none}
 .videoMode .study:has(#local:not([hidden])) footer{padding-block:12px 15px}
-.videoMode .study:has(#local:not([hidden])) footer::after{
-  background:linear-gradient(transparent,var(--sky-edge) 14px);top:-8px
-}
 .copyright a{font-weight:700;color:#87114f;text-decoration-color:#d12784;text-underline-offset:3px}
 .copyright{font:400 13px/1.5 var(--ui);color:#51415d}
 .signature{display:block;text-wrap:balance}

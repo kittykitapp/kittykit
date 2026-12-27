@@ -1,6 +1,7 @@
 import { socialPost } from './social'
 import { driveFile, dropboxFile } from './drive'
 import {adFreeEdition,videoEdition} from './build'
+import {adobeViewer,linkedAsset,shareDestination,stockPage} from './shared-sites'
 
 type Shared = {link:string, method:string}
 const keys = ['url','text','title']
@@ -11,7 +12,8 @@ function priority(link:string){
     const url=new URL(link)
     if(url.protocol!=='https:' && (videoEdition || url.protocol!=='http:'))return 0
     if(url.username || url.password || !url.hostname.includes('.') && !url.hostname.includes(':') && url.hostname!=='localhost')return 0
-    if(socialPost(url) || driveFile(url) || (videoEdition && dropboxFile(url)))return 3
+    if(socialPost(url) || driveFile(url) || (videoEdition && (dropboxFile(url) || linkedAsset(url))))return 3
+    if(videoEdition && (adobeViewer(url)||stockPage(url)))return 2
     return filePath.test(url.pathname)?2:1
   }catch{return 0}
 }
@@ -41,7 +43,7 @@ function decodeLayer(value:string){
 // Recover a half-escaped post only when the original has no usable ID.
 // Never reinterpret a valid query, a signed file path or an embedded URL.
 function recoverPost(link:string){
-  if(!/^https:\/\/(?:[\w-]+\.)?(?:youtube\.com|youtu\.be|instagram\.com|tiktok\.com)\//i.test(link) ||
+  if(!/^https:\/\/(?:[\w-]+\.)?(?:youtube\.com|youtu\.be|instagram\.com|tiktok\.com|reddit\.com|redd\.it)\//i.test(link) ||
      !/%(?:25|3f|3d|2f|26)/i.test(link) || priority(link)===3)return link
   let candidate=link
   for(let i=0;i<2;i++){
@@ -66,7 +68,7 @@ function bestLink(fields:string[],method?:string):Shared|undefined {
       // Rich text can put the same address in both halves of a Markdown link.
       text=text.replace(/\[(https?:\/\/[^\s\]]+)\]\(\1\)/gi,'$1')
         .replace(/[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g,' ').trim()
-      const matches=text.matchAll(/(?:https?:\/\/|www\.|(?:youtu\.be|youtube\.com|instagram\.com|tiktok\.com)\/)[^\s<>"'`\\]+/gi)
+      const matches=text.matchAll(/(?:https?:\/\/|www\.|(?:youtu\.be|youtube\.com|instagram\.com|tiktok\.com|reddit\.com|(?:[iv]\.)?redd\.it|acrobat\.adobe\.com|imgur\.com|giphy\.com|github\.com)\/)[^\s<>"'`\\]+/gi)
       let found=false
       for(const match of matches){
         const raw=match[0]
@@ -77,7 +79,8 @@ function bestLink(fields:string[],method?:string):Shared|undefined {
         // A complete address can end in a literal ! or other signed character.
         // For a post permalink, remove punctuation if needed to identify its ID.
         const exact=raw===text
-        const link=recoverPost(exact && (priority(value)===3 || priority(cleaned)!==3) ? value : cleaned)
+        const original=recoverPost(exact && (priority(value)===3 || priority(cleaned)!==3) ? value : cleaned)
+        const link=videoEdition?shareDestination(original):original
         const rank=priority(link)
         if(!rank)continue
         found=true

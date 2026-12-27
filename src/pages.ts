@@ -2,7 +2,7 @@ import {siteMenu} from './site-menu'
 import {mountDashboard} from './dashboard'
 import {singleFile} from './build'
 import {pageView,track} from './analytics'
-import routes from './video-routes.json'
+import routes,{cobaltOrigin} from './active-routes'
 import css from './pages.css?inline'
 
 // The source names come from the router. These are public reference pages,
@@ -24,6 +24,7 @@ const termsLinks:Record<string,string>={
   'Wikimedia Commons':'foundation.wikimedia.org/wiki/Policy:Terms_of_Use',
 }
 const services:Record<string,string>={
+  Cobalt:cobaltOrigin?.hostname || 'github.com/imputnet/cobalt/blob/main/docs/api.md',
   FFX:'github.com/devyasinx/free-video-downloader-api',WebDownloader:'save.brianrianrehan.com/legal',
   BTCH:'github.com/hostinger-bot/btch-downloader',IrengCloud:'apiku.irengcloud.com/',
   'IG Linker':'dowdstagram.com/',ClipDrop:'clipdrop-ten-sage.vercel.app/privacy.html',
@@ -31,6 +32,7 @@ const services:Record<string,string>={
   'Video Downloader API':'huggingface.co/spaces/asdffdgdf/video-downloader-api/blob/main/README.md',
   Void:'ivoid.web.id/openapi.json',FxTwitter:'docs.fxembed.com/guide/faq/',
   VXTwitter:'github.com/dylanpdx/BetterTwitFix/blob/main/api.md','Video Redes':'github.com/corbaz/video-redes',
+  'Pair 2 Jeux':'videos.pair2jeux.tube/about/instance',
   PeerTube:policies.PeerTube,MakerTube:'makertube.net/about/instance','InfoSec Video':'video.infosec.exchange/about/instance',
   Bluesky:policies.Bluesky,FxBluesky:'api.fxbsky.app/2/openapi.json',Slingshot:'slingshot.microcosm.blue/openapi',
   'Bluesky PDS':'docs.bsky.app/docs/api/com-atproto-repo-get-record',
@@ -116,8 +118,8 @@ function privacy(){
     <h2>When you share a file</h2>
     <p>Share opens your device’s picker with the selected file and the caption “Fetched with KittyKit.app”. You choose where it goes. Apps may drop the caption. If you turn on automatic sharing for pasted videos, this browser remembers the switch. KittyKit never picks a recipient.</p>
     <h2>How links are handled</h2>
-    <p>For a social post, your browser can send the public address or post ID to several sources at once. If they can’t find the file, a backup may get it too. Your browser may also ask YouTube for a thumbnail using the video ID, or RapidCDN for an Instagram cover. Each service you reach can see your IP address and request details. It may log them or keep temporary copies under its own rules. For example, ${out('WebDownloader',services.WebDownloader)} describes operational records and file cleanup. ${out('ClipDrop',services.ClipDrop)} says it may cache results in memory for up to ten minutes. ${out('Domainee','domainee.dev/privacy')} collects request metadata.</p>
-    <p>For a direct link, your browser asks the site for the file. It may also contact a media host named on that page. Google Drive and Dropbox sharing keys go to the storage provider. Keep private links and passwords out of KittyKit.</p>
+    <p>For a social post, your browser can send the public address or post ID to several sources at once. If they can’t find the file, a backup may get it too. Your browser may also ask YouTube for a thumbnail using the video ID, or RapidCDN for an Instagram cover. Each service you reach can see your IP address and may see that the request came from kittykit.app. It may log them or keep temporary copies under its own rules. For example, ${out('WebDownloader',services.WebDownloader)} describes operational records and file cleanup. ${out('ClipDrop',services.ClipDrop)} says it may cache results in memory for up to ten minutes. ${out('Domainee','domainee.dev/privacy')} collects request metadata.</p>
+    <p>For a direct link, your browser asks the site for the file. It may also contact a media host named on that page. For supported Google redirects, KittyKit reads the destination from the link on your device. It can request public files directly from ${out('GitHub','docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement')}, ${out('GIPHY','support.giphy.com/hc/en-us/articles/360032872931-GIPHY-Privacy-Policy')}, ${out('Imgur','imgur.com/privacy')} or ${out('Adobe','www.adobe.com/privacy/policy.html')}. A ${out('Vecteezy','www.vecteezy.com/privacy')} listing needs the image itself. Google Drive and Dropbox sharing keys go to the storage provider. Keep private links and passwords out of KittyKit.</p>
     <h2>Sources by platform</h2>
     <p>Open a platform to see its policy and the sources KittyKit can try. Some sources publish only a project page or technical documentation. We link those where we couldn’t verify a separate policy.</p>
     <div class="directory">${directory()}

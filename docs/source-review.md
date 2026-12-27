@@ -1,6 +1,6 @@
 # KittyKit source review
 
-Reviewed December 26, 2026 for the link-sharing build. The [platform registry](../src/video-routes.json) has 44 routes across 13 platforms and 24 source names. There are one to six routes per platform. Some share infrastructure. Opening one post can send the address to several services, including services that lose the race. File Info identifies the winner. The [privacy directory](../src/pages.ts) lists the possible recipients, by platform.
+Reviewed December 26, 2026 for the link-sharing build. The [platform registry](../src/video-routes.json) has 45 routes across 13 platforms and 25 source names. There are one to six routes per platform. Some share infrastructure. Opening one post can send the address to several services, including services that lose the race. File Info identifies the winner. The [privacy directory](../src/pages.ts) lists the possible recipients, by platform.
 
 ## What the published policies say
 
@@ -20,7 +20,7 @@ Reviewed December 26, 2026 for the link-sharing build. The [platform registry](.
 
 The [routing guide](providers.md) and in-app directory link to public references. We did not find a reliable service-specific privacy and terms pair for [FFX](https://github.com/devyasinx/free-video-downloader-api), [BTCH](https://github.com/hostinger-bot/btch-downloader), [IrengCloud](https://apiku.irengcloud.com/), [IG Linker](https://dowdstagram.com/), [Jawad Tech](https://jawad-tech.vercel.app/), [Video Downloader API](https://huggingface.co/spaces/asdffdgdf/video-downloader-api/blob/main/README.md), [Void](https://ivoid.web.id/openapi.json), [Video Redes](https://github.com/corbaz/video-redes), [VXTwitter](https://github.com/dylanpdx/BetterTwitFix) or [Slingshot](https://slingshot.microcosm.blue/). Several sites were inaccessible during review. The repository owner and the operator of a deployed service may differ.
 
-[PeerTube.fr](https://peertube.fr/about/instance) points to [Framasoft’s terms](https://framasoft.org/fr/cgu/). [MakerTube](https://makertube.net/about/instance) and [InfoSec Video](https://video.infosec.exchange/about/instance) are independently run. We could not confirm uniform rules for them. Delivery hosts such as RapidCDN and RapidCloud can receive file requests. Some publisher policies, including Instagram and TikTok, also limited access during review. Recheck links and service permissions before launch.
+[PeerTube.fr](https://peertube.fr/about/instance) points to [Framasoft’s terms](https://framasoft.org/fr/cgu/). [Pair 2 Jeux](https://videos.pair2jeux.tube/about/instance), [MakerTube](https://makertube.net/about/instance) and [InfoSec Video](https://video.infosec.exchange/about/instance) are independently run. We could not confirm uniform rules for them. Delivery hosts such as RapidCDN and RapidCloud can receive file requests. Some publisher policies, including Instagram and TikTok, also limited access during review. Recheck links and service permissions before launch.
 
 ## Product boundaries
 

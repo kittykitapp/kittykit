@@ -1,3 +1,4 @@
+import {openInputFile} from './input-file'
 import {adFreeEdition,verificationBuild,videoEdition} from './build'
 import {providerFor,track,failureReason,resolvedBy,elapsed} from './analytics'
 import {setupDashboard} from './dashboard'
@@ -5,19 +6,21 @@ import {setupDirectory} from './source-list'
 import {countLink} from './counter'
 import {recordDomain} from './leaderboard'
 import {lookupFor,fromLookup,discover} from './discovery'
-import {driveFile,dropboxFile,readDrive} from './drive'
+import {driveFile,dropboxFile,readDrive,checkedFile} from './drive'
 import {fetchPost,reviewedPosts} from './ffx'
-import {canExportMP3,raceVideo,sourcesFor,type VideoReport} from './video-sources'
+import {redditClip} from './reddit-video'
+import {canExportMP3,directReddit,raceVideo,sourcesFor,type VideoReport} from './video-sources'
 import {linkedInHost,socialPost,type SocialPost} from './social'
 import {firstFrame} from './first-frame'
 import {sourceInfo} from './info'
 import {filename,kindOf,extension} from './files'
 import {asFile,diskThreshold} from './scratch'
-import {request,read,fileLimit,tooLarge,type Source,type Report} from './source'
+import {request,read,fileLimit,tooLarge,HttpError,UnreadableLink,type Source,type Report} from './source'
 import {verifyFile,fetchVerified,verifyResponse,hasAudioTrack} from './verified'
 import {choose} from './choices'
 import {encode} from './prepare'
 import {assemble} from './stream'
+import {adobeViewer,githubContents,linkedAsset,redditHost,redditMedia,stockPage} from './shared-sites'
 import blocked from './blocked-tools.json'
 import styles from './providers.css?inline'
 
@@ -62,19 +65,41 @@ export function setupProviders(){
   if(!videoEdition)el('privacy').querySelector('p')!.textContent='FFX receives the public social post address to find media. The services and file host can see your IP address. Local files and conversions stay on your device. Drive links stay on this device. Auto-save only applies to direct files and resets on reload.'
 }
 
+function canRetryRead(error:unknown){
+  return error instanceof UnreadableLink || (error instanceof HttpError && (error.status===404 || error.status>=500))
+}
+
 async function commonsFile(url:URL,signal:AbortSignal,report:Report){
   const lookup=lookupFor(url)
   if(lookup?.kind!=='commons')throw Error('Paste a Wikimedia Commons file page.')
   report('Checking Wikimedia Commons…')
-  const source=await request(lookup.url,signal,'error')
-  if(source.type!=='application/json'){
-    await source.body.cancel()
-    throw Error('Wikimedia didn’t return file details.')
+  const original=async(endpoint:URL,rest:boolean)=>{
+    const source=await request(endpoint,signal,'error')
+    if(source.type!=='application/json'){
+      await source.body.cancel()
+      throw Error('Wikimedia didn’t return file details.')
+    }
+    const text=await (await read(source,signal,256*1024,'The response was too large.')).text()
+    if(!rest)return fromLookup(lookup,text)[0]?.url
+    const value=JSON.parse(text)?.original?.url
+    if(typeof value!=='string')return
+    const file=new URL(value)
+    if(file.username || file.password || !file.pathname.startsWith('/wikipedia/commons/') ||
+      decodeURIComponent(file.pathname.split('/').pop()!)!==lookup.id.slice(5).replaceAll(' ','_'))return
+    file.search=''
+    return file
   }
-  const json=await read(source,signal,256*1024,'The response was too large.')
-  const file=fromLookup(lookup,await json.text())[0]?.url
+  let file:URL|undefined
+  try{file=await original(lookup.url,false)}catch(error){
+    signal.throwIfAborted()
+    if(!canRetryRead(error))throw error
+  }
+  if(!file && videoEdition){
+    const name=lookup.id.slice(5).replaceAll(' ','_')
+    if(name && !name.includes('/'))file=await original(new URL('/w/rest.php/v1/file/'+encodeURIComponent(name),url),true)
+  }
   if(!file || file.origin!=='https://upload.wikimedia.org')throw Error('No original file was available.')
-  return fetchVerified(file,'Wikimedia',signal,report,'image')
+  return fetchVerified(file,'Wikimedia',signal,report,videoEdition?undefined:'image')
 }
 
 export function handlesLink(url:URL){
@@ -243,7 +268,7 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
   try{
     report('Opening the file…')
     if(videoEdition || (verificationBuild && post && sourcesFor(post.platform).length)){
-      const directResolver=drive || dropboxFile(url)?'storage':'publisher'
+      const directResolver=drive || dropboxFile(url) || adobeViewer(url)?'storage':'publisher'
       const result=post?await raceVideo(post,current,report,tried):{...await directAttempt(url,current,report,directResolver),post:undefined}
       const {label}=result
       let {file}=result
@@ -281,6 +306,12 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
     pane.removeAttribute('aria-busy')
     pane.classList.add('unavailable')
     report.preview?.(null)
+    if(videoEdition && !current.aborted && (error instanceof FileHandoff || redditHost(url.hostname))){
+      const handoff=error instanceof FileHandoff?error:new FileHandoff(url,'reddit')
+      if(post && tried.size>=sourcesFor(post.platform).length)tried.clear()
+      showHandoff(pane,title,note,handoff,button,retry)
+      return
+    }
     title.textContent=videoEdition?'Kitty couldn’t open this link':'Couldn’t verify this file'
     note.textContent=current.aborted || (error instanceof Error && error.name==='TimeoutError')
       ?'The source took too long. Try again later.'
@@ -302,6 +333,62 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
     window.clearTimeout(slowTimer)
     restart?.remove()
   }
+}
+
+// A viewer may allow displaying an image without giving script
+// access to its bytes. This is not a successful fetch or a download.
+class FileHandoff extends Error{
+  constructor(readonly url:URL,readonly kind:'adobe'|'stock'|'reddit'|'file'|'page'){
+    super('No readable attachment')
+  }
+}
+function showHandoff(pane:HTMLElement,title:HTMLElement,note:HTMLElement,{url,kind}:FileHandoff,
+  button:(label:string,action:()=>void)=>HTMLButtonElement,retry:()=>void){
+  const image=kind==='file' && ['i.redd.it','preview.redd.it','i.imgur.com','media.giphy.com'].includes(url.hostname) && /\.(png|gif|avif|webp|jpe?g)$/i.test(url.pathname)
+  const [heading,message]={
+    adobe:['Kitty needs the PDF',/Android/i.test(navigator.userAgent)
+      ?'In Adobe Scan, tap Share a copy and choose KittyKit, or pick a saved PDF here.'
+      :'In Adobe Scan, tap Share a copy and save the PDF. Then choose it here.'],
+    stock:['That’s the Vecteezy preview page','Paste the image itself or choose the original file. The page link doesn’t include the download.'],
+    reddit:['No media came through','Try the full Reddit post link, or share the photo or video itself.'],
+    file:['Kitty can’t read this file yet',image?'Paste the image itself or choose a copy from your device.':'Try a direct download link or choose a saved copy.'],
+    page:['That’s a page link','Paste a direct file link or choose the file from your device.'],
+  }[kind]
+  pane.classList.add('fileHandoff')
+  title.textContent=heading
+  note.textContent=message
+  if(image){
+    const img=new Image()
+    img.alt='Image from '+url.hostname
+    img.referrerPolicy='no-referrer'
+    img.onload=()=>{
+      if(!pane.isConnected)return
+      title.textContent='Image preview'
+      note.textContent=matchMedia('(pointer:coarse)').matches
+        ?'Touch and hold the image to save it.': 'Right-click the image to save it.'
+      pane.prepend(img)
+    }
+    img.src=url.href
+  }
+  if(kind==='reddit')button('Retry',retry)
+  if(kind==='stock' && navigator.clipboard?.read){
+    button('Paste Image',async()=>{
+      try{
+        const items=await navigator.clipboard.read()
+        for(const item of items){
+          const type=item.types.find(t=>/^image\/(?:png|jpeg|gif|webp)$/.test(t))
+          if(!type)continue
+          const blob=await item.getType(type)
+          if(pane.isConnected)openInputFile(new File([blob],'Image.'+type.split('/')[1],{type}),'clipboard')
+          return
+        }
+      }catch{ /* A paste or the system file picker still works. */ }
+      note.textContent='Copy the image itself, then paste it here or choose a saved copy.'
+    })
+  }
+  const picker=button(kind==='adobe'?'Choose PDF':'Choose File',()=>el('picker').click())
+  if(pane.querySelector('button')!==picker)picker.className='secondary'
+  track('source_handoff')
 }
 
 // For other websites the publisher is the only recipient of the input.
@@ -351,16 +438,65 @@ async function publisherFile(url:URL,signal:AbortSignal,report:Report){
   if(!publicHost(url)){
     throw Error('Paste a public HTTPS link to a post or file.')
   }
-  report('Opening '+url.hostname+'…')
-  let source=await request(url,signal,'error')
+  const clip=redditClip(url)
+  if(clip)return {file:await directReddit(clip,signal,report),label:'v.redd.it'}
+  if(stockPage(url))throw new FileHandoff(url,'stock')
+  if(redditHost(url.hostname) && !redditMedia(url))throw new FileHandoff(url,'reddit')
+  if(url.hostname==='commons.wikimedia.org' && lookupFor(url)?.kind==='commons'){
+    try{return {file:await commonsFile(url,signal,report),label:'Wikimedia Commons'}}
+    catch(error){
+      signal.throwIfAborted()
+      if(error instanceof UnreadableLink)throw new FileHandoff(url,'page')
+      throw error
+    }
+  }
+  const mapped=linkedAsset(url)
+  const target=mapped??url
+  if(!publicHost(target))throw Error('Use a public link to the original file.')
+  const contents=mapped && githubContents(mapped)
+  if(contents){
+    let source:Source
+    try{source=await request(target,signal,'error')}
+    catch(error){
+      signal.throwIfAborted()
+      if(!canRetryRead(error))throw error
+      report('Asking GitHub for the original…')
+      source=await request(contents,signal,'error',undefined,'application/vnd.github.raw+json')
+      // The raw API can label a Markdown file with its JSON vendor type.
+      if(source.type==='application/vnd.github.raw+json')source.type='application/octet-stream'
+      source.url=target
+    }
+    return {file:await directResponse(source,signal,report),label:'GitHub'}
+  }
+  const adobe=adobeViewer(url)
+  const open=async(asset:URL,explicit:boolean)=>{
+    try{return await request(asset,signal,'error')}
+    catch(error){
+      signal.throwIfAborted()
+      if(adobe)throw new FileHandoff(url,'adobe')
+      if(error instanceof UnreadableLink && navigator.onLine)
+        throw new FileHandoff(asset,explicit?'file':'page')
+      throw error
+    }
+  }
+  report('Opening '+target.hostname+'…')
+  let source=await open(target,!!mapped || !!extension(target.pathname))
   if(['text/html','application/xhtml+xml','application/ld+json'].includes(source.type)){
-    const text=await (await read(source,signal,2*1024*1024,'This page is too large. Try the video URL.')).text()
+    if(mapped){
+      await source.body.cancel()
+      throw new FileHandoff(url,'page')
+    }
+    const text=await (await read(source,signal,2*1024*1024,'This page is too large. Try the direct file link.')).text()
     signal.throwIfAborted()
-    const videos=discover(text,url,source.type==='application/ld+json',true)
-      .filter(item=>publicHost(item.url) && !/\.(?:mp3|m4a|wav|ogg|gif|png|jpe?g|webp|pdf|zip)$/i.test(item.url.pathname))
-    if(!videos.length)throw Error('This page doesn’t list a video your browser can read. Try a direct file link.')
-    const file=await choose(videos,url,signal)
-    source=await request(file,signal,'error')
+    const files=discover(text,url,source.type==='application/ld+json')
+      .filter(item=>publicHost(item.url) && (!adobe || (item.url.origin===url.origin && /\.pdf$/i.test(item.url.pathname))))
+    if(!files.length)throw new FileHandoff(url,adobe?'adobe':'page')
+    const file=await choose(files,url,signal)
+    source=await open(file,true)
+  }
+  if(adobe && !['application/pdf','application/octet-stream'].includes(source.type)){
+    await source.body.cancel()
+    throw new FileHandoff(url,'adobe')
   }
   const label=source.url.hostname
   if(/mpegurl$/.test(source.type) || /\.m3u8$/i.test(source.url.pathname)){
@@ -369,7 +505,9 @@ async function publisherFile(url:URL,signal:AbortSignal,report:Report){
     const output=await encode(stream,'mp4',signal,report)
     return {file:await verifyFile(asFile(output.blob,output.name,'video/mp4'),signal,report),label}
   }
-  return {file:await directResponse(source,signal,report),label}
+  const file=await directResponse(source,signal,report)
+  if(adobe && kindOf(file)!=='pdf')throw new FileHandoff(url,'adobe')
+  return {file,label}
 }
 
 function readable(message:string){
@@ -392,17 +530,48 @@ async function directResponse(source:Source,signal:AbortSignal,report:Report){
   const office:Record<string,string>={
     docx:'wordprocessingml.document',xlsx:'spreadsheetml.sheet',pptx:'presentationml.presentation',
   }
-  const binary=source.type==='application/octet-stream'
+  const binary=!source.type || source.type==='application/octet-stream' || source.type==='binary/octet-stream'
   const text=Object.hasOwn(textTypes,ext) && (binary || source.type==='text/plain' || textTypes[ext]===source.type)
   const doc=Object.hasOwn(office,ext) && (binary || source.type==='application/vnd.openxmlformats-officedocument.'+office[ext])
-  if(!text && !doc)return verifyResponse(source,base,signal,report)
+  // A direct attachment doesn't need a decoder. Keep unfamiliar formats
+  // intact for download, but never turn a viewer or an error into a file.
+  const attachment=/^attachment(?:;|$)/i.test(source.disposition)
+  const declared=kindOf(new File([],name,{type:binary?'':source.type}))
+  const previewable=declared!=='file' && declared!=='text'
+  if(!text && !doc && previewable){
+    if(binary)source.type='application/octet-stream'
+    return verifyResponse(source,base,signal,report)
+  }
+  if(/^(?:text\/html|application\/(?:xhtml\+xml|ld\+json|problem\+json))$/i.test(source.type)
+      || (!attachment && (source.type==='application/json' && !/\.json$/i.test(source.url.pathname) ||
+        source.type==='text/plain' && !extension(source.url.pathname)))){
+    await source.body.cancel()
+    throw new FileHandoff(source.url,'page')
+  }
   const data=await read(source,signal,fileLimit,tooLarge,report)
+  // Some CORS responses expose only the compressed Content-Length.
+  // A decoded text file can be larger than its size on the wire.
+  if(source.size && data.size<source.size && !text)throw Error('The file is incomplete. Try the link again.')
   const head=await data.slice(0,4096).text()
   signal.throwIfAborted()
   if(doc && head.startsWith('PK\x03\x04')){
     return asFile(data,name,'application/vnd.openxmlformats-officedocument.'+office[ext])
   }
-  if(!text || head.includes('\0') || /^\s*<(?:!doctype|html|script|svg|head|body)\b/i.test(head)){
+  if(/^\s*(?:<\?xml[^>]*>\s*)?(?:<!--[^]*?-->\s*)*<(?:!doctype\s+html|html|script|head|body|Error)\b/i.test(head)
+    || (binary && !attachment && /^\s*\{\s*"(?:error|message|detail)"\s*:/.test(head))){
+    throw Error('The site sent a page instead of the file. Try a direct download link.')
+  }
+  if(!text && !doc){
+    // Generic downloads can be extensionless. Recognize common formats
+    // without forcing every unknown binary through a media verifier.
+    if(binary && (!ext || ext==='bin')){
+      const detected=await checkedFile(data,'',base).catch(()=>undefined)
+      if(detected)return verifyFile(detected,signal,report)
+    }
+    const type=source.type==='image/svg+xml' || /javascript/i.test(source.type)?'application/octet-stream':source.type
+    return asFile(data,name,type||'application/octet-stream')
+  }
+  if(!text || head.includes('\0') || /^\s*<svg\b/i.test(head)){
     throw Error('The site sent something else. Try a direct link to the file.')
   }
   return asFile(data,name,textTypes[ext])

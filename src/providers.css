@@ -240,3 +240,14 @@
   background:#51364d;color:#ffacd5;margin-top:16px;text-decoration:none
 }
 #captionPanel .downloads a:first-child{flex:2;background:var(--lime);color:var(--ink)}
+
+/* Keep the onward action separate from a verified download. */
+.videoMode .fileHandoff::before{animation:none;rotate:-12deg}
+.videoMode .fileHandoff:has(img)::before{display:none}
+.videoMode .fileHandoff img{display:block;max-width:100%;max-height:36svh;object-fit:contain;margin:0 auto 16px;border-radius:12px}
+.videoMode .fileHandoff [role=status]{max-width:37ch;color:#e4d9ee;text-wrap:balance}
+@media(max-width:520px){
+  .videoMode .fileHandoff button{display:flex;align-items:center;justify-content:center;width:min(245px,100%);margin-inline:auto}
+  .videoMode .fileHandoff button+button{margin-top:12px}
+}
+.videoMode .fileHandoff img{-webkit-touch-callout:default;user-select:auto;pointer-events:auto}

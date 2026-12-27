@@ -14,7 +14,7 @@ The default app accepts a public HTTPS post or direct file link. See the [source
 | Twitch clips (beta) | 2 | FFX, with ClipDrop as backup |
 | Pinterest video Pins and pin.it (beta) | 1 | WebDownloader |
 | X or Twitter | 6 | [FxTwitter](https://github.com/FxEmbed/FxEmbed/wiki/Status-Fetch-API), [VXTwitter](https://github.com/dylanpdx/BetterTwitFix/blob/main/api.md), WebDownloader, FFX, Video Downloader API and Video Redes (backup) |
-| PeerTube.fr local, downloadable videos | 3 | [PeerTube](https://docs.joinpeertube.org/api-rest-reference/api/models/videodetails.html), with MakerTube and InfoSec Video as backups |
+| PeerTube.fr local, downloadable videos | 4 | [PeerTube](https://docs.joinpeertube.org/api-rest-reference/api/models/videodetails.html), with MakerTube, InfoSec Video and [Pair 2 Jeux](https://videos.pair2jeux.tube/about/instance) as backups |
 | Bluesky native videos | 6 | [Bluesky](https://docs.bsky.app/docs/api/app-bsky-feed-get-post-thread), FFX, [FxBluesky](https://api.fxbsky.app/2/openapi.json), [Slingshot](https://slingshot.microcosm.blue/openapi) and [ClipDrop](https://clipdrop-ten-sage.vercel.app/docs.html), with [Bluesky PDS](https://docs.bsky.app/docs/api/com-atproto-repo-get-record) as backup |
 | LinkedIn | 3 | FFX, ClipDrop and [Video Redes](https://github.com/corbaz/video-redes) (backup) |
 | Mastodon.social | 4 | [Mastodon](https://docs.joinmastodon.org/methods/statuses/#get), FFX and ClipDrop, with [batch status lookup](https://docs.joinmastodon.org/methods/statuses/#index) as backup |
@@ -22,7 +22,7 @@ The default app accepts a public HTTPS post or direct file link. See the [source
 | Dropbox shared videos | 1 | Dropbox’s file host |
 | Google Drive shared videos | 0 verified | A direct read is attempted with Google only. The checked links failed in Chrome. |
 
-The app has 40 checked combinations and four beta combinations across 24 source names, plus Dropbox. Ten combinations are backups. The counts include alternate publisher endpoints. Several may lead to the same file host, upstream service or operator. Some short share links supply too little information for every lookup.
+The app has 41 checked combinations and four beta combinations across 25 source names, plus Dropbox. Eleven combinations are backups. The counts include alternate publisher endpoints. Several may lead to the same file host, upstream service or operator. Some short share links supply too little information for every lookup.
 
 ### Twitch clips and Pinterest video Pins (beta)
 
@@ -34,7 +34,7 @@ Live checks covered Twitch metadata and file headers, Pinterest short links, and
 
 ### Dailymotion beta
 
-KittyKit extracts the ID from a video, embed or dai.ly link and asks Dailymotion to confirm a published, public recording without password protection. If this fails, the lookup stops. WebDownloader receives only the canonical video URL. Its reply must match the ID and list an MP4 with audio. Dailymotion's own [download URL feature](https://developers.dailymotion.com/docs/generate-download-urls) requires partner access.
+KittyKit extracts the ID from a video, embed or dai.ly link and asks Dailymotion to confirm a published, public recording without password protection. If this fails, the lookup stops. WebDownloader receives only the canonical video URL. Its reply must match the ID and list an MP4. Sources may advertise separate tracks. The returned MP4 must pass a playback check and include an audio track. Dailymotion's own [download URL feature](https://developers.dailymotion.com/docs/generate-download-urls) requires partner access.
 
 Two live metadata checks returned matching MP4 options. The browser preview, save and MP3 checks used a generated clip in place of the remote file. Live file delivery remains unverified.
 
@@ -67,7 +67,7 @@ The following describes the requests the app makes. Each provider controls its o
 | Mastodon | Public status and video attachments. | The Mastodon.social file host. |
 | PeerTube | Local video details including the publisher’s download setting. | An eligible MP4 on PeerTube.fr. |
 | Wikimedia | Original file information for a Commons WebM page. | Wikimedia’s upload server. KittyKit converts WebM to MP4 on the device. |
-| MakerTube and InfoSec Video | Independent federated lookups for an exact public, downloadable PeerTube.fr video. | PeerTube.fr serves the file in each case. |
+| MakerTube, InfoSec Video and Pair 2 Jeux | Independent federated lookups for an exact public, downloadable PeerTube.fr video. | PeerTube.fr serves the file in each case. |
 | Bluesky PDS | Resolves the author and asks their storage server for the post record. | The author’s verified Bluesky server, using the video content ID. |
 | Mastodon batch | Uses the same publisher’s batch endpoint for the requested public status ID. | Mastodon.social’s file host. |
 | Commons REST | Looks up the original file through the REST endpoint and verifies the file name. | The same Wikimedia upload host as the primary lookup. |
@@ -161,3 +161,35 @@ The directory contained 6,470 distinct URLs across 2,614 hostnames and 99 topic 
 The separate source checks used live metadata and media requests, including publisher endpoints outside the directory. Each primary combination had to save two distinct video samples with the other services disabled. The separate community backup checks are described above. The desktop checks decoded a preview frame, clicked Download and decoded the saved video to its final frame with FFmpeg. Earlier Bluesky redirects required a fix to check the final host and blob identity. A repeat then passed on both services. The first X check through FFX failed on one of two samples. After validating both the signed FFX delivery URL and RapidCloud response, a new isolated run saved both X videos. [DownloadGram](https://downloadgram.org/) describes automatic conversion on submission and [Ssave](https://github.com/ssavecc/ssave-mcp-server#rate-limits-free-tier) hit a quota during testing. Neither is enabled.
 
 The HTML runs from disk. The browser checks for the PWA used local assets under a simulated HTTPS origin with real requests to providers. These are desktop checks on a small public sample. They cannot establish future availability, phone compatibility, provider permissions for commercial use or support for every post. Use only media you have permission to save and review each service's terms before public deployment.
+
+## Failure handling and public file links
+
+KittyKit only contacts services listed for the matching platform. It checks the downloaded bytes before enabling Save. An HTML error, a thumbnail or a missing track where audio was promised cannot win. Only one selected attachment is fetched from a gallery.
+
+- Reddit post URLs, galleries and short shares use FFX. A full post ID differs from a video ID. For a bare public `v.redd.it` clip, KittyKit reads the publisher’s DASH manifest directly. Only complete MP4 files under that exact clip are eligible. A failed rendition can fall back to the next declared size. Protected, live and multi-period streams are excluded. Signed `packaged-media.redd.it` MP4 links retain their query strings.
+- FxTwitter and VXTwitter can return X photos as well as videos. Bluesky can request a single verified record through the public posts endpoint if the thread endpoint is unavailable. Slingshot and the author’s PDS can supply original image records as well. Mastodon checks public photo and video attachments.
+- GitHub file pages use the raw file host and, if unavailable, the public [Contents API](https://docs.github.com/en/rest/repos/contents#get-repository-content). Commons file pages can use the publisher’s REST file lookup if the first lookup is unavailable. Imgur and GIPHY single-item shares go directly to their respective media hosts.
+- A readable web page can expose an actual attachment through a download link, media tag, PDF object or structured media data. KittyKit does not run that page’s scripts, archive the site or accept a login page as a file. The uploader can share a PDF copy when an Adobe Scan viewer hides the original.
+- [Downr](https://downr.org/), RapidSave, RedditDL, RDSave and DL-Reddit are not automatic providers. Their public web pages did not yield a confirmed browser interface that KittyKit can use. The app never submits users’ links to those pages.
+
+### Deployment switches
+
+The default production build uses FFX and has no Cobalt host. Build with `VITE_KITTYKIT_DISABLE_FFX=1` to remove FFX lookups from the video app and its active directory. Historical totals remain visible. In that build ordinary Reddit posts require another approved provider. Direct clips still work.
+
+Only set `VITE_KITTYKIT_COBALT_ORIGIN` to an HTTPS origin whose operator has explicitly approved this app and permits anonymous cross-origin JSON requests from KittyKit. Do not put secrets in Vite configuration. Enable the Cobalt source counter in the database rules when activating it. The optional integration accepts same-origin tunnel results and restricted Reddit media links. A synthetic test checks the adapter without contacting community hosts.
+
+### Repeating the live checks
+
+Build the PWA first. These opt-in tests contact real providers using public samples. They disable app analytics, discard downloads and print the hostname, outcome, size and time. A nonzero exit means at least one sample failed. Some samples intentionally cover unsupported sources. Use `--production` to test the deployed app.
+
+```sh
+node scripts/check-live-sources.mjs --live
+node scripts/check-live-sources.mjs --live --webkit
+node scripts/check-live-sources.mjs --live --fail-first GitHub CommonsPhoto XPhoto X Bluesky TikTok Instagram PeerTube Mastodon Twitch LinkedIn YouTube
+node scripts/check-live-sources.mjs --live --fail-first --pair2jeux PeerTube PeerTubeSecond
+VITE_KITTYKIT_DISABLE_FFX=1 npm run build
+node scripts/check-live-sources.mjs --live --no-ffx YouTube Instagram X Twitch LinkedIn Mastodon Bluesky RedditClip
+npm run build
+```
+
+The [latest checks](source-checks.md) are a snapshot of the tested posts. A provider can change availability by region, browser or post.

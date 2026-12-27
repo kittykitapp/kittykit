@@ -191,3 +191,13 @@ try{
   assert.deepEqual(errors,[])
   console.log('Passed Firebase rules, concurrent increments, two browser profiles, URL redaction, file picker, shared file and conversion.')
 }finally{await browser.close()}
+
+// A new provider can only add one win to a paired domain increment.
+const pair='sources/Pair 2 Jeux'
+assert.equal((await put(pair,increment)).status,401)
+const paired=await fetch(endpoint('/leaderboard'),{method:'PATCH',body:JSON.stringify({
+  total:increment,'domains/peertube_fr':increment,[pair]:increment,
+})})
+assert.equal(paired.status,200)
+assert.equal((await top('sources'))['Pair 2 Jeux'],1)
+console.log('Passed Pair 2 Jeux aggregate source rule.')

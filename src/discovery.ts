@@ -65,22 +65,26 @@ export function fromLookup(lookup: Lookup, data: string) {
   return files.list()
 }
 
-export function discover(html: string, source: URL, jsonOnly = false, videoOnly = false): Candidate[] {
+export function discover(html: string, source: URL, jsonOnly = false): Candidate[] {
   const files = collect(source)
   const template = document.createElement('template')
   if (!jsonOnly) template.innerHTML = html
   const root = template.content
   const base = address(root.querySelector('base[href]')?.getAttribute('href'), source, source) ?? source
-  const selectors=videoOnly?'video[src], video > source[src]':'video[src], audio[src], video > source[src], audio > source[src], a[download][href]'
+  const selectors='video[src], audio[src], video > source[src], audio > source[src], a[download][href], link[rel~="enclosure"][href]'
   for (const item of root.querySelectorAll(selectors)) {
     if (!/text\/html/i.test(item.getAttribute('type') || '')) {
-      files.add(item.getAttribute(item.localName === 'a' ? 'href' : 'src'), base)
+      files.add(item.getAttribute('href') ?? item.getAttribute('src'), base)
     }
+  }
+  // Only explicit PDF embeds. Do not load the viewer or follow its query string.
+  for(const item of root.querySelectorAll('embed[src],object[data],iframe[src],link[type="application/pdf" i][href]')){
+    const url=address(item.getAttribute('data')??item.getAttribute('src')??item.getAttribute('href'),base,source)
+    if(url && (/\.pdf$/i.test(url.pathname) || item.getAttribute('type')?.toLowerCase()==='application/pdf'))files.add(url.href)
   }
   for (const meta of root.querySelectorAll('meta[content]')) {
     const key = meta.getAttribute('property') || meta.getAttribute('name') || ''
-    if(videoOnly && /^og:audio/i.test(key))continue
-    if (/^(og:(video|audio)(:url|:secure_url)?|twitter:player:stream)$/i.test(key)) {
+    if (/^(og:(video|audio)(:url|:secure_url)?|twitter:player:stream|citation_pdf_url)$/i.test(key)) {
       files.add(meta.getAttribute('content'), base)
     }
   }
@@ -93,11 +97,12 @@ export function discover(html: string, source: URL, jsonOnly = false, videoOnly 
       const obj = pending.pop()
       if (!obj || typeof obj !== 'object') continue
       const types = [obj['@type']].flat()
-      const allowed=videoOnly?/^(?:https?:\/\/schema\.org\/)?VideoObject$/i:/^(?:https?:\/\/schema\.org\/)?(Video|Audio|Media)Object$/i
+      const allowed=/^(?:https?:\/\/schema\.org\/)?(VideoObject|AudioObject|MediaObject|DataDownload|DigitalDocument|SoftwareSourceCode|DocumentObject|ImageObject)$/i
       if (types.some(t => typeof t === 'string' && allowed.test(t))) {
         for (const value of [obj.contentUrl].flat()) files.add(value, base)
       }
-      for (const value of Object.values(obj)) {
+      for (const [key,value] of Object.entries(obj)) {
+        if(/^(?:thumbnail|logo|icon|avatar|author|publisher|thumbnailUrl|creator|image)$/i.test(key))continue
         if (pending.length >= 4096) break
         if (value && typeof value === 'object') pending.push(value)
       }
@@ -109,15 +114,10 @@ export function discover(html: string, source: URL, jsonOnly = false, videoOnly 
   if (!files.list().length) {
     for (const item of root.querySelectorAll('a[href], link[rel="enclosure"][href]')) {
       const href = item.getAttribute('href')!
-      if (videoOnly) {
-        // Check the resolved path so a link like /login?next=clip.mp4 cannot qualify.
-        if (/text\/html/i.test(item.getAttribute('type') || '')) continue
-        const url = address(href, base, source)
-        if (url && /\.(?:mp4|m4v|mov|webm|m3u8)$/i.test(url.pathname)) files.add(url.href)
-        continue
-      }
-      if (/\.(mp[34]|m4[av]|web[mp]|m3u8|wav|flac|ogg|mov|mkv|aac|jpe?g|avif|png|gif|pdf|zip|epub|docx?|xlsx?|pptx?|txt|csv)(?:[?#]|$)/i.test(href)) {
-        files.add(href, base)
+      if (/text\/html/i.test(item.getAttribute('type') || '')) continue
+      const url = address(href, base, source)
+      if (url && /\.(mp[34]|m4[av]|web[mp]|m3u8|wav|flac|ogg|mov|mkv|aac|jpe?g|avif|png|gif|pdf|zip|epub|docx?|xlsx?|pptx?|txt|csv|tsv|md|7z|rar|gz|tar|bz2|xz|iso|parquet)$/i.test(url.pathname)) {
+        files.add(url.href)
       }
     }
   }

@@ -1,0 +1,52 @@
+<style>
+#kittyLaunch {
+  position:fixed;inset:0;z-index:2147483646;pointer-events:none;user-select:none;
+  background:radial-gradient(ellipse 68% 51% at 50% 48%,#fff7e4,transparent 90%),
+    radial-gradient(ellipse 72% 38% at 0 93%,#ffc4df,transparent),
+    linear-gradient(163deg,#c5cef6 5%,#bde5fd 46%,#ffd9eb 89%,#c5cef6);
+  transition:opacity .16s ease-out
+}
+#kittyLaunch:not([hidden]){display:grid;place-items:center}
+#kittyLaunch div {
+  width:min(82vw,66vh,380px);text-align:center;transform:translateY(-5%);
+  background:radial-gradient(ellipse 44% 32% at 50% 32%,#faff80,transparent);
+}
+#kittyLaunch span{display:block;aspect-ratio:10/7;background:center/contain no-repeat url(__STILL__)}
+#kittyLaunch img{display:block;width:66%;margin:0 auto}
+#kittyLaunch svg{display:block;margin:-2% auto 0;width:53%;overflow:visible}
+@media(prefers-reduced-motion:reduce){#kittyLaunch{transition:none}}
+</style>
+<div id="kittyLaunch" hidden aria-hidden="true">
+  <div>
+    <span></span>
+    <img alt="" src="__SIGNATURE__">
+    <svg viewBox="0 0 200 22" fill="none"><path d="M3 17Q72 2 176 7Q196 8 195 10Q191 12 153 15" stroke="#f13692" stroke-width="5" stroke-linecap="round"/></svg>
+  </div>
+</div>
+<script>
+(()=>{
+  const screen=document.getElementById('kittyLaunch')
+  if(!(navigator.standalone || matchMedia('(display-mode: standalone)').matches))return screen.remove()
+  if(/Android/i.test(navigator.userAgent))document.documentElement.classList.add('androidApp')
+  if(location.pathname!=='/' || location.search || location.hash)return screen.remove()
+  const started=performance.now()
+  const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches
+  const listeners=new AbortController()
+  const dismiss=()=>{listeners.abort();screen.remove()}
+  for(const event of ['keydown','pointerdown','pagehide'])window.addEventListener(event,dismiss,{signal:listeners.signal})
+  setTimeout(dismiss,3000)
+  screen.hidden=false
+  if(motion){
+    const gif=new Image()
+    gif.onload=()=>{if(screen.isConnected)screen.querySelector('span').style.backgroundImage='url("art/kitty-launch.gif")'}
+    gif.src='art/kitty-launch.gif'
+  }
+  document.addEventListener('DOMContentLoaded',()=>{
+    if(!motion)return dismiss()
+    setTimeout(()=>{
+      screen.style.opacity='0'
+      setTimeout(dismiss,180)
+    },Math.max(0,680-(performance.now()-started)))
+  },{once:true,signal:listeners.signal})
+})()
+</script>
