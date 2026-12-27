@@ -63,8 +63,9 @@
  .storyPage article>:is(.story,.kicker,h1){animation:storyEnter .32s cubic-bezier(.21,.7,.21,1)}
  @keyframes storyEnter{from{opacity:0;transform:translateY(8px)}}
 }
-.makers{border-top:1px solid #ffffff28;margin-top:32px}
-.storyPage .makers h2{font-size:18px;margin:24px 0 4px}
+body[data-page=about] .storyPage h2{text-wrap:balance}
+.storyPage .makers h2{margin-top:0}
+.makers p{margin-bottom:8px}
 .makers div{display:flex;flex-wrap:wrap;gap:0 24px}
 .makers a{
   position:relative;padding-left:27px;font:600 16px/44px var(--ui);
@@ -244,7 +245,7 @@ html:has(#siteMenu[open]){overflow:hidden}
   height:27px;display:grid;place-items:center;font:var(--control)
 }
 :is(.setupGuide,#setupMessage) strong{color:var(--ivory)}
-#setupMessage li strong{display:inline-block}
+:is(.setupGuide,#setupMessage) li strong{display:inline-block}
 @media(max-width:600px){
   .videoMode .social{gap:5px}
   .storyHead .brand{width:clamp(82px,100vw - 238px,133px)}

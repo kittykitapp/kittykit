@@ -24,7 +24,7 @@ export const answers=[
 const copy:Record<Screen,[string,string]>={
   home:['KittyKit – Download Videos and Convert Files Online','Paste a public link to preview and download a video, or open a file to convert, compress or transcribe it in your browser. Free, with no account needed.'],
   setup:['Set Up KittyKit on iPhone or Android','Add the Send to KittyKit shortcut on iPhone or install KittyKit on Android. Share links from your favorite apps straight to KittyKit.'],
-  about:['About KittyKit – A File Toolkit for Creators','Meet Ameya Kulkarni and Nirbhay Pherwani, the two makers behind KittyKit, and learn why we built a simpler way to save and reuse your own work.'],
+  about:['About KittyKit – Why We Built It','We’re Ameya Kulkarni and Nirbhay Pherwani. We built KittyKit for the shots you keep coming back to and the projects you’re still working on.'],
   help:['KittyKit Help – Links, Downloads and File Formats','Learn how to save a public Reel, extract audio or subtitles, split a PDF and fix a link that won’t open. See which sites and file types KittyKit supports.'],
   analytics:['KittyKit Analytics – Global Traffic and Leaderboard','See which domains people open with KittyKit, which sources find files and how global link opens and page views change by hour, day and week.'],
   privacy:['KittyKit Privacy Policy – Files, Links and Cookies','See what stays on your device, which services receive public links, what KittyKit counts and how to change your analytics cookie settings.'],

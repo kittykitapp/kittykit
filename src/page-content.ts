@@ -52,40 +52,42 @@ function directory(){
 function about(){
   return `<div class="story">
     <div class="storyIntro"><span class="kicker">About KittyKit</span>
-    <h1>Save the <em>spark.</em></h1>
-    <p>Keep the work you’ve made and the things that make you want to create again.</p></div>
+    <h1>That shot <em>at 0:12.</em></h1>
+    <p>The train comes out of a tunnel and the sun hits her face. You save the whole video for those three seconds.</p></div>
     <div class="storyCat panelKitty" aria-hidden="true"></div></div>
     <div class="paper">
-    <h2>Why we built KittyKit</h2>
-    <p>Sometimes you save a whole video for three seconds of light. Sometimes it’s your own reel, and you’ve just thought of a better ending.</p>
-    <p>We built KittyKit so you can get back to that moment as easily as you can share it.</p>
-    <h2>From a link to your next project</h2>
-    <p>Share a post with KittyKit or paste a link. Kitty checks the available sources for a copy you can preview. Pick a format and save it when you’re ready. You can also open a file with + and convert it right in your browser.</p>
+    <h2>“Hang on, I saved it somewhere.”</h2>
+    <p>A week later, you want to show a friend how you’d light your next shoot. You’re halfway through the group chat when you remember you sent the link to yourself.</p>
+    <p>We built KittyKit so you can keep that clip right next to your shot list. And if you think of a better ending five minutes after posting a Reel, you can grab a copy of your own video and try it out.</p>
+    <h2>Send Kitty the link</h2>
+    <p>Paste a public link or share a post from your phone. Once Kitty finds the file, you can preview it, pick a format and tap <strong>Download</strong>.</p>
+    <p>Already have the file? Tap <strong>+</strong> to convert or compress it. The file stays on your device.</p>
+    <p>${link('help','Which sites and file types work?')}</p>
+    <h2>About that shot on the train</h2>
+    <p>Only save your own work or something you have permission to download. If you’re keeping a reference, save the creator’s name and the original link with it. Want to use their footage in your edit? Check the license or ask them first.</p>
     <section class="setupGuide" aria-labelledby="guideTitle">
-      <h2 id="guideTitle">Share a link from your phone</h2>
+      <h2 id="guideTitle">Add KittyKit to your Share menu</h2>
       <div class="phoneChoice" role="group" aria-label="Choose your phone">
         <button type="button" aria-controls="appleSteps">iPhone or iPad</button>
         <button type="button" aria-controls="androidSteps">Android</button>
       </div>
       <ol id="appleSteps">
-        <li><span>On your iPhone or iPad, tap <strong>Set Up</strong> at the top of KittyKit, then <strong>Download Shortcut</strong>.</span></li>
-        <li><span>Open the downloaded file and tap <strong>Add Shortcut</strong>.</span></li>
-        <li><span>Open a post you want to save. Tap <strong>Share</strong> and choose <strong>Send to KittyKit</strong>.</span></li>
+        <li><span>On your iPhone or iPad, tap <strong>Set Up</strong>, then <strong>Download Shortcut</strong>.</span></li>
+        <li><span>Open <strong>Send to KittyKit</strong> in Downloads and tap <strong>Add Shortcut</strong>.</span></li>
+        <li><span>On the post you want to save, tap <strong>Share</strong> and choose <strong>Send to KittyKit</strong>.</span></li>
       </ol>
       <ol id="androidSteps">
-        <li><span>Open KittyKit in Chrome on your phone and tap <strong>Install on Android</strong>.</span></li>
-        <li><span>Tap <strong>Install</strong>, then open KittyKit once.</span></li>
-        <li><span>Open a post you want to save. Tap <strong>Share</strong> and choose <strong>KittyKit</strong>.</span></li>
+        <li><span>On your phone, open KittyKit in Chrome and tap <strong>Install on Android</strong>.</span></li>
+        <li><span>Finish installing KittyKit, then open it once.</span></li>
+        <li><span>On the post you want to save, tap <strong>Share</strong> and choose <strong>KittyKit</strong>.</span></li>
       </ol>
-      ${singleFile?'':link('setup','Open phone setup')}
+      ${singleFile?'':link('setup','Set Up on Phone')}
     </section>
-    <p>${link('help','See supported sites and file formats')}</p>
-    <h2>Keep the creator in the picture</h2>
-    <p>Save your own work and anything you have permission to download. When someone else’s work inspires you, keep their name and the original link with it. Before you use it in a project, check the license or ask the creator.</p>
     <div class="makers"><h2 id="makers" tabindex="-1">Meet the makers</h2>
+      <p>We’re Ameya and Nirbhay. We wanted saving a file to feel as easy as sending a link to a friend. The tricky part was teaching a cat to fetch.</p>
       <div>${out('Ameya Kulkarni','www.linkedin.com/in/ameya-kulkarni-/')}${out('Nirbhay Pherwani','www.linkedin.com/in/nirbhaypherwani/')}</div>
     </div>
-    <a class="bright" href="./" data-paste-link>Try KittyKit</a>
+    <a class="bright" href="./" data-paste-link>Paste a Link</a>
     </div>`
 }
 function privacy(){
