@@ -18,6 +18,7 @@ function trafficSource(){
   const page=new URL(location.href)
   if(page.searchParams.has('share'))return 'share_target'
   if(/^#(url|text|title|share64)=/.test(page.hash))return 'shortcut'
+  if(page.pathname==='/setup' && page.hash==='#qr')return 'phone_qr'
   const sources:Record<string,string>={
     'google.com':'google','bing.com':'bing','duckduckgo.com':'duckduckgo','youtube.com':'youtube',
     'instagram.com':'instagram','tiktok.com':'tiktok','reddit.com':'reddit','facebook.com':'facebook',
@@ -47,7 +48,7 @@ const events = new Set([
   'player_play','player_pause','player_finish','player_seek','player_mute','player_unmute','player_error',
   'player_fullscreen','player_exit_fullscreen','player_progress','reader_expand','reader_collapse',
   'reader_page','reader_zoom','reader_source','reader_preview','archive_search','share_tap','share_result','file_share_tap','file_share_result','auto_share_change','shortcut_tap','shortcut_prompt',
-  'shortcut_result','shortcut_instructions','app_installed',
+  'shortcut_result','shortcut_instructions','app_installed','setup_qr_view',
   'menu_open','menu_link','footer_open','dialog_close','cat_pet','cat_high_five','cat_chase','counter_view','counter_recorded',
   'shortcut_download','source_attempt','source_result','source_retry','transfer_result','backup_started','audio_retry',
   'directory_open','cover_preview','frame_preview','dashboard_open','dashboard_view','stamp_earned','sample_tap','counter_error','counter_tap','consent_granted','app_error',
@@ -70,7 +71,7 @@ const allowed = {
   quality_band:['small','sd','hd','full_hd','ultra_hd'],
   orientation:['portrait','landscape','square'],
   action_result:['success','cancel','failed','denied','copied','manual','native','superseded','closed','offline'],
-  section:['menu','about','privacy','terms','shortcut','share','file_share','choices','notice','counter','domains','sources','files','analytics','stamps','links','views'],
+  section:['menu','about','help','setup','privacy','terms','shortcut','share','file_share','choices','notice','counter','domains','sources','files','analytics','stamps','links','views'],
   interval:Object.keys(intervals),
   reason:['empty','invalid','access','network','timeout','size','unsupported','rate_limit','other'],
   direction:['next','previous','jump','in','out'],
@@ -180,7 +181,7 @@ export function track(name:string,fields:Fields={}) {
 
 function screenName(){
   const page=document.body.dataset.page
-  if(page==='privacy' || page==='terms' || page==='about' || page==='analytics')return page
+  if(page==='privacy' || page==='terms' || page==='about' || page==='analytics' || page==='help' || page==='setup')return page
   return document.getElementById('local')!.hidden?'home':'download'
 }
 

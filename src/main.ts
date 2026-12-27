@@ -3,6 +3,7 @@ import {adFreeEdition, singleFile, videoEdition} from './build'
 import './ui.js'
 import {clearAbandoned} from './scratch'
 import {setupPages,currentPage} from './pages'
+import {setupShortcut} from './dialog'
 import {setupProviders} from './providers'
 import {recordView} from './leaderboard'
 import {incoming, shortcutInput} from './platform'
@@ -50,7 +51,8 @@ async function openAsset(link:string,signal:AbortSignal,progress:(s:string)=>voi
   }
 }
 setupProviders()
-const renderPage=videoEdition?setupPages():undefined
+const placeSetup=setupShortcut()
+const renderPage=videoEdition?setupPages(placeSetup):undefined
 if(videoEdition)void clearAbandoned()
 document.addEventListener('click',event=>{
   const link=(event.target as Element).closest<HTMLAnchorElement>('#home,.storyHead .brand,[data-paste-link]')

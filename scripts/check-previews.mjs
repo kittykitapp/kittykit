@@ -60,7 +60,7 @@ export async function checkPreviews({page:p,errors},origin,movie){
   assert(!JSON.stringify(snapshot).includes('test-private'))
   await p.route(origin+'/about',async route=>{
     const html=await readFile('dist/about.html','utf8')
-    await route.fulfill({contentType:'text/html',body:html.replace('<body>',`<body><script id="publicTotals" type="application/json">${JSON.stringify(snapshot)}</script>`)})
+    await route.fulfill({contentType:'text/html',body:html.replace(/<body[^>]*>/,`$&<script id="publicTotals" type="application/json">${JSON.stringify(snapshot)}</script>`)})
   })
   await p.goto(origin+'/about')
   assert.equal(await p.innerText('article h1').then(s=>s.replace(/\s+/g,' ')),'Save the spark.')

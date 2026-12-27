@@ -4,6 +4,8 @@ import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {chromium,devices} from 'playwright'
 import sirv from 'sirv'
+import sharp from 'sharp'
+import jsQR from 'jsqr'
 
 const server=createServer(sirv('dist',{dev:true}))
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
@@ -261,15 +263,11 @@ try{
   await android.close()
   console.log('Passed Android setup, native prompt, share target, automatic preview and one-time inbox cleanup.')
 
-  for(const [platform,keys] of [['MacIntel','⌘'],['Win32','Ctrl'],['Linux x86_64','Ctrl']]){
+  for(const platform of ['MacIntel','Win32','Linux x86_64']){
     const p=await open(devices['Desktop Firefox'],{platform},local+'/?utm_source=private')
-    assert.equal(await p.innerText('#install'),'Bookmark')
-    const drag=await p.locator('#install').evaluate(button=>{
-      const dataTransfer=new DataTransfer()
-      button.dispatchEvent(new DragEvent('dragstart',{dataTransfer,cancelable:true,bubbles:true}))
-      return [button.draggable,dataTransfer.getData('text/uri-list'),dataTransfer.getData('text/plain')]
-    })
-    assert.deepEqual(drag,[true,local+'/',local+'/'])
+    assert.equal(await p.innerText('#install'),'Set Up on Phone')
+    assert.equal(await p.locator('#install').evaluate(button=>button.draggable),false)
+    await p.fill('#entry form input','private draft')
     for(const width of [320,390,768,910,1280]){
       await p.setViewportSize({width,height:800})
       const centered=await p.evaluate(()=>{
@@ -281,8 +279,16 @@ try{
       assert(centered,'Counter alignment at '+width)
     }
     await p.click('#install')
-    assert((await p.innerText('#bookmarkKeys')).includes(keys))
-    assert.equal(await p.getAttribute('#bookmarkHome','href'),local+'/')
+    assert(await p.isHidden('#bookmarkHelp'))
+    assert(await p.isHidden('#nativeInstall'))
+    assert.equal(await p.getAttribute('#phoneCode a','href'),'https://kittykit.app/setup')
+    const image=p.locator('#phoneCode img')
+    await image.evaluate(img=>img.decode())
+    const {data,info}=await sharp(await image.screenshot()).ensureAlpha().raw().toBuffer({resolveWithObject:true})
+    const decoded=jsQR(new Uint8ClampedArray(data),info.width,info.height)
+    assert.equal(decoded?.data,'https://kittykit.app/setup#qr')
+    await p.keyboard.press('Escape')
+    assert.equal(await p.inputValue('#entry form input'),'private draft')
     await p.close()
   }
   const desktop=await open()
@@ -309,21 +315,48 @@ try{
   }
   await desktop.close()
   console.log('Passed desktop captions, keyboard paste, URI lists and input cleanup.')
-  const safari=await open(devices['Desktop Safari'],{platform:'MacIntel'})
-  assert.equal(await safari.innerText('#install'),'Bookmark')
+  const safari=await open(devices['Desktop Safari'],{platform:'MacIntel',install:'available'})
   await safari.click('#install')
-  assert.match(await safari.innerText('#shortcut'),/Add to Dock/)
-  const chrome=await open({},{install:'available'})
-  await chrome.click('#install')
-  await chrome.waitForSelector('#bookmarkHelp')
-  assert.equal(await chrome.evaluate(()=>window.installCalled),undefined)
-  await chrome.click('#nativeInstall')
-  assert(await chrome.evaluate(()=>window.installCalled))
-  assert(await chrome.isHidden('#install'))
-  const fallback=await open({},{install:'fail'})
-  await fallback.click('#install')
-  await fallback.click('#nativeInstall')
-  await fallback.waitForSelector('#bookmarkHelp')
+  assert(await safari.isVisible('#phoneCode img'))
+  assert.equal(await safari.evaluate(()=>window.installCalled),undefined)
+  await safari.close()
+  const scan=await open(devices['iPhone 13'],{},preview+'/setup#qr')
+  assert(await scan.isHidden('#install'))
+  assert(await scan.isHidden('#phoneCode'))
+  assert.equal(await scan.locator('dialog[open]').count(),0)
+  assert.doesNotMatch(await scan.innerText('#setupSlot'),/Android/)
+  const [fromScan]=await Promise.all([scan.waitForEvent('download'),scan.click('#setupSlot #signedShortcut a')])
+  assert.equal(fromScan.suggestedFilename(),'Send to KittyKit.shortcut')
+  assert.match(await scan.innerText('#setupSlot'),/Add Shortcut.*Send to KittyKit/)
+  await scan.click('.storyHead .brand')
+  await scan.click('#install')
+  await scan.waitForSelector('#shortcut #signedShortcut a[href]')
+  await scan.close()
+
+  const robot=await open(devices['Pixel 7'],{},local+'/setup#qr')
+  assert.match(await robot.innerText('#setupSlot'),/Chrome.*Home screen.*Install/)
+  assert(await robot.isHidden('#phoneCode'))
+  assert(await robot.isHidden('#signedShortcut'))
+  await robot.evaluate(()=>{
+    const event=new Event('beforeinstallprompt',{cancelable:true})
+    event.prompt=()=>{window.didPrompt=true}
+    event.userChoice=Promise.resolve({outcome:'accepted'})
+    window.dispatchEvent(event)
+  })
+  assert.equal(await robot.evaluate(()=>window.didPrompt),undefined)
+  await robot.click('#setupSlot #nativeInstall')
+  assert(await robot.evaluate(()=>window.didPrompt))
+  assert.match(await robot.innerText('#setupSlot'),/Share and choose KittyKit/)
+  assert(await robot.isHidden('#nativeInstall'))
+  await robot.close()
+  for(const install of ['available','fail']){
+    const api=await open(devices['Pixel 7'],{install},local+'/setup#qr')
+    await api.click('#nativeInstall')
+    assert(await api.evaluate(()=>window.installCalled))
+    assert.match(await api.innerText('#setupSlot'),install==='fail'?/Chrome.*Install/:/Share and choose KittyKit/)
+    await api.close()
+  }
+  console.log('Decoded the desktop QR across Mac, Windows and Linux. Passed iPhone, delayed Android prompt and install API checks.')
   const pinned=await open(devices['Pixel 7'],{standalone:true})
   assert(await pinned.isHidden('#install'))
   const cdp=await pinned.context().newCDPSession(pinned)
@@ -339,7 +372,7 @@ try{
   await pinned.evaluate(()=>scrollTo(0,200))
   assert(await pinned.locator('.storyWrap footer').evaluate(e=>Math.abs(e.getBoundingClientRect().bottom-innerHeight)<1))
   assert.deepEqual(errors,[])
-  console.log('Passed Safari Dock, Mac/Windows/Linux bookmarks, install API, fallback and installed launch.')
+  console.log('Passed installed launch and safe-area checks.')
 }finally{
   await browser.close()
   server.close()

@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>KittyKit</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><title>KittyKit</title>
 <script type="module">
 // Keep automatic measurements away from the app's document, history and input.
 const id=location.hash.slice(1)
@@ -43,7 +43,7 @@ if(window.frameElement?.id==='kittykit-analytics' && /^G-[A-Z0-9]{6,20}$/.test(i
   if(send){
     addEventListener('message',e=>{
       if(e.origin!==location.origin || e.source!==parent || !/^[a-z_]{1,40}$/.test(e.data?.event || ''))return
-      const screen=['download','privacy','terms','about','analytics'].includes(e.data.params?.screen_name)?e.data.params.screen_name:'home'
+      const screen=['download','privacy','terms','about','analytics','setup','help'].includes(e.data.params?.screen_name)?e.data.params.screen_name:'home'
       send(e.data.event,{...e.data.params,page_location:location.origin+(screen==='home'?'/':'/'+screen),page_title:'KittyKit',page_referrer:''})
     })
     parent.postMessage('analytics-ready',location.origin)

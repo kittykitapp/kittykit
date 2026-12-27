@@ -1,4 +1,5 @@
 import {track} from './analytics'
+import {singleFile,videoEdition} from './build'
 
 const el = (id: string) => document.getElementById(id)!
 
@@ -22,7 +23,8 @@ function setupAppleSharing() {
   download.onclick=()=>{
     message.textContent='Open the file and tap Add Shortcut. Then open a post, tap Share and choose Send to KittyKit.'
     signed.hidden=true
-    el('finishSetup').focus()
+    const next=document.getElementById('setupHeading') || el('finishSetup')
+    next.focus({preventScroll:true})
   }
   return async () => {
     // Stable builds already know which signed file shipped. Check other hosts
@@ -61,6 +63,10 @@ export function setupShortcut(){
   const localFile=location.protocol==='file:'
   const apple=ios && !localFile
   const phone=android && !localFile
+  const qr=videoEdition && !singleFile && !apple && !phone && !localFile
+  const content=el('setupContent')
+  const onSetupPage=()=>content.parentElement!==dialog
+  el('phoneCode').hidden=!qr
   const ipad=/iPad/i.test(ua) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)
   const mac=/Mac/i.test(platform) || /Macintosh/.test(ua)
   const safari=mac && /Version\/(1[7-9]|[2-9]\d)\..*Safari\//.test(ua) && !/Chrome|Edg|OPR/.test(ua)
@@ -80,34 +86,43 @@ export function setupShortcut(){
   el('bookmarkKeys').innerHTML='<kbd>'+(mac?'⌘':'Ctrl')+'</kbd> + <kbd>D</kbd>'
   let installed=false
   let prompt:Prompt|undefined
-  let useInstallAPI=!localFile && !apple && !phone && typeof nav.install==='function'
+  let useInstallAPI=!qr && !localFile && !apple && typeof nav.install==='function'
   const nativeReady=()=>!!prompt || useInstallAPI
+  const alreadyAdded=()=>installed || standalone.matches || !!nav.standalone
   function refresh(){
-    button.hidden=!apple && (installed || standalone.matches || !!nav.standalone)
-    const mode=apple || phone?'shortcut':'bookmark'
-    label.textContent=apple?(ipad?'Set Up on iPad':'Set Up on iPhone'):phone?'Install on Android':'Bookmark'
-    icon.innerHTML=mode==='bookmark'?'<path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4Z"/>':plus
+    button.hidden=onSetupPage() || (!qr && !apple && alreadyAdded())
+    const mode=qr?'phone':apple || phone?'shortcut':'bookmark'
+    label.textContent=qr?'Set Up on Phone':apple?(ipad?'Set Up on iPad':'Set Up on iPhone'):phone?'Install on Android':'Bookmark'
+    icon.innerHTML=qr?'<rect x="5.2" y="1.8" width="13.6" height="20.4" rx="3.1"/><path d="M10.5 18.6h3"/>'
+      :mode==='bookmark'?'<path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4Z"/>':plus
     button.dataset.mode=mode
     if(phone)native.textContent='Install on Android'
     button.draggable=mode==='bookmark'
     button.title=button.draggable?'Drag to your bookmarks toolbar or click for the keyboard shortcut':''
-    native.hidden=!nativeReady() || button.hidden
-    if(phone && dialog.open && !installed && prompt)el('setupMessage').textContent='Install to share links with KittyKit.'
+    native.hidden=!nativeReady() || alreadyAdded()
+    if(phone && (dialog.open || onSetupPage()) && !alreadyAdded() && prompt)el('setupMessage').textContent='Install to share links with KittyKit.'
   }
   function help(title:string,message:string,bookmarkHelp=false){
     el('setupTitle').textContent=title
+    if(onSetupPage())el('setupHeading').textContent=title
     el('setupMessage').textContent=message
     el('bookmarkHelp').hidden=!bookmarkHelp
     bookmark.parentElement!.hidden=!!message
     track('shortcut_instructions')
-    if(!dialog.open)dialog.showModal()
+    if(!onSetupPage() && !dialog.open)dialog.showModal()
   }
   function showSetup(retry=false){
-    if(apple){
+    if(qr){
+      el('phoneCode').querySelector('img')!.loading='eager'
+      help('Set Up on Phone','Scan with your iPhone or Android camera.')
+      track('setup_qr_view')
+    }else if(apple){
       help('Send to KittyKit','Add KittyKit to your Share menu.')
       void appleSetup?.()
+    }else if(phone && alreadyAdded()){
+      help('You’re all set','Open a post, tap Share and choose KittyKit.')
     }else if(phone){
-      help('Share to KittyKit',retry?'Choose Install to add KittyKit. Allow a scan if prompted.'
+      help('Share to KittyKit',retry?'In Chrome, tap ⋮ → Add to Home screen → Install. Allow a scan if prompted.'
         :nativeReady()?'Install to share links with KittyKit.':'In Chrome, open the ⋮ menu and tap Add to Home screen, then Install.')
     }else{
       help('Bookmark KittyKit',safari && !localFile
@@ -120,7 +135,7 @@ export function setupShortcut(){
     installed=true
     prompt=undefined
     refresh()
-    if(phone && !location.hash && !document.body.dataset.page && !document.querySelector('dialog[open]:not(#shortcut)')){
+    if(phone && (onSetupPage() || (!location.hash && !document.body.dataset.page)) && !document.querySelector('dialog[open]:not(#shortcut)')){
       help('Share to KittyKit','Open a post, tap Share and choose KittyKit.')
     }else dialog.close()
   }
@@ -144,7 +159,7 @@ export function setupShortcut(){
     }catch(e){
       const cancelled=e instanceof DOMException && e.name==='AbortError'
       track('shortcut_result',{action_result:cancelled?'cancel':'failed'})
-      if(!cancelled && !installed){
+      if(!installed){
         useInstallAPI=false
         refresh()
         showSetup(phone)
@@ -154,20 +169,35 @@ export function setupShortcut(){
       refresh()
     }
   }
-  if(!apple && !localFile){
+  // Desktop browsers keep their own install affordance. Only intercept a
+  // prompt that we can offer from a real Install button in this document.
+  if(!qr && !apple && !localFile){
     window.addEventListener('appinstalled',added)
     standalone.addEventListener('change',refresh)
     window.addEventListener('beforeinstallprompt',event=>{
-      if(button.hidden)return
+      if(alreadyAdded())return
       event.preventDefault()
       prompt=event as Prompt
       refresh()
     })
   }
   refresh()
-  button.onclick=()=>phone && prompt ? install() : showSetup()
+  button.onclick=()=>phone && nativeReady() ? install() : showSetup()
   native.onclick=install
   el('finishSetup').onclick=()=>dialog.close()
   const incoming=page.hash || ['share','url','text','title'].some(key=>page.searchParams.has(key))
-  if(setupLink && !button.hidden && !incoming)showSetup()
+  if(setupLink && !button.hidden && !incoming && !/\/setup(?:\.html)?$/.test(page.pathname))showSetup()
+  // The scan lands directly on the same actions as the header. Preserve
+  // the deferred Android prompt and signed shortcut across in-app navigation.
+  return (slot:HTMLElement|null)=>{
+    if(slot){
+      dialog.close()
+      slot.replaceChildren(content)
+      refresh()
+      showSetup()
+    }else if(onSetupPage()){
+      dialog.insertBefore(content,el('finishSetup'))
+      refresh()
+    }
+  }
 }

@@ -6,6 +6,7 @@ import { gzipSync } from 'node:zlib'
 import { join, relative } from 'node:path'
 
 const videos=process.argv.includes('--videos')
+const search=videos ? await import('./search.mjs') : null
 const prototype=videos || process.argv.includes('--providers')
 const root = process.argv[2]==='trial' ? 'output/edge/site/'
   : process.argv.includes('--dist') ? 'dist/'
@@ -26,8 +27,9 @@ if(videos){
   const shortcut=`shortcuts/${host}/Send-to-KittyKit.shortcut`
   // Keep extra edge-injected beacons out of the app and its analytics frame.
   // Leave asset compression and caching alone for binary files and scripts.
-  let headers=['/','/analytics','/privacy','/terms','/about','/send','/measure'].map(path=>
+  let headers=[...search.routes.map(name=>name==='home'?'/':'/'+name),'/measure','/robots.txt','/sitemap.xml','/llms.txt'].map(path=>
     path+'\n  Cache-Control: public, max-age=0, must-revalidate, no-transform\n').join('\n')
+  headers+='\n/send\n  X-Robots-Tag: noindex, nofollow\n\n/measure\n  X-Robots-Tag: noindex, nofollow\n\n/shortcuts/*\n  X-Robots-Tag: noindex\n'
   let shell=await firstPaint(root,await readFile(root+'index.html','utf8'))
   try{
     await mkdir(join(root,'shortcuts',host),{recursive:true})
@@ -43,13 +45,8 @@ if(videos){
     const publicData=await trafficSnapshot(process.env.GA4_PROPERTY_ID,process.env.GA4_READ_TOKEN)
     shell=shell.replace('<body>',`<body><script type="application/json" id="publicTotals">${JSON.stringify(publicData)}</script>`)
   }
-  await writeFile(root+'index.html',shell)
-  await writeFile(root+'send.html',shell)
-  for(const title of ['About','Privacy','Terms','Analytics']){
-    await writeFile(root+title.toLowerCase()+'.html',shell
-      .replace('<title>KittyKit</title>',`<title>${title} · KittyKit</title>`)
-      .replace('property="og:url" content="https://kittykit.app/"',`property="og:url" content="https://kittykit.app/${title.toLowerCase()}"`))
-  }
+  await search.writeSearchPages(root,shell)
+  await copyFile('src/not-found.html',root+'404.html')
   const path=root+'manifest.webmanifest'
   const manifest=JSON.parse(await readFile(path,'utf8'))
   manifest.description='Share a file or public link to preview, convert and save a copy.'
@@ -63,7 +60,7 @@ for (const name of await readdir(root + 'assets')) {
   await unlink(path)
 }
 const files = (await readdir(root, { recursive: true, withFileTypes: true }))
-  .filter(entry => entry.isFile() && entry.name !== 'sw.js' && entry.name !== '_headers' && !entry.name.endsWith('.shortcut') && !entry.name.startsWith('whisper-node.threads-'))
+  .filter(entry => entry.isFile() && !['sw.js','_headers','sitemap.xml','robots.txt','llms.txt','404.html'].includes(entry.name) && !entry.name.endsWith('.shortcut') && !entry.name.startsWith('whisper-node.threads-'))
   .map(entry => relative(root, join(entry.parentPath, entry.name)).replaceAll('\\', '/')).sort()
 const template = await readFile('src/sw.js', 'utf8')
 const digest = createHash('sha256').update(template)
@@ -75,5 +72,6 @@ await writeFile(root + 'sw.js', template
     if(file==='index.html')return './'
     // Cache the canonical route, avoiding a redirected navigation response
     // on hosts that redirect /about.html to /about.
-    return videos ? file.replace(/^(about|privacy|terms|analytics|send)\.html$/, '$1') : file
+    const page=file.replace(/\.html$/, '')
+    return videos && search.routes.includes(page) ? page : file
   }))))

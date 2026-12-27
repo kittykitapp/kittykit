@@ -30,7 +30,18 @@ dialog :is(#skip,#consent):hover{text-decoration:underline}
 #shortcut h3{font:700 22px/1.25 var(--ui);letter-spacing:-.5px;padding-right:32px}
 #shortcut p{font-size:clamp(14px,4vw,15px);margin:8px 0 0;color:#e1dbe9}
 #shortcut p:empty{display:none}
-#shortcut #nativeInstall,#signedShortcut a{width:100%;min-height:46px;margin-top:18px}
+#setupContent #nativeInstall,#signedShortcut a{width:100%;min-height:46px;margin-top:18px}
+#install[data-mode=phone] svg{color:#ffa5d7}
+#shortcut:has(#phoneCode:not([hidden])){
+  text-align:center;padding:30px 16px 22px;
+  background:repeating-linear-gradient(-60deg,#fc83cc 0 9px,#8f4275 9px 17px) top/100% 6px no-repeat,var(--shell)
+}
+#shortcut:has(#phoneCode:not([hidden])) h3{padding:0 30px}
+#phoneCode img{
+  width:min(222px,100%,49svh);height:auto;margin:20px auto 14px;border-radius:18px;
+  box-shadow:0 4px #171421,0 6px 20px #10091b4a
+}
+#phoneCode a{color:#ffa5d7;font-weight:600;text-underline-offset:4px}
 #shortcut #finishSetup{
  position:absolute;top:14px;right:10px;margin:0;width:44px;height:44px;padding:0;
  background:radial-gradient(circle,#e1d9f2 14px,transparent 15px);color:var(--ink);box-shadow:none
@@ -757,9 +768,9 @@ body:has(.cinema.wide){overflow:hidden}
  #local:has(.document.expanded) #shareFile span{display:none}
 }
 @media(max-width:425px){
- header:has(#install[data-mode=shortcut]) h1{width:clamp(86px,100vw - 235px,135px)}
- header:has(#install[data-mode=shortcut]) .social{gap:8px}
+ header:has(#install:not([data-mode=bookmark])) h1{width:clamp(86px,100vw - 235px,135px)}
+ header:has(#install:not([data-mode=bookmark])) .social{gap:8px}
 }
 @media(max-width:380px){
- .social #install[data-mode=shortcut]{padding-inline:9px;font-size:11px}
+ .social #install:not([data-mode=bookmark]){padding-inline:9px;font-size:11px}
 }

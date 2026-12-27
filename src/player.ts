@@ -35,7 +35,7 @@ function icon(button: HTMLButtonElement, name: keyof typeof paths, label: string
   button.title = label
 }
 
-export function videoPlayer(video: HTMLVideoElement | HTMLAudioElement, tool: HTMLElement, signal: AbortSignal, hasSound=true) {
+export function videoPlayer(video: HTMLVideoElement | HTMLAudioElement, tool: HTMLElement, signal: AbortSignal, hasSound=true, localFile?:File) {
   const frame = document.createElement('div')
   const audio=video instanceof HTMLAudioElement
   frame.className = audio?'cinema audioDeck':'cinema waiting'
@@ -65,7 +65,7 @@ export function videoPlayer(video: HTMLVideoElement | HTMLAudioElement, tool: HT
   if(hasSound)controls.append(sound)
   if(!audio)controls.append(full)
   frame.append(video,controls)
-  const listen=videoEdition && hasSound?soundMotion(video,frame,tool,signal):undefined
+  const listen=videoEdition && hasSound?soundMotion(video,frame,tool,signal,localFile):undefined
   let timer = 0
   let wasFull = false
   const milestones = new Set<number>()

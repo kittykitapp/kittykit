@@ -1,3 +1,4 @@
+import {setScreen} from './search'
 import {adFreeEdition,videoEdition} from './build'
 import {canExportMP3,winningMP3} from './video-sources'
 import {hasAudioTrack} from './verified'
@@ -116,6 +117,7 @@ export function showEntry() {
   if(videoEdition)document.querySelector('#done span')!.textContent='Paste Another Link'
   pageView()
   document.title = 'KittyKit'
+  if(videoEdition)setScreen(location.pathname.endsWith('/send')?'send':'home')
   reset()
   entry.querySelector('form')!.focus({preventScroll:true})
   window.scrollTo(0, 0)
@@ -160,6 +162,7 @@ function openPanel() {
   panel.hidden = false
   pageView()
   document.title = 'Download · KittyKit'
+  if(videoEdition)setScreen('download')
   panel.focus({preventScroll:true})
   window.scrollTo(0, 0)
 }
@@ -448,18 +451,18 @@ export async function openLink(link:string,chase?:()=>void|(()=>void),pasted=fal
 }
 
 export function openLocalFile(file: File) {
-  showFile(file)
+  showFile(file,undefined,undefined,true)
   if(videoEdition){
     recordLocal(file)
-    openedLocally=true
     sourceInfo('This device')
     document.querySelector('#done span')!.textContent='Open Another'
   }
 }
 
-export function showFile(file: File, preview?: Output, variants?: Variants) {
+export function showFile(file: File, preview?: Output, variants?: Variants, fromDevice=false) {
   reset(file)
-  mediaContext(file,!!variants)
+  openedLocally=videoEdition && fromDevice
+  mediaContext(file,fromDevice || !!variants)
   const original = local(file)
   const source = preview ? local(preview.blob) : original
   const type = preview?.blob.type ?? fileType(file.name,file.type)
@@ -696,7 +699,7 @@ function showMedia(file: File, source: string, type: string, original: string, p
   }
   player.addEventListener(player instanceof HTMLImageElement ? 'load' : 'loadedmetadata',refreshInfo)
   const surface = player instanceof HTMLVideoElement || (videoEdition && player instanceof HTMLAudioElement)
-    ? videoPlayer(player,panel.parentElement!,viewing.signal,!videoEdition || hasAudioTrack(file))
+    ? videoPlayer(player,panel.parentElement!,viewing.signal,!videoEdition || hasAudioTrack(file),openedLocally?file:undefined)
     : player
   media.replaceChildren(surface)
   if(import.meta.env.MODE==='videos' && player instanceof HTMLMediaElement){

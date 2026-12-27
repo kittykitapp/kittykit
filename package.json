@@ -23,7 +23,7 @@
     "test:router": "npm run typecheck && node trial/build.mjs --router && node --experimental-strip-types trial/check.mjs",
     "test:web": "npm run build:classic && node scripts/check-count.mjs && node scripts/check-web.mjs && node scripts/check-analytics.mjs && npm run build",
     "test:large": "npm run build && node scripts/check-large.mjs",
-    "test:videos": "npm run build && node scripts/check-videos.mjs && node scripts/check-shortcuts.mjs && node scripts/check-assets.mjs && node scripts/check-local.mjs && node scripts/check-early.mjs"
+    "test:videos": "npm run build && node scripts/check-search.mjs && node scripts/check-videos.mjs && node scripts/check-shortcuts.mjs && node scripts/check-assets.mjs && node scripts/check-local.mjs && node scripts/check-early.mjs"
   },
   "dependencies": {
     "@ffmpeg/core": "^0.12.10",
@@ -40,7 +40,9 @@
   },
   "devDependencies": {
     "@4thel00z/ytdown": "0.6.0",
+    "jsqr": "^1.4.0",
     "playwright": "^1.66.1",
+    "qrcode-generator": "^2.0.4",
     "sharp": "^0.35.6",
     "typescript": "~5.9.3",
     "vite": "^8.4.4"

@@ -46,7 +46,7 @@ async function fixture(browser,locale,privacy=false){
     if(u.origin===origin){
       assert.notEqual(path,'/cdn-cgi/trace')
       if(path.startsWith('/api/'))throw Error('Unexpected app service')
-      const file=resolve('dist','.'+(path==='/'?'/index.html':['/about','/privacy','/terms','/analytics','/send'].includes(path)?path+'.html':path))
+      const file=resolve('dist','.'+(path==='/'?'/index.html':['/about','/privacy','/terms','/analytics','/setup','/help','/send'].includes(path)?path+'.html':path))
       assert(file.startsWith(resolve('dist')+'/'))
       return route.fulfill({path:file})
     }

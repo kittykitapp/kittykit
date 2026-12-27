@@ -1,6 +1,5 @@
-// Only the local player is analysed. A small sliding window of samples
-// drives the display. No microphone, second decode or network request.
-export function soundMotion(media:HTMLMediaElement,frame:HTMLElement,tool:HTMLElement,signal:AbortSignal){
+// The live display reads playback samples. No microphone access or uploads.
+export function soundMotion(media:HTMLMediaElement,frame:HTMLElement,tool:HTMLElement,signal:AbortSignal,localFile?:File){
   const audio=media instanceof HTMLAudioElement
   const cat=tool.querySelector<HTMLElement>('.perch')!
   const view=document.createElement('div')
@@ -23,6 +22,7 @@ export function soundMotion(media:HTMLMediaElement,frame:HTMLElement,tool:HTMLEl
   view.append(right)
   const motion=matchMedia('(prefers-reduced-motion: reduce)')
   const columns=42
+  let still:Float32Array|undefined
   const levels=new Float32Array(columns)
   const pen=left.getContext('2d')!,mirror=right.getContext('2d')!
   let dpr=1,energy=0
@@ -72,7 +72,8 @@ export function soundMotion(media:HTMLMediaElement,frame:HTMLElement,tool:HTMLEl
     const {width,height}=left
     pen.clearRect(0,0,width,height)
     mirror.clearRect(0,0,width,height)
-    if(!rows || (!audio && energy<.01))return
+    const preview=energy<=.01?still:undefined
+    if(!rows || (!audio && energy<=.01 && !preview))return
     // Retain transients in each range, including quiet spoken words.
     bands.fill(0)
     for(let i=0;i<columns;i++){
@@ -96,7 +97,8 @@ export function soundMotion(media:HTMLMediaElement,frame:HTMLElement,tool:HTMLEl
       const swell=low*bands[0]+mid*bands[1]*.85+high*bands[2]*.76
       // The newest transient starts in the middle and travels to both ends.
       const echo=trail[Math.round(Math.abs(1-2*i/(rows-1))*(trail.length-1))]
-      const level=fade*Math.min(1,(.16*detail+.18*energy+1.23*swell)*(.65+.71*echo))
+      const level=preview ? fade*.82*preview[Math.floor(i/rows*columns)]
+        :fade*Math.min(1,(.16*detail+.18*energy+1.23*swell)*(.65+.71*echo))
       pen.globalAlpha=(.36+.64*fade)*(audio ? .72+.28*energy : 1)
       pen.beginPath()
       if(audio){
@@ -127,6 +129,19 @@ export function soundMotion(media:HTMLMediaElement,frame:HTMLElement,tool:HTMLEl
   }
   const observer=new ResizeObserver(resize)
   observer.observe(left)
+  if(import.meta.env.MODE==='videos' && localFile){
+    media.addEventListener('loadedmetadata',async()=>{
+      const job=AbortSignal.any([signal,AbortSignal.timeout(5000)])
+      try{
+        const {waveSample}=await import('./wave-sample')
+        const peaks=await waveSample(localFile,media.duration,columns,job)
+        if(job.aborted || !peaks)return
+        still=peaks
+        view.classList.add('sampled')
+        draw()
+      }catch{ /* Unsupported codecs can still drive the live meter during playback. */ }
+    },{once:true,signal})
+  }
   let context:AudioContext|undefined, analyser:AnalyserNode|undefined
   let pending=false, animation=0, previous=0
   const spectrum=new Uint8Array(512)

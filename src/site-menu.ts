@@ -37,11 +37,12 @@ export function siteMenu(app:HTMLElement){
   nav.prepend(share)
   preferences.before(nav)
   const symbols:Record<string,string>={
+    help:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-2.6-11.7a2.6 2.6 0 1 1 4 2.2Q12 12.3 12 13.4m0 3v.2',
     about:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-10v5m0-9v.3',
     privacy:'M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 11l2 2 4-4',
     terms:'M6 3h9l4 4v14H5V3zM14 3v5h5M9 12h6M9 16h4',
   }
-  for(const key of ['about','privacy','terms']){
+  for(const key of ['help','about','privacy','terms']){
     const a=nav.querySelector<HTMLAnchorElement>('[data-page='+key+']')!
     a.insertAdjacentHTML('afterbegin',icon(symbols[key]))
     nav.append(a)

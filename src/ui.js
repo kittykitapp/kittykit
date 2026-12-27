@@ -4,7 +4,6 @@ import {record} from './activity'
 import {openLink} from './preview'
 import {openInputFile,setupFileInput} from './input-file'
 import {extractLink} from './platform'
-import {setupShortcut} from './dialog'
 import {setupAppShare} from './share-app'
 const $ = selector => document.querySelector(selector)
 const dialog = $('dialog')
@@ -44,7 +43,6 @@ if(!videoEdition)$('#total').onclick=()=>{
   show('Links Eaten',line)
 }
 if(!videoEdition)setupAppShare()
-setupShortcut()
 
 const cat = $('.perch')
 const stage = $('.stage')
