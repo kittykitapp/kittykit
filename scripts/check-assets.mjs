@@ -27,12 +27,30 @@ const raw=Buffer.from([0,255,128,54,0,19,2,3,9])
 const sample='https://files.example.org'
 const adobe='https://acrobat.adobe.com/id/urn:aaid:sc:EXAMPLE'
 const ffx='https://crrvvh33-hteeg.hf.space'
+const pin='https://www.pinterest.com/pin/123456789/'
+const pinBodies=[]
 const headers={'Access-Control-Allow-Origin':'*'}
 await phone.route('https://**/*',async r=>{
   const request=r.request()
   const url=new URL(request.url())
   requests.push(url.href)
   const send=(contentType,body)=>r.fulfill({headers,contentType,body})
+  if(url.origin==='https://save.brianrianrehan.com'){
+    const body=request.postDataJSON()
+    if(url.pathname==='/api/v1/info'){
+      const count=body.url===pin?1:2
+      return r.fulfill({headers,json:{success:true,data:{
+        id:'ffba12af39e9',uploader:'Pinterest',downloadEngine:'gallery-dl',
+        galleryFileCount:count,galleryImageCount:count,galleryHasAudio:false,
+        galleryWillCreateVideo:false,durationSeconds:0,thumbnail:sample+'/logo.png',
+        formats:body.url.endsWith('/123456791/')?[]:[{formatId:'gallery-zip',ext:'zip'}],
+      }}})
+    }
+    if(url.pathname==='/api/v1/download'){
+      pinBodies.push(body)
+      return send('image/png',png)
+    }
+  }
   if(url.origin===ffx && url.pathname.startsWith('/ffx/')){
     const post=decodeURIComponent(url.pathname.slice(5))
     if(post.endsWith('/comments/abc123/'))return r.fulfill({headers,json:{
@@ -132,6 +150,21 @@ try{
   assert.match(await phone.innerText('.fileHandoff'),/Share a copy/)
   assert.equal(await phone.locator('#download[href]').count(),0)
   console.log('Passed Android PDF shares, multiple Reddit attachments, text posts and Adobe viewers.')
+  await link(pin+'?utm_source=private')
+  await download(png)
+  assert(await phone.locator('#media img').isVisible())
+  assert.deepEqual(pinBodies,[{url:pin,galleryMode:'photos',galleryPhotoSelection:[0],galleryPhotosAsZip:false}])
+  await link('https://www.pinterest.com/pin/123456790/')
+  await phone.click('#pickSource')
+  await phone.getByRole('option',{name:'Photo 2'}).click()
+  await phone.click('#fetchSource')
+  await download(png)
+  assert.deepEqual(pinBodies[1].galleryPhotoSelection,[1])
+  await link('https://www.pinterest.com/pin/123456791/')
+  assert.doesNotMatch(await phone.innerText('.unavailable'),/video/i)
+  assert(!requests.includes(sample+'/logo.png'))
+  assert.equal(pinBodies.length,2)
+  console.log('Passed single and multi-photo Pins and no fallback to a poster or video-only error.')
   for(const [url,data] of [[adobe+'-pdf',scan],[sample+'/scan',scan],[sample+'/source',png],[sample+'/export',raw],[sample+'/binary',raw],
     ['https://www.google.com/url?url='+encodeURIComponent(sample+'/original.png?a=b%2Bc&d=e'),png]]){
     await link(url)

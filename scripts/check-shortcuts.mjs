@@ -167,7 +167,11 @@ try{
   assert.equal(await ios.innerText('#setupMessage'),'Add KittyKit to your Share menu.')
   const [shortcut]=await Promise.all([ios.waitForEvent('download'),ios.click('#signedShortcut a')])
   assert.equal(shortcut.suggestedFilename(),'Send to KittyKit.shortcut')
-  assert.match(await ios.innerText('#setupMessage'),/Add Shortcut.*Share.*Send to KittyKit/)
+  const steps=await ios.locator('#shortcut #setupMessage ol li').allTextContents()
+  assert.equal(steps.length,3)
+  assert.match(steps[0],/Downloads.*Send to KittyKit/)
+  assert.match(steps[1],/Add Shortcut/)
+  assert.match(steps[2],/Share.*Send to KittyKit/)
   await ios.click('#finishSetup')
   const plain=target.split('?')[0]
   const caption='📌 Go to https://example.org or watch this\n「'+plain+'」。 Amazing!'
@@ -327,10 +331,11 @@ try{
   assert.doesNotMatch(await scan.innerText('#setupSlot'),/Android/)
   const [fromScan]=await Promise.all([scan.waitForEvent('download'),scan.click('#setupSlot #signedShortcut a')])
   assert.equal(fromScan.suggestedFilename(),'Send to KittyKit.shortcut')
-  assert.match(await scan.innerText('#setupSlot'),/Add Shortcut.*Send to KittyKit/)
+  assert.deepEqual(await scan.locator('#setupSlot ol li').allTextContents(),steps)
   await scan.click('.storyHead .brand')
   await scan.click('#install')
   await scan.waitForSelector('#shortcut #signedShortcut a[href]')
+  assert.equal(await scan.locator('#setupMessage li').count(),0)
   await scan.close()
 
   const robot=await open(devices['Pixel 7'],{},local+'/setup#qr')

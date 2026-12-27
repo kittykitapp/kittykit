@@ -46,7 +46,10 @@ export function setupPages(placeSetup:(slot:HTMLElement|null)=>void){
     style.textContent=css
     document.head.append(style)
   }
-  const pinHeader=()=>document.body.classList.toggle('scrolled',window.scrollY>2)
+  // The document header is always opaque, including the first frame of a swipe.
+  const pinHeader=()=>{
+    if(!document.body.dataset.page)document.body.classList.toggle('scrolled',window.scrollY>2)
+  }
   window.addEventListener('scroll',pinHeader,{passive:true})
   pinHeader()
   const app=document.querySelector<HTMLElement>('.study')!
@@ -79,14 +82,13 @@ export function setupPages(placeSetup:(slot:HTMLElement|null)=>void){
     <article tabindex="-1"></article>
     <footer></footer></div>`
   document.body.append(view)
-  // Match the exact gradient of each page without measuring on every scroll.
+  // Only the main tool uses a variable-height gradient.
   const sky=new ResizeObserver(entries=>{
     for(const entry of entries){
       const page=entry.target as HTMLElement
       if(page.clientHeight)page.style.setProperty('--sky-height',page.clientHeight+'px')
     }
   })
-  sky.observe(view)
   sky.observe(app)
   view.querySelector('.brand')!.append(...Array.from(app.querySelectorAll('h1 img'),img=>img.cloneNode()))
   const menu=siteMenu(app)
@@ -114,6 +116,7 @@ export function setupPages(placeSetup:(slot:HTMLElement|null)=>void){
     view.hidden=!page
     app.hidden=!!page
     document.body.dataset.page=page || ''
+    pinHeader()
     if(page){
       footer.innerHTML=page==='privacy'||page==='terms'?copyright():signature()
       app.querySelector<HTMLMediaElement>('video,audio')?.pause()

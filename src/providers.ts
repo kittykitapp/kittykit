@@ -344,7 +344,7 @@ class FileHandoff extends Error{
 }
 function showHandoff(pane:HTMLElement,title:HTMLElement,note:HTMLElement,{url,kind}:FileHandoff,
   button:(label:string,action:()=>void)=>HTMLButtonElement,retry:()=>void){
-  const image=kind==='file' && ['i.redd.it','preview.redd.it','i.imgur.com','media.giphy.com'].includes(url.hostname) && /\.(png|gif|avif|webp|jpe?g)$/i.test(url.pathname)
+  const image=kind==='file' && ['i.pinimg.com','i.redd.it','preview.redd.it','i.imgur.com','media.giphy.com'].includes(url.hostname) && /\.(png|gif|avif|webp|jpe?g)$/i.test(url.pathname)
   const [heading,message]={
     adobe:['Kitty needs the PDF',/Android/i.test(navigator.userAgent)
       ?'In Adobe Scan, tap Share a copy and choose KittyKit, or pick a saved PDF here.'

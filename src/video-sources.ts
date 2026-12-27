@@ -17,7 +17,7 @@ type Offer = {urls:URL[],items?:{url:URL,kind:'video'|'image'}[],cover?:URL,phot
 type Resolver = (post:SocialPost, signal:AbortSignal)=>Promise<Offer>
 type Source = {name:string, resolve:Resolver, fallback?:boolean}
 
-const unavailable='I couldn’t find a playable video. Check that the post is public and try again.'
+const unavailable='I couldn’t get the file. Check that the post is public and try again.'
 const backupDelay=8000
 
 // A duplicate start may be refused without a job ID. Give an existing job
@@ -25,7 +25,7 @@ const backupDelay=8000
 class WebDownloaderBusy extends Error {
   readonly retryAt:number
   constructor(after:string|null){
-    super('WebDownloader isn’t ready to send this video yet. Wait a little before tapping Retry.')
+    super('The source isn’t ready to send this file yet. Wait a little before tapping Retry.')
     const now=Date.now()
     const requested=after && /^\d+$/.test(after)?now+Number(after)*1000:Date.parse(after || '')
     this.retryAt=Math.max(now+30000,requested || 0)
@@ -59,6 +59,18 @@ const webDownloader:Resolver=async(post,signal)=>{
   const origin='https://save.brianrianrehan.com'
   const reply=await metadata(new URL('/api/v1/info',origin),signal,JSON.stringify({url:post.url}))
   const info=reply?.data
+  const endpoint=new URL('/api/v1/download?wait=true&download=true',origin)
+  // Pinterest stills come back as a photo gallery with a provider-issued ID.
+  // Never treat a poster, preview URL, or a mixed gallery as the photo itself.
+  if(post.platform==='Pinterest' && reply?.success===true && info?.downloadEngine==='gallery-dl' &&
+     info.uploader==='Pinterest' && (info.id===post.id || /^[a-f0-9]{12}$/.test(info.id)) &&
+     Number.isSafeInteger(info.galleryImageCount) && info.galleryImageCount>0 && info.galleryImageCount<=100 &&
+     info.galleryFileCount===info.galleryImageCount && info.galleryHasAudio===false &&
+     !info.galleryWillCreateVideo && !info.durationSeconds && Array.isArray(info.formats) &&
+     info.formats.length===1 && info.formats[0]?.formatId==='gallery-zip' && info.formats[0].ext==='zip'){
+    // Each choice has its own URL object, all targeting the same trusted endpoint.
+    return {photos:true,urls:Array.from({length:info.galleryImageCount},()=>new URL(endpoint))}
+  }
   // The Instagram adapter issues its own item ID. X returns the media ID
   // instead of the status ID, so check the thumbnail and require an audio offer.
   const thumb=post.platform==='X' && publicFile(info?.thumbnail)
@@ -75,7 +87,6 @@ const webDownloader:Resolver=async(post,signal)=>{
          // Require a duration and exact ID, then verify the actual MP4 below.
          (post.platform==='Facebook' && info.durationSeconds>0 && (f.formatId==='sd'||f.formatId==='hd')))) ||
      info.galleryFileCount || info.galleryWillCreateVideo)return {urls:[]}
-  const endpoint=new URL('/api/v1/download?wait=true&download=true',origin)
   const separate=info.formats.some((f:{hasVideo?:boolean,hasAudio?:boolean,resolution?:string,abr?:number})=>
     f?.hasVideo===false && (f.hasAudio===true || (f.resolution==='audio only' && (f.abr??0)>0)))
   return {
@@ -419,7 +430,7 @@ export async function raceVideo(post:SocialPost,signal:AbortSignal,report:VideoR
     const expanded=await expandShare(post,signal,report)
     signal.throwIfAborted()
     if(!expanded)throw Error(post.platform==='Pinterest'
-      ?'Couldn’t find a video Pin from this short link. Copy the full Pin link from Pinterest.'
+      ?'I couldn’t open this short link. Copy the full Pin link from Pinterest.'
       :post.platform==='Facebook'?'Open the video on Facebook and copy its full video or Reel link.'
       :'This short link didn’t lead to a public LinkedIn post. Copy the full post link from LinkedIn.')
     post=expanded
@@ -491,7 +502,7 @@ export async function raceVideo(post:SocialPost,signal:AbortSignal,report:VideoR
       throw error
     }
   }
-  if(!failure && post.platform==='Pinterest')throw Error('No video found for this Pin. Try a public video Pin.')
+  if(!failure && post.platform==='Pinterest')throw Error('I couldn’t get the file from this Pin. Try a public Pin or paste the file itself.')
   if(!failure && post.platform==='Twitch')throw Error('No source could open this Twitch clip. Check that the clip is still public.')
   throw failure ?? Error(unavailable)
 }
@@ -534,14 +545,18 @@ async function transferVideo(post:SocialPost,label:string,offer:Offer,signal:Abo
   // A quick lookup can still lead to a stalled file host. For direct
   // transfers the first chunk resets this shorter timer to the usual
   // progress watchdog. Server-side merge jobs need their preparation time.
-  if(label==='WebDownloader')progress('Preparing video… This can take up to 80 seconds.',90000)
+  if(image)progress('Opening photo…',label==='WebDownloader'?90000:45000)
+  else if(label==='WebDownloader')progress('Preparing video… This can take up to 80 seconds.',90000)
   else if(offer.downloadBody)progress('Preparing video…',90000)
-  else progress(image?'Opening photo…':'Getting video…',backupReady?backupDelay:45000)
+  else progress('Getting video…',backupReady?backupDelay:45000)
   try{
     // Bluesky's public getBlob endpoint may redirect a GET to its R2 bucket.
     // Accept only that account, the matching server and exactly the same blob.
     const sky=post.platform==='Bluesky'
-    const response=await request(url,transfer,sky?'follow':'error',offer.downloadBody)
+    const body=label==='WebDownloader' && offer.photos
+      ?JSON.stringify({url:post.url,galleryMode:'photos',galleryPhotoSelection:[offer.urls.indexOf(url)],galleryPhotosAsZip:false})
+      :offer.downloadBody
+    const response=await request(url,transfer,sky?'follow':'error',body)
     // Twitch labels its MP4 files as generic binary data. Require the usual
     // file signature, track, size and playback checks before showing Save.
     if(post.platform==='Twitch' && response.type==='binary/octet-stream')response.type='application/octet-stream'
@@ -578,7 +593,7 @@ async function transferVideo(post:SocialPost,label:string,offer:Offer,signal:Abo
     signal.throwIfAborted()
     if(label==='WebDownloader' && error instanceof HttpError){
       if(error.status===409)throw new WebDownloaderBusy(error.retryAfter)
-      if(error.status===425)throw Error('The source is still preparing this video. Give it a minute before trying again.')
+      if(error.status===425)throw Error('The source is still preparing this file. Give it a minute before trying again.')
     }
     const reason=stalled.signal.aborted ? 'The transfer stalled.'
       : error instanceof Error && error.name==='Error' ? error.message : 'Couldn’t verify the file.'

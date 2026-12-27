@@ -92,6 +92,9 @@ try{
     await p.setViewportSize({width,height:844})
     const cancel=p.getByRole('button',{name:'Cancel',exact:true})
     assert(await cancel.locator('svg').isVisible())
+    assert.equal(await cancel.textContent(),'Cancel')
+    const close=await cancel.boundingBox(),player=await p.locator('#frame').boundingBox()
+    assert(close.width>=44 && close.height>=44 && close.x>=player.x && close.y+close.height<=player.y)
     const geometry=await p.evaluate(()=>{
       const rect=selector=>document.querySelector(selector).getBoundingClientRect()
       const [a,b]=Array.from(document.querySelectorAll('.soundViz canvas'),c=>c.getBoundingClientRect())

@@ -123,6 +123,11 @@ export async function checkPreviews({page:p,errors},origin,movie){
     assert.equal((await footer.textContent()).replace(/\s+\./,".").trim(),legal?'© 2026 KittyKit. All rights reserved.':'Built by two humans. Managed by a cat.')
     assert.equal(await footer.locator('a').getAttribute('href'),legal?'./about':'./about#makers')
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name)
+    if(width<=700)assert(await p.evaluate(()=>{
+      const page=document.querySelector('.storyPage')
+      return getComputedStyle(page,'::before').content==='none' &&
+        getComputedStyle(page.querySelector('.storyHead'),'::before').backgroundImage!=='none'
+    }),'Mobile articles need an opaque header before scrolling and no full-page filtered clouds')
     await p.evaluate(()=>window.scrollTo(0,document.body.scrollHeight))
     const top=await p.locator('.storyHead').evaluate(e=>e.getBoundingClientRect().top)
     assert(Math.abs(top)<1 || await p.evaluate(()=>window.scrollY===0),name+' header '+top)

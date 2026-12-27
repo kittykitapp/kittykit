@@ -68,7 +68,7 @@ function about(){
         <button type="button" aria-controls="androidSteps">Android</button>
       </div>
       <ol id="appleSteps">
-        <li><span>On your iPhone or iPad, tap <strong>Set Up</strong> at the top of KittyKit, then <strong>Get Shortcut</strong>.</span></li>
+        <li><span>On your iPhone or iPad, tap <strong>Set Up</strong> at the top of KittyKit, then <strong>Download Shortcut</strong>.</span></li>
         <li><span>Open the downloaded file and tap <strong>Add Shortcut</strong>.</span></li>
         <li><span>Open a post you want to save. Tap <strong>Share</strong> and choose <strong>Send to KittyKit</strong>.</span></li>
       </ol>

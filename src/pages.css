@@ -60,7 +60,7 @@
  .storyHead .brand img:last-child{display:none}
 }
 @media(prefers-reduced-motion:no-preference){
- .storyPage article>*{animation:storyEnter .32s cubic-bezier(.21,.7,.21,1) both}
+ .storyPage article>:is(.story,.kicker,h1){animation:storyEnter .32s cubic-bezier(.21,.7,.21,1)}
  @keyframes storyEnter{from{opacity:0;transform:translateY(8px)}}
 }
 .makers{border-top:1px solid #ffffff28;margin-top:32px}
@@ -74,12 +74,24 @@
 
 /* Keep the controls in normal flow so the player and its cat keep their room. */
 .study.plain{overflow:clip}
+/* Long documents can be many screens tall. Keep the sky within one viewport
+   so scrolling never rasterizes a document-sized SVG filter or gradient. */
+.study.plain.storyPage{
+  --kitty-sky:radial-gradient(ellipse 65% 48% at 98% 8%,#b9bdff,transparent),
+    linear-gradient(#a2b8f1,#afd7fb 44%,#ecd5e7 81%,var(--sky-edge));
+  background-color:var(--sky-edge);background-size:100% 100svh;background-repeat:no-repeat
+}
+.study.plain.storyPage::before,.study.plain.storyPage::after{height:100svh;top:0}
+@media(pointer:coarse),(max-width:700px){
+  .study.plain.storyPage::before,.study.plain.storyPage::after{content:none}
+  .storyPage .paper{box-shadow:0 4px #14121c}
+}
 .study.plain>header,.storyHead{
   position:sticky;top:env(safe-area-inset-top,0px);z-index:7;isolation:isolate
 }
 /* The top edge is flush with the viewport. At rest the sky shows straight
    through. As content passes beneath, continue the same sky behind the bar. */
-body.scrolled :is(.study.plain>header,.storyHead)::before{
+body.scrolled .study.plain>header::before,.storyHead::before{
   content:'';position:absolute;inset:calc(-1 * env(safe-area-inset-top,0px)) calc(50% - 50vw) 0;
   z-index:-1;pointer-events:none;background:var(--kitty-sky);background-size:100% var(--sky-height,100svh)
 }
@@ -224,21 +236,22 @@ html:has(#siteMenu[open]){overflow:hidden}
 .phoneChoice button{border-radius:11px;min-height:40px;padding:8px 15px;color:var(--ivory);font:var(--control)}
 .phoneChoice button[aria-pressed=true]{background:#ff99d7;color:var(--ink)}
 .phoneChoice button[aria-pressed=false]:hover{color:#ff99d7}
-.setupGuide ol{margin:21px 0 0;padding:0;counter-reset:step;list-style:none}
-.setupGuide li{display:grid;grid-template-columns:27px 1fr;gap:12px;counter-increment:step;color:#e2dbe9}
-.setupGuide li+li{margin-top:16px}
-.setupGuide li:before{
+:is(.setupGuide,#setupMessage) ol{margin:21px 0 0;padding:0;counter-reset:step;list-style:none;text-align:left;text-wrap:pretty}
+:is(.setupGuide,#setupMessage) li{margin:0;display:grid;grid-template-columns:27px 1fr;gap:12px;counter-increment:step;color:#e2dbe9}
+:is(.setupGuide,#setupMessage) li+li{margin-top:16px}
+:is(.setupGuide,#setupMessage) li:before{
   content:counter(step);color:var(--lime);background:#d5ff2915;border-radius:50%;
   height:27px;display:grid;place-items:center;font:var(--control)
 }
-.setupGuide strong{color:var(--ivory)}
+:is(.setupGuide,#setupMessage) strong{color:var(--ivory)}
+#setupMessage li strong{display:inline-block}
 @media(max-width:600px){
   .videoMode .social{gap:5px}
   .storyHead .brand{width:clamp(82px,100vw - 238px,133px)}
   .storyHead .brand img:first-child{width:23%}
   .storyHead .brand img:last-child{width:72%;display:block}
   .videoMode footer{padding-block:12px 19px}
-  .setupGuide li{font-size:15px;gap:10px}
+  :is(.setupGuide,#setupMessage) li{font-size:15px;gap:10px}
   .phoneChoice button{padding-inline:12px}
 }
 @media(prefers-reduced-motion:no-preference){

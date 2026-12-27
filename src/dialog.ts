@@ -21,7 +21,11 @@ function setupAppleSharing() {
   const message = el('setupMessage')
   const path = '/shortcuts/' + host + '/Send-to-KittyKit.shortcut'
   download.onclick=()=>{
-    message.textContent='Open the file and tap Add Shortcut. Then open a post, tap Share and choose Send to KittyKit.'
+    message.innerHTML=`<ol role="list">
+      <li><span>Open <strong>Downloads</strong> and tap <strong>Send to KittyKit</strong>.</span></li>
+      <li><span>In Shortcuts, tap <strong>Add Shortcut</strong>.</span></li>
+      <li><span>On a post, tap <strong>Share</strong> and choose <strong>Send to KittyKit</strong>.</span></li>
+    </ol>`
     signed.hidden=true
     const next=document.getElementById('setupHeading') || el('finishSetup')
     next.focus({preventScroll:true})

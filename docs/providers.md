@@ -13,7 +13,7 @@ The default app accepts a public HTTPS post or direct file link. See the [source
 | Facebook videos (beta) | 3 | ClipDrop, with Video Redes and WebDownloader as backups |
 | Dailymotion and dai.ly (beta) | 1 | Dailymotion confirms public visibility before WebDownloader receives the cleaned link. |
 | Twitch clips (beta) | 2 | FFX, with ClipDrop as backup |
-| Pinterest video Pins and pin.it (beta) | 1 | WebDownloader |
+| Pinterest photos and video Pins and pin.it (beta) | 1 | WebDownloader |
 | X or Twitter | 6 | [FxTwitter](https://github.com/FxEmbed/FxEmbed/wiki/Status-Fetch-API), [VXTwitter](https://github.com/dylanpdx/BetterTwitFix/blob/main/api.md), WebDownloader, FFX, Video Downloader API and Video Redes (backup) |
 | PeerTube.fr local, downloadable videos | 4 | [PeerTube](https://docs.joinpeertube.org/api-rest-reference/api/models/videodetails.html), with MakerTube, InfoSec Video and [Pair 2 Jeux](https://videos.pair2jeux.tube/about/instance) as backups |
 | Bluesky native videos | 6 | [Bluesky](https://docs.bsky.app/docs/api/app-bsky-feed-get-post-thread), FFX, [FxBluesky](https://api.fxbsky.app/2/openapi.json), [Slingshot](https://slingshot.microcosm.blue/openapi) and [ClipDrop](https://clipdrop-ten-sage.vercel.app/docs.html), with [Bluesky PDS](https://docs.bsky.app/docs/api/com-atproto-repo-get-record) as backup |
@@ -31,11 +31,13 @@ KittyKit extracts a numeric ID from Watch, video.php, Reel or page video links. 
 
 ClipDrop goes first. If its lookup fails, takes eight seconds or returns a broken file, Video Redes and WebDownloader can try. The first two services must echo the correct link and supply a signed MP4 on a Facebook video host. Both can point to the same underlying asset. WebDownloader checks the ID and can deliver the file from its own infrastructure. The browser checks the file type and playback before enabling Download. See [results and limitations](source-checks.md#facebook-follow-up).
 
-### Twitch clips and Pinterest video Pins (beta)
+### Twitch clips and Pinterest photos and video Pins (beta)
 
 Twitch channel clip links and clips.twitch.tv shares use the same case-sensitive clip ID. FFX gets the cleaned clip link. KittyKit prefers a signed 720p H.264 rendition when available. ClipDrop can supply a backup whose source URL and thumbnail asset ID match the clip response. Both services use the same Twitch file host. Some backups use HEVC, which requires compatible playback on the device. This route covers individual clips only.
 
-For pin.it shares, Redirect Check or Domainee must return a recognized Pin, either directly or through Pinterest’s shortener with the same share code. KittyKit removes sender, invitation and tracking parameters before sending the canonical Pin URL to WebDownloader. The returned ID must match and the response must include an MP4 video option. Image galleries are excluded.
+For pin.it shares, Redirect Check or Domainee must return a recognized Pin, either directly or through Pinterest’s shortener with the same share code. KittyKit removes sender, invitation and tracking parameters before sending the canonical Pin URL to WebDownloader. For video Pins, the returned ID must match and the response must include an MP4 video option.
+
+For images, KittyKit recognizes WebDownloader’s Pinterest photo galleries with one to 100 images and no audio or video. The gallery adapter may return its own 12-character ID, so the original Pin ID cannot always be independently checked. KittyKit requests the selected photo from the same service using the cleaned Pin URL and verifies its file signature and image decoding. Mixed galleries and thumbnail-only results are excluded. A live single-image Pin returned a 2500 × 1658 JPEG. Multiple selection options were checked with a test response.
 
 Live checks covered Twitch metadata and file headers, Pinterest short links, and Pinterest format metadata. Preview and save checks used a generated clip. Full delivery and audio availability on the original videos remain unverified.
 
@@ -157,7 +159,7 @@ The [video registry](../src/video-routes.json) enables FFX for YouTube, Instagra
 
 ## WebDownloader requests
 
-KittyKit uses [the public two-step API](https://save.brianrianrehan.com/docs). The initial POST to `/api/v1/info` must advertise an MP4 video track. For YouTube, TikTok, Dailymotion, Facebook and Pinterest, KittyKit checks the video ID. Facebook may omit track flags on progressive MP4s marked `sd` or `hd`. Those entries also require a positive duration. For Instagram the service can return an internal item ID. For X it reports a media ID, so KittyKit checks the thumbnail path for that ID and requires an audio offer. This cannot independently confirm the original tweet ID. Only a winner receives a second POST to `/api/v1/download`, for a binary MP4, preferring 720p or the best available quality for Facebook.
+KittyKit uses [the public two-step API](https://save.brianrianrehan.com/docs). For video, the initial POST to `/api/v1/info` must advertise an MP4 video track. For YouTube, TikTok, Dailymotion, Facebook and Pinterest, KittyKit checks the video ID. Facebook may omit track flags on progressive MP4s marked `sd` or `hd`. Those entries also require a positive duration. For Instagram the service can return an internal item ID. For X it reports a media ID, so KittyKit checks the thumbnail path for that ID and requires an audio offer. This cannot independently confirm the original tweet ID. Only a winning video source receives a second POST to `/api/v1/download`, for a binary MP4, preferring 720p or the best available quality for Facebook.
 
 WebDownloader can take 80 seconds to return the file. KittyKit hides the early restart button during that transfer. HTTP 409 can mean the same URL is already queued from this IP or the file is still being prepared. KittyKit tries remaining sources first. If none succeeds, it retries the refused request once after 30 seconds, respecting a longer visible `Retry-After` up to 60 seconds. Longer delays require a manual retry. Leaving the preview cancels the countdown. HTTP 425 means a job exceeded the wait window, so KittyKit does not resubmit it automatically.
 

@@ -67,7 +67,7 @@ For production use `KITTYKIT_SHORTCUT_HOST=kittykit.app npm run build` after sig
 On a computer, **Set Up on Phone** shows a QR code for [phone setup](https://kittykit.app/setup). Scanning opens the matching phone action. The code contains only the fixed setup address with a `#qr` marker. Regenerate it with `node scripts/phone-qr.mjs` if the address changes. The browser still handles desktop installation and bookmarks. Older links to `/?setup=auto` open the setup dialog unless there's an incoming share. **Share KittyKit** sends friends to the homepage.
 
 - **Android** — Tap **Install on Android** in Chrome to install, then launch once online. Compatible apps can use the [PWA share target](https://developer.chrome.com/docs/capabilities/web-apis/web-share-target).
-- **iPhone and iPad** — Choose **Set Up on iPhone** or **Set Up on iPad**, then **Get Shortcut** in Safari. Open the downloaded file in Files, tap **Add Shortcut** (choose **Replace** for an older version), then use **Share → Send to KittyKit**.
+- **iPhone and iPad** — Choose **Set Up on iPhone** or **Set Up on iPad**, then **Download Shortcut** in Safari. Open the downloaded file in Files, tap **Add Shortcut** (choose **Replace** for an older version), then use **Share → Send to KittyKit**.
 
 On a preview, **Share** passes the selected file and “Fetched with KittyKit.app” to the device’s share sheet. Recipients can ignore caption text. Without file sharing, the user can save and copy the caption. **Menu → Share pasted videos** is opt-in on devices with file sharing. It only applies to verified videos pasted into the link box. Turning it on with a pasted video ready opens the picker for that video. If the browser requires another gesture after a transfer, use **Tap to Share**.
 
