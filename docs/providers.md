@@ -1,6 +1,6 @@
 # Video sources in KittyKit
 
-The default app accepts a public HTTPS post or direct file link. See the [source review](source-review.md) for policies and direct file support. The [registry](../src/video-routes.json) contains two sample posts per fully checked social platform. The leaderboard counts domains independently of these sample posts. Only named services implemented in [video-sources.ts](../src/video-sources.ts) and allowed for a matching platform can receive a post. Shared storage links take a separate, publisher-only path.
+The default app accepts a public HTTPS post or direct file link. See the [source review](source-review.md) for policies and direct file support. The [registry](../src/sources/video-routes.json) contains two sample posts per fully checked social platform. The leaderboard counts domains independently of these sample posts. Only named services implemented in [video-sources.ts](../src/sources/video-sources.ts) and allowed for a matching platform can receive a post. Shared storage links take a separate, publisher-only path.
 
 ## Coverage
 
@@ -127,7 +127,7 @@ In an earlier round, nine additional platform and service combinations each save
 
 ### YouTube follow-up
 
-Both enabled sources passed a repeat check in desktop Chrome with the other source disabled. Each saved the two [YouTube sample videos](../src/video-routes.json) as complete H.264 MP4s with AAC tracks. Both countdowns are silent. A separate [30-second test tone](https://www.youtube.com/watch?v=nHV42iRGwPc) produced a decodable MP3 with a measurable signal through each source. The samples establish that these paths worked during the check. Availability can vary by region, video and time.
+Both enabled sources passed a repeat check in desktop Chrome with the other source disabled. Each saved the two [YouTube sample videos](../src/sources/video-routes.json) as complete H.264 MP4s with AAC tracks. Both countdowns are silent. A separate [30-second test tone](https://www.youtube.com/watch?v=nHV42iRGwPc) produced a decodable MP3 with a measurable signal through each source. The samples establish that these paths worked during the check. Availability can vary by region, video and time.
 
 [FFX](https://github.com/devyasinx/free-video-downloader-api) handles the lookup and delivers the video from its server. Its browser tester and API count as one source. FFmpeg runs in KittyKit to extract audio from the received file. The app contacts no other provider for this conversion.
 
@@ -147,7 +147,7 @@ Both enabled sources passed a repeat check in desktop Chrome with the other sour
 
 In a snapshot of [cobalt.directory](https://cobalt.directory/), 11 of 25 endpoints passed the directory’s YouTube check. Six reported an estimated size and five lacked size verification. All 11 advertised Turnstile. Meowing’s [Eulogy](https://cobalt.directory/instance/2982e7a2d3) and [Nuko](https://cobalt.directory/instance/f853971225) passed that check. [Yuuri](https://cobalt.directory/instance/2a8d9ec8d2) failed. The public status responses were checked directly. No video was submitted to these hosts.
 
-The [video registry](../src/video-routes.json) enables FFX for YouTube, Instagram, Reddit, X, Bluesky, LinkedIn, Mastodon.social, Wikimedia Commons and Twitch clips. One TikTok sample failed because Chrome blocked a redirect to the file. FFX stays out of the TikTok race.
+The [video registry](../src/sources/video-routes.json) enables FFX for YouTube, Instagram, Reddit, X, Bluesky, LinkedIn, Mastodon.social, Wikimedia Commons and Twitch clips. One TikTok sample failed because Chrome blocked a redirect to the file. FFX stays out of the TikTok race.
 
 ## From link to download
 

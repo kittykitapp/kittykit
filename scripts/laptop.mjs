@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawn, execFileSync } from 'node:child_process'
 import { pipeline } from 'node:stream/promises'
-import { publicPost } from '../src/links.ts'
+import { publicPost } from '../src/sources/links.ts'
 import { inspectPost, savePost } from './post-options.mjs'
 import { ensureDownloader } from './ytdlp.mjs'
 

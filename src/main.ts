@@ -1,20 +1,20 @@
 import './abort'
 import {adFreeEdition, singleFile, videoEdition} from './build'
-import './ui.js'
-import {clearAbandoned} from './scratch'
-import {setupPages,currentPage} from './pages'
-import {setupShortcut} from './dialog'
-import {setupProviders} from './providers'
-import {recordView} from './leaderboard'
-import {incoming, shortcutInput} from './platform'
-import {begin,setupAnalytics,track} from './analytics'
-import {encode} from './prepare'
-import {validate} from './files'
-import {publicPost} from './links'
-import {inBrowser} from './routes'
-import {openLink,openLocalFile,showEntry,showFile} from './preview'
-import type {Output} from './media'
-import {onDevice,type Variants} from './device'
+import './ui/ui.js'
+import {clearAbandoned} from './files/scratch'
+import {setupPages,currentPage} from './ui/pages'
+import {setupShortcut} from './ui/dialog'
+import {setupProviders} from './sources/providers'
+import {recordView} from './analytics/leaderboard'
+import {incoming, shortcutInput} from './sharing/platform'
+import {begin,setupAnalytics,track} from './analytics/analytics'
+import {encode} from './files/prepare'
+import {validate} from './files/files'
+import {publicPost} from './sources/links'
+import {inBrowser} from './sources/routes'
+import {openLink,openLocalFile,showEntry,showFile} from './files/preview'
+import type {Output} from './media/media'
+import {onDevice,type Variants} from './sources/device'
 
 declare global {
   interface Window {
@@ -25,7 +25,7 @@ declare global {
 }
 window.openKittyFile=showFile
 async function openAsset(link:string,signal:AbortSignal,progress:(s:string)=>void){
-  const {download}=await import('./retrieve')
+  const {download}=await import('./sources/retrieve')
   const timeout=AbortSignal.timeout(180000)
   const request=AbortSignal.any([signal,timeout])
   try{

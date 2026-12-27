@@ -103,7 +103,7 @@ export async function checkPreviews({page:p,errors},origin,movie){
   assert.match(await p.innerText('article'),/own risk/)
   await p.click('#menuButton')
   await p.click('.storyPage nav [data-page=privacy]')
-  const rows=JSON.parse(await readFile('src/video-routes.json','utf8'))
+  const rows=JSON.parse(await readFile('src/sources/video-routes.json','utf8'))
   for(const {platform,sources} of rows){
     const group=p.locator('.directory details').filter({has:p.getByText(platform,{exact:true}).and(p.locator('summary'))})
     const links=await group.locator('a').evaluateAll(items=>items.map(a=>[a.textContent,a.href,a.rel]))

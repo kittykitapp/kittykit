@@ -5,7 +5,7 @@ import {chromium} from 'playwright'
 import sirv from 'sirv'
 import createCore from '@ffmpeg/core'
 import {locate} from './router.ts'
-import {sites} from '../src/routes.ts'
+import {sites} from '../src/sources/routes.ts'
 
 const root='https://try.example'
 const path='/reel/Abcd1234/'

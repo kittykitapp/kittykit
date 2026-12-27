@@ -1,0 +1,55 @@
+# Releasing KittyKit
+
+[Architecture](architecture.md) · [Checks](../CONTRIBUTING.md) · [Policy review](source-review.md)
+
+Deploying the website, opening the GitHub repository and submitting a Product Hunt launch are separate decisions. Nothing in CI publishes a package, changes repository visibility or deploys the app.
+
+## Before opening the repository
+
+- [ ] Choose reuse terms for KittyKit’s own code with both makers. The npm workspaces are private and the project has no root license yet. Check rights to the wordmark, art, sounds, demo footage and any third-party material in the repository and its history.
+- [ ] Review [component notices](../public/licenses/NOTICES.txt) and distribution obligations for the actual binaries. In particular, document how recipients can obtain the matching FFmpeg core source and build configuration. Confirm any source and notice requirements for MPL and other dependencies.
+- [ ] Review provider permissions and removals, the [copyright notes](copyright-and-launch.md) and the [current privacy and cookie choices](analytics.md) with the appropriate advisers. Remove or disable any route that lacks permission.
+- [ ] Scan all branches and tags, tracked assets and the staged changes for secrets and personal material. Review ignored output separately. Rotate any exposed credential before publication. Keep signing material, analytics reporting tokens and Cloudflare credentials outside Git.
+- [ ] Review Firebase rules, hosting limits and cost controls. Check protections against automated counter inflation. Apply edge rate limits and monitor errors and request volume for `/mcp` before promoting it. Keep request body logging off.
+- [ ] Agree on a private security contact, enable private vulnerability reporting when available, and check branch protection and collaborator access. Review every original MP4 and any unlisted link before making it visible to more people.
+
+## Build a release candidate
+
+Use a clean checkout and the Node version in [.nvmrc](../.nvmrc). Install dependencies, browsers and run [the relevant checks](../CONTRIBUTING.md). Use fixture media for automated tests. Check a real phone for installation, shared captions with punctuation, a local file and sharing the final result.
+
+The production iPhone Shortcut is signed for the stable origin. Follow [the signing instructions](guide.md#sharing) on the authorized Mac if you don’t already have it. The signed workflow belongs under `output/shortcuts/kittykit.app/`. The command below fails if the file is missing.
+
+```sh
+KITTYKIT_SHORTCUT_HOST=kittykit.app npm run build
+```
+
+The default build does not require reporting credentials. Use [the optional traffic build](analytics.md#optional-public-snapshot) only when a reviewed aggregate snapshot is intended. Check [deployment switches](providers.md#deployment-switches) and confirm the active directory matches the intended providers.
+
+## Check a preview
+
+From the repository root, use a Cloudflare account authorized for the existing Pages project. Set the account in the shell if you have access to several accounts.
+
+```sh
+npx wrangler pages deploy dist --project-name kittykit-app --branch release-preview
+```
+
+Use the exact preview origin Wrangler prints in place of the example. Don’t test with anyone’s real file.
+
+```sh
+npm run verify:site -- https://PREVIEW.kittykit-app.pages.dev
+npm run smoke -w mcp -- https://PREVIEW.kittykit-app.pages.dev/mcp
+```
+
+The first check compares the deployed pages, app bundle, service worker, share target and signed shortcut with the local build. The second calls both MCP tools with synthetic input. Confirm that only `/mcp` is routed to the Worker. Check the previous production deployment is available for rollback.
+
+## Promote and verify
+
+Only after release approval, deploy the same checked directory to the production branch. Avoid any intervening build. The classic tools overwrite `dist/`.
+
+```sh
+npx wrangler pages deploy dist --project-name kittykit-app --branch main
+npm run verify:site -- https://kittykit.app
+npm run smoke -w mcp -- https://kittykit.app/mcp
+```
+
+Check both a fresh browser and an existing installed app after its service worker updates. If a check fails, restore the last verified production deployment in Cloudflare Pages. Recheck the site and the features that deployment supported. An older release may predate MCP. Database rules and external listings have their own release process.

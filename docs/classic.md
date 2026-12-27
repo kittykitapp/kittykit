@@ -28,7 +28,7 @@ For a recognized YouTube, Instagram or TikTok post, KittyKit strips extra share 
 
 When you start local playback, the helper can fetch complete signed-out tracks. It removes temporary files after transfer and retains quality-switch metadata in memory for up to three minutes. The browser combines tracks, plays the result and prepares exports. When changing quality it can reuse the original audio. The source must make media available. Private posts, login requirements, age restrictions, source limits and unsupported formats can prevent a download.
 
-This build keeps the helper on this computer. The previous phone tunnel and tunnel-specific signed Shortcut are outside the local flow. For direct phone sharing, see [Sharing](../README.md#sharing).
+This build keeps the helper on this computer. The previous phone tunnel and tunnel-specific signed Shortcut are outside the local flow. For direct phone sharing, see [Sharing](guide.md#sharing).
 
 ## Direct track experiment
 

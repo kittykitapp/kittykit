@@ -6,6 +6,7 @@ import {chromium,devices} from 'playwright'
 import sirv from 'sirv'
 import sharp from 'sharp'
 import jsQR from 'jsqr'
+import {prepareLink} from '../mcp/dist/handoff.js'
 
 const server=createServer(sirv('dist',{dev:true}))
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
@@ -174,6 +175,15 @@ try{
   assert.match(steps[2],/Share.*Send to KittyKit/)
   await ios.click('#finishSetup')
   const plain=target.split('?')[0]
+  // Use the actual MCP handoff with the shipping receiver and a fixture image.
+  const handoff=new URL(prepareLink(plain).link)
+  await ios.goto(preview+handoff.pathname+handoff.hash)
+  await ios.waitForSelector('#download[href]')
+  assert.equal(await ios.inputValue('#entry form input'),plain)
+  assert.equal(ios.url(),preview+'/#/download')
+  await ios.click('#done')
+  await ios.waitForURL(preview+'/')
+  console.log('Passed MCP link through /send to the file preview.')
   const caption='📌 Go to https://example.org or watch this\n「'+plain+'」。 Amazing!'
   for(const [hash,expected] of [
     ['#share64='+Buffer.from(target+'\n\n'+plain).toString('base64'),target],

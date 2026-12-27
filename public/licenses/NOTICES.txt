@@ -25,3 +25,10 @@ Document previews
 Optional local download helper
 - yt-dlp, Unlicense. See yt-dlp.txt and https://github.com/yt-dlp/yt-dlp
   The pinned release is fetched separately when the local helper starts.
+
+Additional runtimes and MCP
+- tldts, tldts-core, @babel/runtime, pako, tslib, mrmime, totalist,
+  MCP TypeScript SDK (core and server), OpenTelemetry API, and Zod.
+  See runtime.txt.
+- The setup QR code was generated with qrcode-generator by Kazuhiko Arase
+  (MIT, https://github.com/kazuhikoarase/qrcode-generator).

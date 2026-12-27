@@ -5,7 +5,7 @@ import {resolve} from 'node:path'
 import {chromium,webkit,devices} from 'playwright'
 
 if(!process.argv.includes('--live'))throw Error('Pass --live to check public samples against live services.')
-const routes=JSON.parse(await readFile('src/video-routes.json','utf8'))
+const routes=JSON.parse(await readFile('src/sources/video-routes.json','utf8'))
 const origin='https://kittykit.app'
 const samples={
   ...Object.fromEntries(routes.filter(row=>row.samples.length).map(row=>[row.platform,row.samples[0].url])),

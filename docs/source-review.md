@@ -1,6 +1,6 @@
 # KittyKit source review
 
-Reviewed December 26, 2026 for the link-sharing build. The [platform registry](../src/video-routes.json) has 48 routes across 14 platforms and 25 source names. There are one to six routes per platform. Some share infrastructure. Opening one post can send the address to several services, including services that lose the race. File Info identifies the winner. The [privacy directory](../src/pages.ts) lists the possible recipients, by platform.
+Reviewed December 26, 2026 for the link-sharing build. The [platform registry](../src/sources/video-routes.json) has 48 routes across 14 platforms and 25 source names. There are one to six routes per platform. Some share infrastructure. Opening one post can send the address to several services, including services that lose the race. File Info identifies the winner. The [privacy directory](../src/ui/pages.ts) lists the possible recipients, by platform.
 
 ## What the published policies say
 

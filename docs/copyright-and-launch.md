@@ -4,7 +4,7 @@
 
 ## What the product does
 
-A plain link sends someone to the publisher to watch a video. In KittyKit, the person supplies the link. KittyKit sends it to multiple extractors, selects a file offer and fetches the media in the browser. Some services prepare a file on their servers. The browser can combine tracks, generate an MP3 and save a separate copy. It can fetch the video before the person presses Download. [Source selection and transfers](../src/video-sources.ts) · [Preview and save flow](../src/providers.ts)
+A plain link sends someone to the publisher to watch a video. In KittyKit, the person supplies the link. KittyKit sends it to multiple extractors, selects a file offer and fetches the media in the browser. Some services prepare a file on their servers. The browser can combine tracks, generate an MP3 and save a separate copy. It can fetch the video before the person presses Download. [Source selection and transfers](../src/sources/video-sources.ts) · [Preview and save flow](../src/sources/providers.ts)
 
 That distinction matters even if KittyKit only hosts static files, takes no money and stores no media. A user may have permission to watch a post without having permission to make a copy. A creator may own the footage but have a license for music that covers only in-platform use. A composition and a recording can have different owners. [US Copyright Office guide to music rights](https://www.copyright.gov/music-modernization/sound-recordings-vs-musical-works.pdf)
 

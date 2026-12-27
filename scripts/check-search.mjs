@@ -65,7 +65,12 @@ try{
   const p=await browser.newPage({reducedMotion:'reduce'})
   p.setDefaultTimeout(7000)
   p.on('pageerror',e=>errors.push(e.message))
-  await p.addInitScript(()=>Object.defineProperty(navigator,'globalPrivacyControl',{value:true}))
+  // A contributor's checkout must never count toward the production property.
+  const thirdParty=[]
+  await p.route('https://**/*', route=>{
+    thirdParty.push(new URL(route.request().url()).hostname)
+    return route.abort()
+  })
   await p.goto(local+'/?utm_source=privateToken')
   await p.waitForSelector('#menuButton')
   await check(p,'/')
@@ -84,6 +89,8 @@ try{
   await p.click('#done')
   await p.waitForURL(local+'/')
   await check(p,'/')
+  assert.equal(await p.locator('#kittykit-analytics').count(),0)
+  assert.deepEqual(thirdParty,[])
   assert.deepEqual(errors,[])
   console.log('Passed all seven public pages without JavaScript, sitemap, FAQ parity, share cards, private routes and in-app metadata changes.')
 }finally{

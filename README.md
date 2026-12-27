@@ -1,96 +1,95 @@
-# KittyKit
+<p align="center">
+  <a href="https://kittykit.app/"><img src="docs/media/kitty.png" width="126" alt="KittyKit’s tabby with a heart-shaped nose"></a>
+</p>
+<h1 align="center">KittyKit</h1>
+<p align="center"><strong>Share a link. Kitty fetches the file. 🐾</strong></p>
+<p align="center">
+  <a href="https://kittykit.app/"><img alt="Open KittyKit" src="https://img.shields.io/badge/kittykit.app-Open-DBFF44?style=flat-square&amp;labelColor=272231"></a>
+  <a href="https://kittykit.app/setup"><img alt="PWA for iPhone and Android" src="https://img.shields.io/badge/PWA-iPhone_%2B_Android-FF83C3?style=flat-square&amp;labelColor=272231"></a>
+  <a href="mcp/README.md"><img alt="MCP over HTTP and stdio" src="https://img.shields.io/badge/MCP-HTTP_%2B_stdio-AEBFFF?style=flat-square&amp;labelColor=272231"></a>
+  <a href="CONTRIBUTING.md"><img alt="TypeScript and Vite" src="https://img.shields.io/badge/TypeScript-Vite-92E4D4?style=flat-square&amp;labelColor=272231"></a>
+  <a href=".nvmrc"><img alt="Node 22.14 or later" src="https://img.shields.io/badge/Node-22.14%2B-DBFF44?style=flat-square&amp;labelColor=272231"></a>
+</p>
+<p align="center">
+  <a href="https://kittykit.app/">Open the app</a> · <a href="https://kittykit.app/setup">Set up your phone</a> · <a href="docs/guide.md">File guide</a> · <a href="mcp/README.md">Connect an assistant</a> · <a href="CONTRIBUTING.md">Contribute</a>
+</p>
 
-Tap **+** to open a file on your device, or paste or share **one public link**. KittyKit checks the source and shows a preview when it can. A file is saved only when you press **Download**. KittyKit can show a cover or a still while the file loads. For compatible MP4s, tap play to preview up to four seconds without sound. The browser still transfers and checks the original before enabling Download.
+You posted a Reel. Now you need the voiceover for a new cut. Share the post with KittyKit, check the preview and choose **MP3**. If you still have the video on your phone, tap **+** and use that instead.
 
-- For video, KittyKit tries to show a still from the same transfer. MP3 needs an audio track. **Compress** aims for 70% of the short edge, up to 720 pixels. The PWA uses browser codecs where available, including a local dav1d decoder for supported 8-bit AV1 clips. The browser writes to temporary local storage when possible. If the result would be bigger, Kitty tries a lower setting and compares the actual sizes. It keeps the original if neither copy saves space.
-- **Subtitles & Transcript** in the PWA reads the first usable text track in a video or audio file. Otherwise, **Transcribe** runs multilingual Whisper Tiny in a worker on 30-second chunks. The first use fetches a [32 MB model](https://huggingface.co/ggerganov/whisper.cpp) and the browser may cache it. Audio and transcript text stay on the device. Review generated wording and timing, then download SRT, VTT or TXT. The standalone HTML build does not include the speech worker.
-- Direct file links support common images and audio, paged PDFs, searchable ZIP listings, and the text and Office formats below. KittyKit can open public photo posts on Reddit, X, Mastodon, LinkedIn and Bluesky when the publisher or a supported source provides the image. For mixed galleries, choose one attachment. You can also drop a file or paste an image directly.
-- **Facebook video (beta)** accepts public video, Watch and Reel links. For short shares, KittyKit needs a redirect to a full video link. A provider can see the video ID. Private groups and sign-in are unsupported.
-- A Reddit post and a Reddit video link are different. KittyKit can read a public `v.redd.it` clip directly, try another listed size and join separate tracks on the device. An ordinary Reddit post still needs a lookup service. See [source coverage and failure tests](docs/providers.md).
-- Google search redirects are unwrapped on the device. A share page may contain only a preview. For Adobe Scan, use **Share a copy** and send the PDF or save and pick it with **+**. A file the viewer can’t render can still be saved if the browser can read the original.
+KittyKit opens one public link or one local file at a time. You can also pull a few pages out of a PDF, make a clip small enough to send, or turn a recording into subtitles. No account required.
 
-### Preview formats
+## Start on your device
 
-| File | What you can see |
+- **iPhone or iPad** · Open [Setup](https://kittykit.app/setup) in Safari. Download the shortcut, open it in Files and tap **Add Shortcut**. Next time, choose **Share → Send to KittyKit**.
+- **Android** · Open [Setup](https://kittykit.app/setup) in Chrome, install KittyKit and open it once. Choose **KittyKit** in the share sheet of a compatible app.
+- **Computer** · Paste a public link, drop in a file or press **+**. If you type the address, press Enter. **Set Up on Phone** gives you a QR code.
+
+## What can I do with it?
+
+| Start with | Try this |
 | --- | --- |
-| PNG, JPEG, GIF, WebP, AVIF, BMP, APNG, ICO | Images fit a charcoal frame. Transparent pixels show a subtle grid. |
-| MP4, MOV, WebM, MKV, M4V, MP3, WAV, AAC, M4A, FLAC, Ogg, Opus, AIFF | Playable tracks and sound-reactive waves when the device can decode them. Browser, container and codec support vary. |
-| PDF | Scroll a page, zoom, jump to a page or expand the reader. For files over 96 MiB, choose Preview PDF first. |
-| ZIP | Search and page through the first 10,000 entry names and sizes. Entries stay in the archive. |
-| Markdown, CSV, TSV, JSON | Switch between formatted text, tables or indented JSON and the original source. Embedded HTML stays inert and linked images never load automatically. |
-| Plain text, code and captions | Read literal text. Text previews show the first 96 KiB. Tables show up to 200 rows and 30 columns. |
-| DOCX, PPTX, XLSX | A text excerpt, text from the first 50 slides, or raw values from the first visible worksheet. Layout, charts, formulas and embedded assets are omitted. Large or protected documents may have no preview. |
+| A public post or file URL | Check the preview, pick an attachment if there are several, then download or share. **File Info** shows which source worked. |
+| Video or audio | Play it, compress it, extract audio when available, or save subtitles as SRT, VTT or plain text. Missing captions? Transcribe on your device. |
+| An image | Inspect it against a dark background, save the original or make a smaller copy. |
+| A PDF | Jump to a page, save it as a PNG, extract a range, split the document into a ZIP or export existing text. |
+| Markdown, CSV, JSON or Office files | Read a formatted preview, inspect the data or print the preview to PDF. Office previews show excerpts. |
+| A ZIP or an unfamiliar file | Search an archive’s contents or keep the original if Kitty can’t render it. |
 
-Local files have the widest coverage. Pasted links also need browser access, a supported response type and validation. KittyKit keeps the original available when it can’t display a local file.
+[Formats and limits](docs/guide.md#preview-formats) · [Large files](docs/guide.md#large-files) · [Platforms and sources](docs/sources.md) · [Troubleshooting](https://kittykit.app/help)
 
-Open the format menu to **Extract Pages** (for example `1–3, 5`), **Split to ZIP**, save the current **Page as PNG** or **Export Text** from a PDF. Text export uses the existing text layer, so scans need OCR elsewhere. PDF page exports copy the pages into a new document. Signatures, forms, outlines and other document-level features may change. Page extraction and splitting can require enough memory for the PDF and its output. Keep the original.
+## Who gets the file?
 
-For other documents, **Print / Save PDF** opens the browser print dialog with the current preview. **Preview Text** uses the displayed content, including any truncation. PDF saving depends on your system’s print options.
+**Open a file with +** and the browser processes it on your device. The first transcription downloads a speech model. Your audio stays on the device.
 
-**Compress** runs locally. Depending on the input, it can create a lower-resolution MP4, a lower-bitrate MP3, a JPEG or WebP still, a compact PDF or a ZIP. Media re-encoding can change quality and remove metadata. ZIP preserves original bytes, including animations and already packed files. An existing archive stays intact inside the new ZIP. If a copy wouldn’t save space, the original stays selected. Pick **Original** or the original format to stop a conversion, or tap **Cancel** during a standalone ZIP operation.
+**Paste a link** and the lookup starts right away. Your browser can send the public URL or post ID to several matching services. A publisher or provider sends the file to your browser. A preview can transfer the entire file before you press **Download**. That button saves a copy.
 
-- The hosted site has separate `/about`, `/help`, `/setup`, `/privacy`, `/terms` and `/analytics` routes. The standalone file uses fragment navigation. **File Info** names the service that supplied a file.
+Use content you own or have permission to save. A post can be public and still have no downloadable file. Site rules, browser permissions, codecs and available storage all matter. Keep private links and sign-in details out of KittyKit.
 
-See the [source review](docs/source-review.md) for policy links, known coverage gaps and operational limits.
+**Links eaten** counts successful link opens. A local file, a failed lookup and a second tap on Download don’t add to that total. The official site enables analytics by default and respects supported browser privacy signals. You can switch analytics off in the menu.
 
-## Run KittyKit
+[Privacy](https://kittykit.app/privacy) · [Terms](https://kittykit.app/terms) · [How the counters work](docs/analytics.md) · [How Kitty chooses a source](docs/providers.md)
 
-Use Node 22.13+ and run `npm ci` once.
+## Use KittyKit with an assistant
 
-| Command | Result |
+Connect a Streamable HTTP client to `https://kittykit.app/mcp`. For example, in Codex you can run
+
+```sh
+codex mcp add kittykit --url https://kittykit.app/mcp
+```
+
+| Ask your assistant | Tool | Result |
+| --- | --- | --- |
+| “Make a KittyKit link for this public clip.” | `prepare_kittykit_link` | A link you can open to start the preview. |
+| “Take the timestamps out of these subtitles.” | `captions_to_text` | Plain text from the SRT or WebVTT cues you provide. |
+
+The hosted tool receives the URL or subtitle text you send. The same two tools run locally over stdio. The assistant gets a link or text. Your browser handles the media when you open the link.
+
+[Local setup, examples and privacy](mcp/README.md) · [How the web app and Worker fit together](docs/architecture.md)
+
+## Run it locally
+
+Use Node.js 22.14 or later and npm. From the repository root, run
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local address Vite prints. Try a photo with **+** first. Development works without Firebase credentials, a Cloudflare account or an iPhone signing key.
+
+| Command | What it does |
 | --- | --- |
-| `npm run dev` | Development preview in a local browser |
-| `npm run standalone` | A self-contained `output/KittyKit.html` for desktop Chrome |
-| `npm run build` | Static app in `dist/`. Run `npm start` to preview it at [localhost](http://localhost:8790/). |
-| `npm run videos` | Both `output/KittyKit-Video.html` and `output/video-pwa/` |
+| `npm run build` | Type-check both projects, build the PWA, then bundle the Worker for `/mcp`. |
+| `npm start` | Serve the built web app at [localhost:8790](http://localhost:8790). Use the [MCP guide](mcp/README.md) to run the Worker. |
+| `npm run test:mcp` | Exercise the two tools, stdio client and HTTP handler. |
+| `npm run test:videos` | Run browser tests with fixture media after [installing Playwright](CONTRIBUTING.md). |
+| `npm run standalone` | Make a single HTML file for desktop Chrome. Some features require the installed web app. |
 
-Tap the paw to open **Analytics**. The global leaderboard combines short links with the main domain, so `youtu.be` and `youtube.com` both count toward YouTube. **Sources** shows how many links each source opened and its share of attributed opens. **Global Traffic** shows page views or successful opens by hour, day or week. See [how the counters work](docs/analytics.md).
+## Find your way around
 
-Stamp progress stays on this device. The player animates Kitty and the waveform from the sound of the file on your device. Video waveforms appear only during audible playback with motion enabled. For local audio files, the app samples up to two short segments to draw a still waveform before playback and while paused or muted. With reduced motion enabled, audio files keep the still. Silent or unsupported tracks can have no waveform. The [source guide](docs/providers.md) explains how each lookup and download works. Paste starts the lookup immediately. Press Enter after typing. The signed iOS shortcut sends the original shared text and detected links in a Base64 fragment at `/send#share64=`. KittyKit clears the fragment, then extracts one URL on device. Older shortcuts can send a URL-encoded `#url=` or `#text=` fragment. For sharing to an installed app, serve the static folder over HTTPS. The share target accepts a file or a link in the text, title or URL fields. A local HTML file cannot register as a share target.
+- [Architecture](docs/architecture.md) maps each part of the code to the job it does.
+- [Contributing](CONTRIBUTING.md) covers checks, test data and changes to providers. [Security](SECURITY.md) explains how to report a problem privately.
+- [Release checklist](docs/release.md) covers the signed shortcut, deploy checks, permissions and rollback.
+- [Acknowledgements](ACKNOWLEDGEMENTS.md) credits the projects, providers, makers and artwork behind KittyKit. [Component notices](public/licenses/NOTICES.txt) cover third-party code. The maintainers haven’t selected a license for KittyKit’s own code yet.
 
-KittyKit needs internet access to retrieve a link. Matching sources receive the cleaned public post link or ID. The browser accepts the first valid offer, cancels remaining lookups and requests one file at a time. If playback verification stalls, KittyKit checks the same file again locally. After a failed transfer it tries another available source. After 12 seconds without a progress update, most sources offer **Retry now**. During WebDownloader transfers KittyKit waits for the current job and retries a refused start at most once. On Facebook, Instagram, TikTok, LinkedIn, X, PeerTube.fr, Bluesky, Mastodon.social, Twitch clips and Wikimedia Commons, backups join if the primary lookups take eight seconds or fail. Some backups are alternative endpoints on the same service. Redirect Check or Domainee can expand a supported short link. A generic lnkd.in code must lead to a LinkedIn post and a pin.it code must lead to a Pinterest Pin before a video lookup. Dropbox file shares go directly to Dropbox. Google Drive links are tried only with Google and remain unverified. Other websites can work directly when the publisher allows browser access.
-
-### Large files
-
-The default PWA opens local files directly and reads media in slices during conversion. The picker works offline once the site has finished caching. For links, transfers of 16 MiB or more and those of unknown size stream to temporary browser storage where supported. The converter can also write its result directly to this storage. Closing the preview clears its working files. A later visit cleans up after interrupted sessions.
-
-There is no fixed input limit for originals in the default app. Space for the transfer, converted file and saved copy, decoder memory and source availability still matter. Without private storage the browser manages downloaded blobs and conversion output has a memory guard. The standalone HTML also needs memory for conversion inputs. Large PDFs wait for a tap before opening the reader.
-
-When an Instagram backup provides separate video and audio, KittyKit joins them locally. Selecting MP3 extracts embedded sound locally with FFmpeg. If the MP4 contains no audio track, KittyKit can request a separate MP3 from the winning service when it advertises one. **Try another source for audio** keeps the original MP4 available while checking the remaining sources. A genuinely silent video has no sound to recover.
-
-The video build is a static site. Video providers receive requests directly from the browser. There is no KittyKit download server or embedded provider page. Hosted builds support [Firebase Analytics](docs/analytics.md) with a bottom notice and a persistent choice in **Privacy**. The standalone file runs without analytics. The services run their own servers and see your IP address. Use only public links you have permission to save. [Copyright and launch considerations](docs/copyright-and-launch.md)
-
-## Sharing
-
-For production use `KITTYKIT_SHORTCUT_HOST=kittykit.app npm run build` after signing for `https://kittykit.app`. Verify the signed file is present in `dist/shortcuts/kittykit.app/` before deploying the static output to the `kittykit-app` Pages project on branch `main`. Keep the separate trial project on its preview shortcut.
-
-On a computer, **Set Up on Phone** shows a QR code for [phone setup](https://kittykit.app/setup). Scanning opens the matching phone action. The code contains only the fixed setup address with a `#qr` marker. Regenerate it with `node scripts/phone-qr.mjs` if the address changes. The browser still handles desktop installation and bookmarks. Older links to `/?setup=auto` open the setup dialog unless there's an incoming share. **Share KittyKit** sends friends to the homepage.
-
-- **Android** — Tap **Install on Android** in Chrome to install, then launch once online. Compatible apps can use the [PWA share target](https://developer.chrome.com/docs/capabilities/web-apis/web-share-target).
-- **iPhone and iPad** — Choose **Set Up on iPhone** or **Set Up on iPad**, then **Download Shortcut** in Safari. Open the downloaded file in Files, tap **Add Shortcut** (choose **Replace** for an older version), then use **Share → Send to KittyKit**.
-
-On a preview, **Share** passes the selected file and “Fetched with KittyKit.app” to the device’s share sheet. Recipients can ignore caption text. Without file sharing, the user can save and copy the caption. **Menu → Share pasted videos** is opt-in on devices with file sharing. It only applies to verified videos pasted into the link box. Turning it on with a pasted video ready opens the picker for that video. If the browser requires another gesture after a transfer, use **Tap to Share**.
-
-To provide the optional download, run `node scripts/shortcut.mjs https://your-site.example` on macOS with your actual HTTPS origin. Apple receives the workflow and site address for signing. Build with `KITTYKIT_SHORTCUT_HOST=your-site.example npm run build` to package the signed file and Pages headers. The default preview build picks up a signed workflow for `merged.kittykit-direct-trial.pages.dev` if present. Signed workflows stay out of Git. Hosts without a signed workflow offer paste instead. Sign again and replace the installed Shortcut if the hostname changes.
-
-## Search and sharing
-
-The production build generates static public pages, titles and descriptions, canonical links, Open Graph and X cards, JSON-LD, `robots.txt`, `sitemap.xml` and `llms.txt`. Edit `src/search.ts` for metadata and help answers, and `src/page-content.ts` for public page copy. The FAQ markup and visible answers come from the same list. Keep the share receiver, analytics relay, user inputs and transient previews out of the public index. Run `node scripts/check-search.mjs` after a build to check the initial HTML and in-app navigation.
-
-## Browser tests
-
-After installing the Playwright browsers, run `npm run test:videos` for the default build. This checks a failed transfer followed by a working alternate source, MP4 bytes and MP3 conversion, global rankings, stamps, the cookie notice, event redaction, and document readers, delayed transfers, public pages and incoming video links in Chromium, Firefox and WebKit. The tests use a generated clip and intercept external requests.
-
-Run `npm run test:large` to check the file picker, playback, original download, conversion, a transfer without a known length and cleanup in mobile layouts. The test uses a two-second silent MP4 padded to 300 MiB, so it exercises storage and byte counts without simulating the cost of a long transcode. Chromium also exercises the offline app, an MP3 export above 256 MiB using generated silence, and the file share target.
-
-### Classic edition
-
-To test the standalone file, run `npx playwright install chromium firefox webkit`, `npm run standalone:classic` and `node scripts/check-standalone.mjs chromium firefox webkit`. The test opens the HTML from disk with networking disabled, checks saved JPEG, MP3 and 144p MP4 files and fails on external requests.
-
-Run `npx playwright install chromium` and `npm run test:web`. The suite serves identical public bytes with and without cross-origin permission. It uses generated two-part video streams, simulated provider responses and an inert page with tracking traps to test discovery, selection, cancellation and rejection. It also checks offline conversion, a JPEG download, the iOS setup screen and an Android-style POST. Generated picture and sound tracks cover local retrieval, merging, audio reuse, quality selection and export. The analytics check intercepts the tag request and verifies consent, fields and opt-out. No third-party site or physical phone is required.
-
-## Other builds and resources
-
-The [classic edition](docs/classic.md) includes the local file tools, optional laptop helper and separate experiments. Its builds share the same output paths as the video app.
-
-[Component notices](public/licenses/NOTICES.txt) · [Artwork and icons](docs/artwork.md)
+<p align="center">Built by <a href="https://www.linkedin.com/in/ameya-kulkarni-/">Ameya Kulkarni</a> and <a href="https://www.linkedin.com/in/nirbhaypherwani/">Nirbhay Pherwani</a>. Managed by a cat. 🐾</p>

@@ -14,3 +14,11 @@ output/
 *.apk
 *.shortcut
 .DS_Store
+*.tsbuildinfo
+*.pem
+*.p12
+*.key
+*.mobileprovision
+coverage/
+playwright-report/
+test-results/

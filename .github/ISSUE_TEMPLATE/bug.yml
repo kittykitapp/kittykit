@@ -1,0 +1,26 @@
+name: Bug report
+description: Tell us what happened while opening a file or using a tool.
+body:
+  - type: markdown
+    attributes:
+      value: Please leave out private links, personal files and access tokens. For security issues, follow SECURITY.md instead.
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you try?
+      description: Include repeatable steps with a small example you own. A platform name and file type are usually enough.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Device, browser or MCP client and version
+      placeholder: Android, Chrome, installed web app
+    validations:
+      required: true

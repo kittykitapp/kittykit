@@ -2,8 +2,8 @@ import {runnerImport} from 'vite'
 import {writeFile,readFile} from 'node:fs/promises'
 
 const config={configFile:false,mode:'videos'}
-const {module:{pageBody}}=await runnerImport('./src/page-content.ts',config)
-const {module:{metadata,names,pages,address,origin}}=await runnerImport('./src/search.ts',config)
+const {module:{pageBody}}=await runnerImport('./src/ui/page-content.ts',config)
+const {module:{metadata,names,pages,address,origin}}=await runnerImport('./src/ui/search.ts',config)
 export const publicPages=['home',...names]
 export const routes=[...publicPages,'send']
 
@@ -27,7 +27,7 @@ ${schema?`<script type="application/ld+json">${schema}</script>`:''}`)
 }
 
 export async function writeSearchPages(root,shell){
-  const style=await readFile('src/pages.css','utf8')
+  const style=await readFile('src/ui/pages.css','utf8')
   const links=names.map(page=>`<a href="./${page}">${pages[page]}</a>`).join(' · ')
   const home=metadata('home')
   const summary=`<noscript><div style="padding:24px;color:#241c30;text-align:center">

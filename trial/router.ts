@@ -1,4 +1,4 @@
-import {mediaURL,parsePath,sites} from '../src/routes.ts'
+import {mediaURL,parsePath,sites} from '../src/sources/routes.ts'
 
 // Public direct-media links only. A source can point at its own next step or
 // a known media CDN. The reader never connects to that CDN or relays a file.

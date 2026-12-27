@@ -1,0 +1,28 @@
+# Where a link can go
+
+KittyKit can ask several services about one public post. They may see the address or post ID and your IP address. **File Info** names the source that delivered a file. Multiple routes can belong to one operator.
+
+Click a platform for its privacy page. The other links point to service policies, technical docs or project pages. Listing a service does not imply a partnership, permission to reuse a file or a guarantee that a request will work.
+
+| Platform and terms | Sources in the default build |
+| --- | --- |
+| [YouTube](https://policies.google.com/privacy) · [Terms](https://www.youtube.com/t/terms) | [FFX](https://github.com/devyasinx/free-video-downloader-api), [WebDownloader](https://save.brianrianrehan.com/legal) |
+| [Instagram](https://privacycenter.instagram.com/policy/) · [Terms](https://help.instagram.com/581066165581870) | [BTCH](https://github.com/hostinger-bot/btch-downloader), [IrengCloud](https://apiku.irengcloud.com/), [WebDownloader](https://save.brianrianrehan.com/legal), [FFX](https://github.com/devyasinx/free-video-downloader-api), [IG Linker](https://dowdstagram.com/), [ClipDrop](https://clipdrop-ten-sage.vercel.app/privacy.html) (backup) |
+| [TikTok](https://www.tiktok.com/legal/page/us/privacy-policy/en) · [Terms](https://www.tiktok.com/legal/page/us/terms-of-service/en) | [TikWM](https://www.tikwm.com/privacy.html), [Jawad Tech](https://jawad-tech.vercel.app/), [WebDownloader](https://save.brianrianrehan.com/legal), [IrengCloud](https://apiku.irengcloud.com/), [Video Downloader API](https://huggingface.co/spaces/asdffdgdf/video-downloader-api/blob/main/README.md), [Void](https://ivoid.web.id/openapi.json) (backup) |
+| [Dailymotion](https://legal.dailymotion.com/en/privacy-policy/) · [Terms](https://legal.dailymotion.com/en/terms-of-use/) | [WebDownloader](https://save.brianrianrehan.com/legal) |
+| [Facebook](https://www.facebook.com/privacy/policy/) · [Terms](https://www.facebook.com/terms.php) | [ClipDrop](https://clipdrop-ten-sage.vercel.app/privacy.html), [Video Redes](https://github.com/corbaz/video-redes) (backup), [WebDownloader](https://save.brianrianrehan.com/legal) (backup) |
+| [Twitch](https://www.twitch.tv/p/en/legal/privacy-notice/) · [Terms](https://www.twitch.tv/p/en/legal/terms-of-service/) | [FFX](https://github.com/devyasinx/free-video-downloader-api), [ClipDrop](https://clipdrop-ten-sage.vercel.app/privacy.html) (backup) |
+| [Pinterest](https://policy.pinterest.com/en/privacy-policy) · [Terms](https://policy.pinterest.com/en/terms-of-service) | [WebDownloader](https://save.brianrianrehan.com/legal) |
+| [Reddit](https://www.redditinc.com/policies/privacy-policy) · [Terms](https://www.redditinc.com/policies/user-agreement) | [FFX](https://github.com/devyasinx/free-video-downloader-api) |
+| [X](https://x.com/en/privacy) · [Terms](https://x.com/en/tos) | [FxTwitter](https://docs.fxembed.com/guide/faq/), [VXTwitter](https://github.com/dylanpdx/BetterTwitFix/blob/main/api.md), [WebDownloader](https://save.brianrianrehan.com/legal), [FFX](https://github.com/devyasinx/free-video-downloader-api), [Video Downloader API](https://huggingface.co/spaces/asdffdgdf/video-downloader-api/blob/main/README.md), [Video Redes](https://github.com/corbaz/video-redes) (backup) |
+| [PeerTube](https://peertube.fr/about/instance) · [Terms](https://framasoft.org/fr/cgu/) | [PeerTube](https://peertube.fr/about/instance), [MakerTube](https://makertube.net/about/instance) (backup), [InfoSec Video](https://video.infosec.exchange/about/instance) (backup), [Pair 2 Jeux](https://videos.pair2jeux.tube/about/instance) (backup) |
+| [Bluesky](https://bsky.social/about/support/privacy-policy) · [Terms](https://bsky.social/about/support/tos) | [Bluesky](https://bsky.social/about/support/privacy-policy), [FFX](https://github.com/devyasinx/free-video-downloader-api), [FxBluesky](https://api.fxbsky.app/2/openapi.json), [Slingshot](https://slingshot.microcosm.blue/openapi), [ClipDrop](https://clipdrop-ten-sage.vercel.app/privacy.html), [Bluesky PDS](https://docs.bsky.app/docs/api/com-atproto-repo-get-record) (backup) |
+| [LinkedIn](https://www.linkedin.com/legal/privacy-policy) · [Terms](https://www.linkedin.com/legal/user-agreement) | [FFX](https://github.com/devyasinx/free-video-downloader-api), [ClipDrop](https://clipdrop-ten-sage.vercel.app/privacy.html), [Video Redes](https://github.com/corbaz/video-redes) (backup) |
+| [Mastodon](https://mastodon.social/privacy-policy) · [Terms](https://mastodon.social/terms-of-service) | [Mastodon](https://mastodon.social/privacy-policy), [FFX](https://github.com/devyasinx/free-video-downloader-api), [ClipDrop](https://clipdrop-ten-sage.vercel.app/privacy.html), [Mastodon batch](https://mastodon.social/privacy-policy) (backup) |
+| [Wikimedia Commons](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy) · [Terms](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use) | [Wikimedia](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy), [FFX](https://github.com/devyasinx/free-video-downloader-api), [Commons REST](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy) (backup) |
+
+A site operator can turn off FFX or configure an authorized [Cobalt instance](https://github.com/imputnet/cobalt/blob/main/docs/api.md) for selected platforms. The default build has no Cobalt endpoint.
+
+Direct file requests go to the publisher or its storage provider. See [other services](../ACKNOWLEDGEMENTS.md#other-services), [how routing works](providers.md) and [the policy review](source-review.md).
+
+This list comes from [the route registry](../src/sources/video-routes.json) and [reference links](../src/sources/references.json). Run `npm run credits` after editing either file.

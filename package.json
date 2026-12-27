@@ -1,13 +1,13 @@
 {
-  "name": "kittykat",
+  "name": "kittykit",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --mode videos",
     "typecheck": "tsc --noEmit",
-    "build": "npm run typecheck && vite build --mode videos && node scripts/cache.mjs --videos --dist",
-    "build:traffic": "npm run typecheck && vite build --mode videos && node scripts/cache.mjs --videos --dist --traffic",
+    "build": "npm run typecheck && vite build --mode videos && node scripts/cache.mjs --videos --dist && npm run pages --workspace mcp",
+    "build:traffic": "npm run typecheck && vite build --mode videos && node scripts/cache.mjs --videos --dist --traffic && npm run pages --workspace mcp",
     "build:classic": "npm run typecheck && vite build && node scripts/cache.mjs",
     "videos": "npm run typecheck && vite build --mode videos --outDir output/video-pwa && node scripts/cache.mjs --videos && node scripts/standalone.mjs --videos",
     "providers": "npm run typecheck && vite build --mode providers --outDir output/provider-pwa && node scripts/cache.mjs --providers && node scripts/standalone.mjs --providers",
@@ -23,7 +23,12 @@
     "test:router": "npm run typecheck && node trial/build.mjs --router && node --experimental-strip-types trial/check.mjs",
     "test:web": "npm run build:classic && node scripts/check-count.mjs && node scripts/check-web.mjs && node scripts/check-analytics.mjs && npm run build",
     "test:large": "npm run build && node scripts/check-large.mjs",
-    "test:videos": "npm run build && node scripts/check-search.mjs && node scripts/check-videos.mjs && node scripts/check-kitty-sounds.mjs && node scripts/check-shortcuts.mjs && node scripts/check-assets.mjs && node scripts/check-local.mjs && node scripts/check-early.mjs"
+    "test:videos": "npm run build && node scripts/check-search.mjs && node scripts/check-videos.mjs && node scripts/check-kitty-sounds.mjs && node scripts/check-shortcuts.mjs && node scripts/check-assets.mjs && node scripts/check-local.mjs && node scripts/check-early.mjs",
+    "test:mcp": "npm test --workspace mcp",
+    "build:mcp": "npm run build --workspace mcp",
+    "credits": "node scripts/credits.mjs",
+    "check:docs": "node scripts/credits.mjs --check && node scripts/check-docs.mjs",
+    "verify:site": "node scripts/check-deployment.mjs"
   },
   "dependencies": {
     "@ffmpeg/core": "^0.12.10",
@@ -46,5 +51,11 @@
     "sharp": "^0.35.6",
     "typescript": "~5.9.3",
     "vite": "^8.4.4"
+  },
+  "workspaces": [
+    "mcp"
+  ],
+  "engines": {
+    "node": ">=22.14.0"
   }
 }
