@@ -180,7 +180,7 @@ header{position:relative}
 @media(hover:hover){#fileInfo:hover{background:#392f42}}
 #fileInfo[aria-expanded=true]{color:white;background:#493348;border-color:#8d557c}
 #fileInfo:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
-#fileInfo:disabled{visibility:hidden}
+#fileInfo:disabled{display:none}
 #fileDetails{
   position:absolute;z-index:4;bottom:calc(100% - 6px);left:4px;
   width:min(345px,calc(100% - 8px));max-height:min(46dvh,365px);overflow:auto;
@@ -249,7 +249,7 @@ header{position:relative}
   #saves:has(:is(#compressFile,#downloadZip):not([hidden])) #download{grid-column:1/-1}
 }
 @media(max-height:420px){
-  #local:has(.document.expanded) #saves{display:flex;gap:6px;padding:6px 0}
+  #local:has(.document.expanded) #saves{gap:6px;padding:6px 0}
   #local:has(.document.expanded) #saves :is(#download,#fileInfo,#compressFile,#downloadZip){
     width:auto;padding-inline:8px;min-height:40px;font-size:13px
   }
@@ -260,9 +260,10 @@ header{position:relative}
   border:1px solid #734360;border-radius:14px;color:#ffedfa;
   padding:10px 15px;font:600 15px/1.35 var(--ui);background:#372338
 }
-#making{position:relative;isolation:isolate;overflow:hidden;white-space:nowrap}
-#making span{letter-spacing:-.1px}
-#making strong{color:var(--lime);font-variant-numeric:tabular-nums}
+#making{position:relative;isolation:isolate;overflow:hidden;flex:1;min-width:0;grid-column:1/-1}
+#making span{letter-spacing:-.1px;overflow-wrap:anywhere;text-align:center;white-space:normal}
+#making strong{flex:none;color:var(--lime);font-variant-numeric:tabular-nums}
+#making strong:empty{display:none}
 #making:before,#converting:not(:empty):before{
   content:"";display:block;flex:none;width:21px;height:21px;background:var(--pink);
   mask:url(art/pad.svg) center/contain no-repeat
@@ -275,8 +276,6 @@ header{position:relative}
 #making.measuring:after{width:35%;animation:preparing 1s ease-in-out infinite alternate}
 @keyframes preparing{to{translate:190% 0}}
 #converting:not(:empty){margin:0 6px 10px;text-align:left;white-space:normal}
-@media(max-width:560px){#making{grid-column:1/-1}}
-@container (max-width:470px){#making{grid-column:1/-1}}
 @container (max-width:540px){#making{font-size:14px;gap:7px;padding-inline:9px}}
 #converting:empty{display:none}
 @media(prefers-reduced-motion:no-preference){
@@ -750,7 +749,9 @@ body:has(.cinema.wide){overflow:hidden}
 #fileShareHelp input{color:#ffaad9;font-weight:600;text-align:center}
 #saveCaption{width:100%}
 @container (max-width:620px){
- #saves:has(#download[href]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px}
+ /* Keep the grid while an export replaces the download actions with progress. */
+ #saves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px}
+ #fileInfo:disabled ~ #format{grid-column:1/-1}
  #saves #format{width:100%}
  #saves #download{flex:1.35;min-width:0;width:auto;padding:0 3px;gap:5px}
  #saves #download span{min-width:0}
@@ -760,7 +761,7 @@ body:has(.cinema.wide){overflow:hidden}
  #shareFile{font-size:13px;gap:5px}
  #fileActions{gap:8px}
  #fileActions svg{width:17px}
- #saves:has(#download[href]){gap:11px 6px}
+ #saves{gap:11px 6px}
 }
 @media(max-height:420px){
  #local:has(.document.expanded) #saves #fileActions{flex:auto}

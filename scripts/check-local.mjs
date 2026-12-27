@@ -97,6 +97,37 @@ try{
     await file.delete()
   }
   await p.keyboard.press('Escape')
+  // Inspect the actual busy state synchronously, before the encoder can finish.
+  // Player width also depends on the aspect ratio, independent of the viewport.
+  const clipped=await p.evaluate(()=>{
+    const tool=document.querySelector('#local').closest('.tool')
+    const select=key=>document.querySelector('#formatOptions [data-value="'+key+'"]').click()
+    const rect=selector=>document.querySelector(selector).getBoundingClientRect()
+    const failures=[]
+    for(const key of ['mp3','compress']){
+      select(key)
+      const label=document.querySelector('#making span')
+      const percent=document.querySelector('#making strong')
+      const states=[[label.textContent,''],['Creating 1080p MP4','100%']]
+      for(const width of [244,320,470,471,520,600,620,621,780]){
+        tool.style.width=width+'px'
+        for(const [text,value] of states){
+          label.textContent=text
+          percent.textContent=value
+          const bar=rect('#saves'),menu=rect('#format'),status=rect('#making')
+          const inside=(box,parent)=>box.width>0 && box.left>=parent.left && box.right<=parent.right &&
+            box.top>=parent.top && box.bottom<=parent.bottom
+          if(!inside(menu,bar) || !inside(status,bar) || !inside(rect('#making span'),status) ||
+            (value && !inside(rect('#making strong'),status)) ||
+            (menu.right>status.left && menu.bottom>status.top)) failures.push({key,width,text})
+        }
+      }
+      select('mp4')
+    }
+    tool.style.removeProperty('width')
+    return failures
+  })
+  assert.deepEqual(clipped,[],'The format, status and percentage must fit inside the toolbar')
   await p.click('#format')
   await p.getByRole('option',{name:'Compress'}).click()
   await p.waitForSelector('#download[href]')
