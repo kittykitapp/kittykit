@@ -90,6 +90,8 @@ try{
   await p.waitForSelector('.soundViz.playing')
   for(const width of [320,390,1080]){
     await p.setViewportSize({width,height:844})
+    const cancel=p.getByRole('button',{name:'Cancel',exact:true})
+    assert(await cancel.locator('svg').isVisible())
     const geometry=await p.evaluate(()=>{
       const rect=selector=>document.querySelector(selector).getBoundingClientRect()
       const [a,b]=Array.from(document.querySelectorAll('.soundViz canvas'),c=>c.getBoundingClientRect())

@@ -114,7 +114,6 @@ export function showEntry() {
   panel.hidden = true
   entry.hidden = false
   if(!openedLocally)entry.querySelector('input')!.value=''
-  if(videoEdition)document.querySelector('#done span')!.textContent='Paste Another Link'
   pageView()
   document.title = 'KittyKit'
   if(videoEdition)setScreen(location.pathname.endsWith('/send')?'send':'home')
@@ -455,7 +454,6 @@ export function openLocalFile(file: File) {
   if(videoEdition){
     recordLocal(file)
     sourceInfo('This device')
-    document.querySelector('#done span')!.textContent='Open Another'
   }
 }
 

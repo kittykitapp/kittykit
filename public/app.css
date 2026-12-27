@@ -148,7 +148,7 @@ header{position:relative}
 #done:focus-visible{outline:2px solid #6b2357;outline-offset:4px}
 @media(hover:hover){
   #done:hover{background:#ff66c7;transform:translateY(-2px);box-shadow:0 5px #302335}
-  #done:hover svg{transform:rotate(90deg)}
+  #done:hover svg{transform:scale(1.1)}
 }
 #done:active{transform:translateY(2px);box-shadow:0 1px #302335}
 #download .check,#download.started svg path:first-child{display:none}
@@ -477,7 +477,7 @@ html:has(.study:not([hidden]) #local:not([hidden]) .document.expanded){overflow:
 }
 @container (max-width:420px){
   .study #done{font-size:13px;padding:0 12px}
-  #done svg{display:none}
+  #done svg{width:16px;height:16px}
   .study.plain .stage .perch{max-width:73%}
   .cinema .transport{gap:2px}
 }

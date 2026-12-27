@@ -21,7 +21,7 @@ export async function checkFiles(browser,origin) {
     assert.equal(await page.locator('#format').isVisible(),false)
   }
   const close=async()=>{
-    await page.getByRole('button',{name:'Paste Another Link'}).click()
+    await page.getByRole('button',{name:'Cancel',exact:true}).click()
     await page.waitForSelector('#entry form')
     assert(await page.locator('form input').evaluate(e=>e===document.activeElement && !e.value))
   }

@@ -99,8 +99,11 @@ async function check(engine){
     await enter('https://youtu.be/Abc12345678?si=captions')
     await page.waitForSelector('.earlyFrame .postCover')
     assert.equal(await page.locator('#download[href]').count(),0)
-    await page.click('#done')
+    const cancel=page.getByRole('button',{name:'Cancel',exact:true})
+    assert(await cancel.locator('svg').isVisible())
+    await cancel.tap()
     await page.waitForURL(origin+'/')
+    assert.equal(await page.inputValue('#entry input'),'')
     for(const [key,bytes] of Object.entries(samples)){
       await page.evaluate(data=>{
         window.movie=Uint8Array.from(atob(data),c=>c.charCodeAt(0))
