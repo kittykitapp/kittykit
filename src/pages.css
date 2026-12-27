@@ -65,6 +65,8 @@
 }
 body[data-page=about] .storyPage h2{text-wrap:balance}
 .storyPage .makers h2{margin-top:0}
+#makers:focus{outline:none}
+#makers:focus-visible{text-decoration:underline #ff99db;text-underline-offset:4px}
 .makers p{margin-bottom:8px}
 .makers div{display:flex;flex-wrap:wrap;gap:0 24px}
 .makers a{
@@ -245,7 +247,7 @@ html:has(#siteMenu[open]){overflow:hidden}
   height:27px;display:grid;place-items:center;font:var(--control)
 }
 :is(.setupGuide,#setupMessage) strong{color:var(--ivory)}
-:is(.setupGuide,#setupMessage) li strong{display:inline-block}
+:is(.setupGuide,#setupMessage) li strong{white-space:nowrap}
 @media(max-width:600px){
   .videoMode .social{gap:5px}
   .storyHead .brand{width:clamp(82px,100vw - 238px,133px)}
