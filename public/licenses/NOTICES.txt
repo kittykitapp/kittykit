@@ -28,7 +28,7 @@ Optional local download helper
 
 Additional runtimes and MCP
 - tldts, tldts-core, @babel/runtime, pako, tslib, mrmime, totalist,
-  MCP TypeScript SDK (core and server), OpenTelemetry API, and Zod.
+  MCP TypeScript SDK (core and server), OpenTelemetry API, ipaddr.js and Zod.
   See runtime.txt.
 - The setup QR code was generated with qrcode-generator by Kazuhiko Arase
   (MIT, https://github.com/kazuhikoarase/qrcode-generator).

@@ -29,7 +29,7 @@ Thank you to the people who document these interfaces. Availability can change. 
 
 ## Tools, type and artwork
 
-- [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) and [Zod](https://github.com/colinhacks/zod) provide the protocol and input and output schemas. The SDK also uses [OpenTelemetry](https://opentelemetry.io/).
+- [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) and [Zod](https://github.com/colinhacks/zod) provide the protocol and input and output schemas. The local downloader uses [ipaddr.js](https://github.com/whitequark/ipaddr.js) to check network addresses. The SDK also uses [OpenTelemetry](https://opentelemetry.io/).
 - [TypeScript](https://www.typescriptlang.org/), [Vite](https://vite.dev/), [Node.js](https://nodejs.org/), [esbuild](https://esbuild.github.io/), [sirv](https://github.com/lukeed/sirv) and [Playwright](https://playwright.dev/) power builds, local serving and tests.
 - [Damion](https://fonts.google.com/specimen/Damion), [Lucide](https://lucide.dev/) and [Feather](https://feathericons.com/) contributed to the lettering and controls. See [artwork notes](docs/artwork.md) for Kitty’s poses and the sky.
 - [Sharp](https://sharp.pixelplumbing.com/), [Kazuhiko Arase’s QR Code Generator](https://github.com/kazuhikoarase/qrcode-generator) and [jsQR](https://github.com/cozmo/jsQR) help generate and check the visuals and setup code. [Shields.io](https://shields.io/) renders the README badges.

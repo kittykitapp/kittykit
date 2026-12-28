@@ -64,6 +64,13 @@ async function check(engine,options){
     await cat.evaluate(el=>{if(!window.notes[0].ended)el.click()})
     assert.equal(await count(),1)
     await page.waitForFunction(()=>window.notes[0].ended)
+    // WebKitGTK emulating a touchscreen drops subsequent mouse-down events.
+    // Use a separate pointer-equipped context for drag and long-press coverage.
+    if (engine===webkit && options.hasTouch) {
+      assert.deepEqual(errors,[])
+      console.log(engine.name(),'passed touchscreen tap, playback and duplicate suppression')
+      return
+    }
     const {x,y,width,height}=await cat.boundingBox()
     const mid=x+width/2
     await page.mouse.move(mid,y+height/2)
@@ -110,5 +117,6 @@ try{
   // Avoid starving WebKit's audio decoder on a shared runner.
   await check(chromium,devices['Pixel 7'])
   await check(webkit,devices['iPhone 13'])
+  await check(webkit,{viewport:{width:1280,height:840}})
   await check(firefox,{viewport:{width:1280,height:840}})
 }finally{server.close()}

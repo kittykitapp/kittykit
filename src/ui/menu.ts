@@ -123,6 +123,15 @@ export class Menu {
     }
   }
 
+  request(value: string) {
+    if (!this.labels.has(value) || !this.onChange) return false
+    if (value !== this.value) {
+      this.select(value)
+      this.onChange(value)
+    }
+    return true
+  }
+
   private commit(index: number) {
     const value = [...this.labels.keys()][index]
     this.close()

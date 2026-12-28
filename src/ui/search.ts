@@ -10,6 +10,7 @@ const list=new Intl.ListFormat('en')
 const platforms=(beta:boolean)=>list.format(routes.filter(row=>(row.status==='beta')===beta).map(row=>row.platform))
 export const answers=[
   ['What does KittyKit do?', 'KittyKit is a free web app for saving public posts and working with files. Paste a link or tap + to open a file, check the preview, then choose a format and tap Download. You don’t need an account.'],
+  ['Can I open a link straight from the address bar?', 'Put kittykit.app/ before a public HTTPS link and press Enter. For example, kittykit.app/https://example.org/photo.png. Kitty checks the link and shows you what you can save. Only use public links because our host sees the address.'],
   ['How do I save an Instagram Reel or TikTok video?', 'Open a public post you have permission to save. Tap Share, then Copy Link. Paste it into KittyKit and wait for the preview. Choose MP4 if it’s available, then tap Download.'],
   ['Which sites can I share from?', `KittyKit can check public posts from ${platforms(false)}. Support for ${platforms(true)} is in beta. Some posts have no accessible file. For Twitch, use a clip link.`],
   ['How do I share a link straight from my phone?', 'On iPhone, add the Send to KittyKit shortcut. On Android, install KittyKit in Chrome and open it once. Then tap Share on a post and choose Send to KittyKit on iPhone or KittyKit on Android.'],

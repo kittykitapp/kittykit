@@ -7,16 +7,16 @@ const origin = new URL(process.argv[2])
 assert.equal(origin.protocol, 'https:')
 assert.equal(origin.href, origin.origin + '/')
 const read = path => readFile(new URL('../dist/' + path, import.meta.url))
-const get = async path => {
+const get = async (path, headers = {}) => {
   const response = await fetch(new URL(path, origin), {
-    signal: AbortSignal.timeout(15000), redirect: 'error', cache: 'no-store',
+    signal: AbortSignal.timeout(15000), redirect: 'error', cache: 'no-store', headers,
   })
   assert.equal(response.status, 200, path + ' returned ' + response.status)
   return response
 }
 
 const routes = JSON.parse(await read('_routes.json'))
-assert.deepEqual(routes, { version: 1, include: ['/mcp'], exclude: [] })
+assert.deepEqual(routes, { version: 1, include: ['/mcp', '/https:/*', '/http:/*', '/www.*'], exclude: [] })
 const sw = await read('sw.js')
 assert.doesNotMatch(sw.toString(), /_worker\.js|_routes\.json/)
 const script = await get('/sw.js')
@@ -39,6 +39,16 @@ for (const name of ['index','about','help','setup','privacy','terms','analytics'
   if (name === 'privacy') assert.ok(html.includes('kittykit.app/mcp'))
   if (name === 'send') assert.match(response.headers.get('x-robots-tag') ?? '', /noindex/)
 }
+const guide = await get('/mcp', { Accept:'text/html' })
+assert.match(await guide.text(), /KittyKit for AI/)
+for (const asset of ['mcp-setup.css', 'mcp-setup.js', 'art/peek.webp']) {
+  const response = await get('/' + asset)
+  assert.ok((await read(asset)).equals(Buffer.from(await response.arrayBuffer())), 'Missing or stale ' + asset)
+}
+const path = await get('/https://example.org/photo.png?part=1&color=a%2Bb')
+assert.match(path.headers.get('cache-control') ?? '', /no-store/)
+assert.equal(path.headers.get('referrer-policy'),'no-referrer')
+assert.match(await path.text(), /location.replace/)
 const manifest = await (await get('/manifest.webmanifest')).json()
 assert.equal(manifest.name, 'KittyKit')
 assert.equal(manifest.share_target.method, 'POST')

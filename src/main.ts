@@ -142,7 +142,7 @@ async function readShare(){
     begin(data.method,data.link)
     track('share_received')
     track('link_submit')
-    await openLink(data.link)
+    await openLink(data.link,undefined,false,data.format)
   }catch(error){window.kittyWarn((error as Error).message)}
 }
 if (!portable || adFreeEdition) {

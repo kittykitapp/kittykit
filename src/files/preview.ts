@@ -323,7 +323,7 @@ function sourceOffer(post:Post,find:()=>void){
 }
 
 // Only metadata is requested until the person chooses an action.
-export async function openLink(link:string,chase?:()=>void|(()=>void),pasted=false){
+export async function openLink(link:string,chase?:()=>void|(()=>void),pasted=false,requested='original'){
   const url=new URL(link)
   if (!['https:','http:'].includes(url.protocol) || url.username || url.password) {
     throw Error('Share a public link without login details.')
@@ -336,6 +336,9 @@ export async function openLink(link:string,chase?:()=>void|(()=>void),pasted=fal
     reset()
     openPanel()
     const result=await showCheckedLink(url,media,job.signal)
+    if(result && requested!=='original' && !format.request(requested)){
+      status.textContent='That format isn’t available for this file. Choose an option below.'
+    }
     if(pasted && result)sharePastedVideo(result)
     return
   }

@@ -40,7 +40,7 @@ npm run verify:site -- https://PREVIEW.kittykit-app.pages.dev
 npm run smoke -w mcp -- https://PREVIEW.kittykit-app.pages.dev/mcp
 ```
 
-The first check compares the deployed pages, app bundle, service worker, share target and signed shortcut with the local build. The second calls both MCP tools with synthetic input. Confirm that only `/mcp` is routed to the Worker. Check the previous production deployment is available for rollback.
+The first check compares the deployed pages, app bundle, service worker, share target and signed shortcut with the local build. The second calls both MCP tools with synthetic input. Confirm that only the MCP endpoint and the documented address-bar prefixes are routed to the Worker. Check the previous production deployment is available for rollback.
 
 ## Promote and verify
 

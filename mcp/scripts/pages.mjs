@@ -1,5 +1,5 @@
 import { build } from 'esbuild'
-import { writeFile } from 'node:fs/promises'
+import { copyFile, readFile, writeFile } from 'node:fs/promises'
 
 // Append to the completed static build. Do not cache the Worker in the PWA.
 await build({
@@ -13,5 +13,12 @@ await build({
   target: 'es2022',
   legalComments: 'inline',
 })
-const routes = { version: 1, include: ['/mcp'], exclude: [] }
+const routes = { version: 1, include: ['/mcp', '/https:/*', '/http:/*', '/www.*'], exclude: [] }
 await writeFile('../dist/_routes.json', JSON.stringify(routes, null, 2) + '\n')
+
+// The PWA inlines its design tokens and removes the source CSS. Bundle the
+// same tokens for the human-facing guide without adding it to offline precache.
+const tokens = await readFile('../public/tokens.css','utf8')
+const styles = await readFile('guide.css','utf8')
+await writeFile('../dist/mcp-setup.css', tokens + '\n' + styles)
+await copyFile('guide.js', '../dist/mcp-setup.js')

@@ -30,3 +30,4 @@ jobs:
       - run: npm run test:mcp
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:videos
+      - run: npm run smoke:files --workspace mcp

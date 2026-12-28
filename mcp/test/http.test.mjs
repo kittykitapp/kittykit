@@ -42,3 +42,36 @@ test('malformed JSON and oversized requests do not reach the tools', async () =>
   const oversized = await post('tools/call', { name: 'captions_to_text', arguments: { captions: 'a'.repeat(1024 * 1024) } })
   assert.equal(oversized.status, 413)
 })
+
+test('prefix pages keep addresses out of HTML and prevent caching and referrers', async () => {
+  for (const path of ['/https://example.org/photo.png?private=query', '/https:/example.org/file', '/www.example.org/file']) {
+    const response = await request({}, 'https://kittykit.app' + path)
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('referrer-policy'), 'no-referrer')
+    assert.match(response.headers.get('cache-control'), /no-store/)
+    assert.doesNotMatch(await response.text(), /example\.org|private=query/)
+  }
+  assert.equal((await request({ method: 'POST' }, 'https://kittykit.app/https://example.org')).status, 405)
+})
+
+test('browser clients can preflight and request a format without enabling generic origins', async () => {
+  for (const origin of ['https://claude.ai','https://chatgpt.com','https://cursor.com','https://vscode.dev']) {
+    const res = await request({method:'OPTIONS',headers:{Origin:origin}})
+    assert.equal(res.status,204)
+    assert.equal(res.headers.get('Access-Control-Allow-Origin'),origin)
+    assert.match(res.headers.get('Access-Control-Allow-Headers'),/MCP-Protocol-Version/)
+    const listed = await post('tools/list', {}, {Origin:origin})
+    assert.equal(listed.status,200)
+    assert.equal(listed.headers.get('Access-Control-Allow-Origin'), origin)
+  }
+  const response = await post('tools/call', { name:'prepare_kittykit_link', arguments:{ url:'https://example.org/movie.mp4',format:'mp3' } })
+  assert.match(await response.text(), /&format=mp3/)
+})
+
+test('browser visits see setup while MCP clients still get protocol responses', async () => {
+  const browser = await request({ headers:{Accept:'text/html,application/xhtml+xml'} })
+  assert.equal(browser.status,200)
+  assert.match(browser.headers.get('content-type'), /text\/html/)
+  assert.match(await browser.text(), /https:\/\/kittykit\.app\/mcp/)
+  assert.equal((await request({headers:{Accept:'text/event-stream'}})).status,405)
+})

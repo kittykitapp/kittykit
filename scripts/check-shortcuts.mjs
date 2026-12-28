@@ -6,6 +6,7 @@ import {chromium,devices} from 'playwright'
 import sirv from 'sirv'
 import sharp from 'sharp'
 import jsQR from 'jsqr'
+import {prefixPage} from '../mcp/dist/prefix.js'
 import {prepareLink} from '../mcp/dist/handoff.js'
 
 const server=createServer(sirv('dist',{dev:true}))
@@ -15,6 +16,7 @@ const preview='https://fixture.kittykit-direct-trial.pages.dev'
 const browser=await chromium.launch()
 const photo=await readFile('public/art/icon-192.png')
 const target='https://assets.example.org/Shot(2).png?token=a%2Bb&sig=c+d!'
+const publicPhoto='https://assets.example.org/Shot(2).png?part=1&color=a%2Bb+c#crop'
 const errors=[]
 async function open(options={},settings={},address=local){
   const p=await browser.newPage({reducedMotion:'reduce',...options})
@@ -40,13 +42,17 @@ async function open(options={},settings={},address=local){
       return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:3})
     }
     if(u.origin===preview){
+      if(u.pathname.startsWith('/https:')){
+        const doc=prefixPage('GET')
+        return route.fulfill({body:await doc.text(),headers:Object.fromEntries(doc.headers)})
+      }
       if(u.pathname.startsWith('/shortcuts/')){
         assert.equal(u.pathname,'/shortcuts/merged.kittykit-direct-trial.pages.dev/Send-to-KittyKit.shortcut')
         return route.fulfill({contentType:'application/octet-stream',body:'fixture'})
       }
       return route.fulfill({response:await route.fetch({url:local+u.pathname})})
     }
-    if(u.href===target || u.href==='https://assets.example.org/Shot(2).png')return route.fulfill({
+    if(u.href===publicPhoto.split('#')[0] || u.href===target || u.href==='https://assets.example.org/Shot(2).png')return route.fulfill({
       contentType:'image/png',body:photo,headers:{'Access-Control-Allow-Origin':'*'},
     })
     errors.push('Unexpected request to '+u.hostname)
@@ -184,6 +190,22 @@ try{
   await ios.click('#done')
   await ios.waitForURL(preview+'/')
   console.log('Passed MCP link through /send to the file preview.')
+  for (const path of [publicPhoto, publicPhoto.replace('https://','https:/')]){
+    await ios.goto(preview+'/'+path)
+    await ios.waitForSelector('#download[href]')
+    assert.equal(await ios.inputValue('#entry form input'),publicPhoto)
+    assert.equal(ios.url(),preview+'/#/download')
+    await ios.click('#done')
+    await ios.waitForURL(preview+'/')
+  }
+  const converted=prepareLink(plain,'webp')
+  await ios.goto(preview+'/send'+new URL(converted.link).hash)
+  await ios.waitForSelector('#download[download$=".webp"][href]')
+  assert.equal(await ios.inputValue('#entry form input'),plain)
+  assert.equal(ios.url(),preview+'/#/download')
+  await ios.click('#done')
+  await ios.waitForURL(preview+'/')
+  console.log('Passed address-bar link, collapsed slash, raw parameters and MCP WebP selection.')
   const caption='📌 Go to https://example.org or watch this\n「'+plain+'」。 Amazing!'
   for(const [hash,expected] of [
     ['#share64='+Buffer.from(target+'\n\n'+plain).toString('base64'),target],

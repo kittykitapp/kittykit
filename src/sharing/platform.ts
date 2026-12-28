@@ -3,7 +3,8 @@ import { driveFile, dropboxFile } from '../sources/drive'
 import {adFreeEdition,videoEdition} from '../build'
 import {adobeViewer,linkedAsset,shareDestination,stockPage} from '../sources/shared-sites'
 
-type Shared = {link:string, method:string}
+import {publicHost, formats, type RequestedFormat} from '../../mcp/src/handoff'
+type Shared = {link:string, method:string, format?:RequestedFormat}
 const keys = ['url','text','title']
 const filePath = /\.(mp4|mov|webm|mp3|wav|m4a|ogg|aac|flac|png|jpe?g|gif|webp|avif|bmp|pdf|zip|csv|tsv|txt|json|md|markdown|docx|xlsx|pptx)$/i
 
@@ -113,19 +114,29 @@ function sharedLink(fields:string[],method?:string):Shared {
 // Fragments keep the share out of HTTP requests. Older shortcuts use a query.
 export function shortcutInput(): Shared | undefined {
   const page = new URL(location.href)
+  if(page.hash.startsWith('#fetch=')){
+    history.replaceState(null,'','./')
+    const raw=decodeURIComponent(page.hash.slice(7))
+    // Browser address bars and CDNs can collapse the second slash in a path.
+    const link=raw.startsWith('www.')?'https://'+raw:raw.replace(/^https:\/{1,2}(?=[^/])/i,'https://')
+    if(link.length>4096 || !publicHost(link))throw Error('Use a public HTTPS link without sign-in details. For private files, tap + instead.')
+    return {link:shareDestination(link),method:'prefix'}
+  }
   if(page.hash.startsWith('#share64=')){
     // No form parsing here. A literal +, &, # or % belongs to the original
     // message. Strip it from browser history before opening any provider.
     history.replaceState(null,'','./')
     let text:string
     try{
-      const encoded=decodeURIComponent(page.hash.slice(9))
+      const encoded=decodeURIComponent(page.hash.slice(9).split('&')[0])
       if(encoded.length>180000)throw Error()
       const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
       text=new TextDecoder('utf-8',{fatal:true}).decode(bytes)
     }catch{throw Error('This share got cut off. Copy the original link and paste it here.')}
     const split=text.lastIndexOf('\n\n')
-    return sharedLink(split<0?[text]:[text.slice(0,split),text.slice(split+2)],'shortcut')
+    const shared=sharedLink(split<0?[text]:[text.slice(0,split),text.slice(split+2)],'shortcut')
+    const format=formats.find(f=>page.hash.endsWith('&format='+f))
+    return format ? {...shared,format,method:'mcp'} : shared
   }
   const hash = new URLSearchParams(page.hash.slice(1).replace(/\+/g,'%2B'))
   const params = [hash,page.searchParams].find(p => keys.some(key=>p.has(key)))

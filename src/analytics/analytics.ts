@@ -18,6 +18,8 @@ function trafficSource(){
   // Classify the referring site in memory. Never forward raw referrers or campaign values.
   const page=new URL(location.href)
   if(page.searchParams.has('share'))return 'share_target'
+  if(page.hash.startsWith('#fetch='))return 'prefix'
+  if(page.hash.startsWith('#share64=') && page.hash.includes('&format='))return 'mcp'
   if(/^#(url|text|title|share64)=/.test(page.hash))return 'shortcut'
   if(page.pathname==='/setup' && page.hash==='#qr')return 'phone_qr'
   const sources:Record<string,string>={
@@ -56,7 +58,7 @@ const events = new Set([
   'source_handoff',
 ])
 const allowed = {
-  entry_method:['manual','paste','clipboard','drop','sample','picker','shared_file','shared_url','shared_text','shared_title','shortcut','query'],
+  entry_method:['manual','paste','clipboard','drop','sample','picker','shared_file','shared_url','shared_text','shared_title','shortcut','query','prefix','mcp'],
   provider:[...Object.keys(platforms),'device'],
   resolver:resolvers,
   route_type:['primary','backup','direct'],

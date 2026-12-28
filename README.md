@@ -14,9 +14,23 @@
   <a href="https://kittykit.app/">Open the app</a> · <a href="https://kittykit.app/setup">Set up your phone</a> · <a href="docs/guide.md">File guide</a> · <a href="mcp/README.md">Connect an assistant</a> · <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-You posted a Reel. Now you need the voiceover for a new cut. Share the post with KittyKit, check the preview and choose **MP3**. If you still have the video on your phone, tap **+** and use that instead.
+Ever sent someone a Reel and heard back, “I don’t have Instagram”? You wanted to send them the actual video. Or maybe you spotted a cut you love and want to keep the clip handy for the next time you sit down to edit.
 
-KittyKit opens one public link or one local file at a time. You can also pull a few pages out of a PDF, make a clip small enough to send, or turn a recording into subtitles. No account required.
+Share the post with **KittyKit** or paste its link. When Kitty finds the file, preview it, then **share the video** or **save it for later**. Use clips you own or have permission to save and share.
+
+Already have the files? Tap **+** to open local files. You can save a voiceover as an MP3, make a video small enough to send, or pull a few pages out of a PDF. It all happens on your device. No account needed.
+
+## Already on a post?
+
+Put **`kittykit.app/`** in front of a public HTTPS link. Press Enter.
+
+```text
+https://example.org/photo.png
+        ↓
+kittykit.app/https://example.org/photo.png
+```
+
+Replace the example with your own public file or post. Kitty opens the preview and you choose what to save. With this shortcut our host receives the address, including the query string. Keep signed URLs, private links and sign-in details out of it.
 
 ## Start on your device
 
@@ -39,19 +53,19 @@ KittyKit opens one public link or one local file at a time. You can also pull a 
 
 ## Who gets the file?
 
-**Open a file with +** and the browser processes it on your device. The first transcription downloads a speech model. Your audio stays on the device.
+**Local files** stay on your device. The first transcription downloads a speech model. Your audio stays on the device.
 
 **Paste a link** and the lookup starts right away. Your browser can send the public URL or post ID to several matching services. A publisher or provider sends the file to your browser. A preview can transfer the entire file before you press **Download**. That button saves a copy.
 
-Use content you own or have permission to save. A post can be public and still have no downloadable file. Site rules, browser permissions, codecs and available storage all matter. Keep private links and sign-in details out of KittyKit.
+A post can be public and still have no downloadable file. Site rules, browser permissions, codecs and available storage all matter. Keep private links and sign-in details out of KittyKit.
 
-**Links eaten** counts successful link opens. A local file, a failed lookup and a second tap on Download don’t add to that total. The official site enables analytics by default and respects supported browser privacy signals. You can switch analytics off in the menu.
+**Links eaten** counts successful link opens. Local files, failed lookups and repeat downloads don’t add to that total. The official site enables analytics by default and respects supported browser privacy signals. You can switch analytics off in the menu.
 
 [Privacy](https://kittykit.app/privacy) · [Terms](https://kittykit.app/terms) · [How the counters work](docs/analytics.md) · [How Kitty chooses a source](docs/providers.md)
 
 ## Use KittyKit with an assistant
 
-Connect a Streamable HTTP client to `https://kittykit.app/mcp`. For example, in Codex you can run
+Open [the setup guide](https://kittykit.app/mcp) for ChatGPT, Claude, Cursor, Codex and VS Code. Use that same address as your Streamable HTTP endpoint. For Codex, run
 
 ```sh
 codex mcp add kittykit --url https://kittykit.app/mcp
@@ -59,10 +73,12 @@ codex mcp add kittykit --url https://kittykit.app/mcp
 
 | Ask your assistant | Tool | Result |
 | --- | --- | --- |
-| “Make a KittyKit link for this public clip.” | `prepare_kittykit_link` | A link you can open to start the preview. |
+| “Open this clip in KittyKit with MP3 selected.” | `prepare_kittykit_link` | A link that prepares the requested format in your browser when available. |
 | “Take the timestamps out of these subtitles.” | `captions_to_text` | Plain text from the SRT or WebVTT cues you provide. |
 
 The hosted tool receives the URL or subtitle text you send. The same two tools run locally over stdio. The assistant gets a link or text. Your browser handles the media when you open the link.
+
+**Want an agent to save a file itself?** Enable [local file tools](mcp/README.md#local-file-tools) to download direct public files and convert files inside a folder you choose. These permissions stay on your computer.
 
 [Local setup, examples and privacy](mcp/README.md) · [How the web app and Worker fit together](docs/architecture.md)
 
@@ -81,7 +97,7 @@ Open the local address Vite prints. Try a photo with **+** first. Development wo
 | --- | --- |
 | `npm run build` | Type-check both projects, build the PWA, then bundle the Worker for `/mcp`. |
 | `npm start` | Serve the built web app at [localhost:8790](http://localhost:8790). Use the [MCP guide](mcp/README.md) to run the Worker. |
-| `npm run test:mcp` | Exercise the two tools, stdio client and HTTP handler. |
+| `npm run test:mcp` | Check the hosted tools, local file safeguards and both MCP transports. |
 | `npm run test:videos` | Run browser tests with fixture media after [installing Playwright](CONTRIBUTING.md). |
 | `npm run standalone` | Make a single HTML file for desktop Chrome. Some features require the installed web app. |
 
@@ -92,4 +108,8 @@ Open the local address Vite prints. Try a photo with **+** first. Development wo
 - [Release checklist](docs/release.md) covers the signed shortcut, deploy checks, permissions and rollback.
 - [Acknowledgements](ACKNOWLEDGEMENTS.md) credits the projects, providers, makers and artwork behind KittyKit. [Component notices](public/licenses/NOTICES.txt) cover third-party code. The maintainers haven’t selected a license for KittyKit’s own code yet.
 
-<p align="center">Built by <a href="https://www.linkedin.com/in/ameya-kulkarni-/">Ameya Kulkarni</a> and <a href="https://www.linkedin.com/in/nirbhaypherwani/">Nirbhay Pherwani</a>. Managed by a cat. 🐾</p>
+<p align="center">
+  Built by <a href="https://github.com/amEya911">Ameya Kulkarni</a> and <a href="https://github.com/nirbhayph">Nirbhay Pherwani</a>. Managed by a cat. 🐾
+  <br>
+  <sub>Find us on LinkedIn · <a href="https://www.linkedin.com/in/ameya-kulkarni-/">Ameya</a> · <a href="https://www.linkedin.com/in/nirbhaypherwani/">Nirbhay</a></sub>
+</p>

@@ -51,7 +51,7 @@ await save('docs/sources.md', [
 // dedicated notices in public/licenses, linked from NOTICES.txt.
 const packages = [
   '@babel/runtime', '@modelcontextprotocol/core', '@modelcontextprotocol/server',
-  '@opentelemetry/api', 'mrmime', 'pako', 'pdf-lib/node_modules/tslib',
+  '@opentelemetry/api', 'ipaddr.js', 'mrmime', 'pako', 'pdf-lib/node_modules/tslib',
   'tldts', 'tldts-core', 'totalist', 'zod',
 ]
 const texts = new Map()

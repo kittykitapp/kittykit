@@ -12,16 +12,18 @@
     "start": "node dist/stdio.js",
     "test": "npm run build && node --test test/*.test.mjs",
     "pages": "npm run build && node scripts/pages.mjs",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "smoke:files": "node scripts/smoke-files.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.6.0",
+    "ipaddr.js": "2.5.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "22.20.8",
-    "typescript": "6.0.3",
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "typescript": "6.0.3"
   }
 }

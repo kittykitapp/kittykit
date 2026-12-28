@@ -1,4 +1,6 @@
+import { guide } from './guide.js'
 import { createMcpHandler } from '@modelcontextprotocol/server'
+import { prefixPage } from './prefix.js'
 import { createServer } from './server.js'
 
 // Each POST is independent. There is no account, database, or media proxy.
@@ -7,13 +9,27 @@ const handler = createMcpHandler(createServer, {
   maxSubscriptions: 0,
 })
 
-const clients = new Set(['https://kittykit.app', 'https://www.kittykit.app', 'https://www.producthunt.com'])
+const clients = new Set([
+  'https://kittykit.app', 'https://www.kittykit.app', 'https://www.producthunt.com',
+  'https://chatgpt.com', 'https://claude.ai', 'https://cursor.com', 'https://www.cursor.com',
+  'https://vscode.dev', 'https://insiders.vscode.dev', 'https://github.dev',
+])
 const methods = 'POST, OPTIONS'
 
 export default {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url)
+    if (/^\/(?:https?:\/|www\.)/.test(url.pathname)) return prefixPage(request.method)
     if (url.pathname !== '/mcp') return new Response(null, { status: 404 })
+
+    const html = request.headers.get('Accept')?.split(',').some(value => value.trim().split(';')[0] === 'text/html')
+    if (html && (request.method === 'GET' || request.method === 'HEAD')) {
+      return new Response(request.method === 'HEAD' ? null : guide, { headers: {
+        'Content-Type':'text/html; charset=utf-8', 'Cache-Control':'no-store', Vary:'Accept',
+        'Content-Security-Policy':"default-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'",
+        'Referrer-Policy':'no-referrer', 'X-Content-Type-Options':'nosniff',
+      } })
+    }
 
     const origin = request.headers.get('Origin')
     if (origin !== null && origin !== url.origin && !clients.has(origin)) {
@@ -24,12 +40,13 @@ export default {
       'Cache-Control': 'no-store',
       'X-Robots-Tag': 'noindex',
       'X-Content-Type-Options': 'nosniff',
-      Vary: 'Origin',
+      Vary: 'Origin, Accept',
     })
     if (origin) {
       headers.set('Access-Control-Allow-Origin', origin)
       headers.set('Access-Control-Allow-Methods', methods)
-      headers.set('Access-Control-Allow-Headers', 'Content-Type, MCP-Protocol-Version, MCP-Method, MCP-Name')
+      headers.set('Access-Control-Allow-Headers', 'Content-Type, MCP-Protocol-Version, MCP-Method, MCP-Name, MCP-Session-Id, Last-Event-ID')
+      headers.set('Access-Control-Expose-Headers', 'MCP-Protocol-Version, MCP-Session-Id')
     }
 
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers })

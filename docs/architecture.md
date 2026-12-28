@@ -39,14 +39,14 @@ flowchart TD
 | [src/media](../src/media/) | Player, waveforms, video processing, AV1 decoding, audio, captions and speech workers |
 | [src/documents](../src/documents/) | PDF, Markdown, text, tables, Office previews and document exports |
 | [src/analytics](../src/analytics/) | Event fields, preferences, live counters, periods and charts |
-| [mcp](../mcp/) | One TypeScript workspace with two transports, two tool implementations and protocol tests |
+| [mcp](../mcp/) | Two shared tools, optional local file tools, browser setup guide and protocol tests |
 | [scripts](../scripts/) | Build steps, local server, browser checks, artwork generation and release verification |
 | [trial](../trial/) | Separate experiments. The public build does not deploy these handlers. |
 | [design](../design/), [launch media](media/) | Design reference and the original phone demos |
 
 ## Build boundaries
 
-The root npm lockfile covers the app and the MCP workspace. Each has its own TypeScript configuration. Vite bundles the browser code. [The cache step](../scripts/cache.mjs) prepares the static pages, assets, optional signed workflow and service worker. [The last step](../mcp/scripts/pages.mjs) writes `_worker.js` and `_routes.json` to `dist/`. Only `/mcp` goes to the Worker on Pages. Ordinary requests use the static site. Launch clips and developer docs stay outside the web build.
+The root npm lockfile covers the app and the MCP workspace. Each has its own TypeScript configuration. Vite bundles the browser code. [The cache step](../scripts/cache.mjs) prepares the static pages, assets, optional signed workflow and service worker. [The last step](../mcp/scripts/pages.mjs) writes `_worker.js` and `_routes.json` to `dist/`. The Worker handles `/mcp` and the address-bar prefixes listed in the route manifest. A prefixed address reaches Cloudflare. A tiny page with caching and referrers disabled moves it into the existing share receiver. The Worker never requests the destination. Ordinary requests use the static site. Launch clips and developer docs stay outside the web build.
 
 The app works with a plain static host if you omit the two Worker files. Configure clean URLs, the correct response headers and HTTPS for installed sharing. The [classic edition](classic.md) has separate commands for experiments and a laptop helper. It shares the same output directory, so rebuild the normal app before release.
 
@@ -54,4 +54,4 @@ The app works with a plain static host if you omit the two Worker files. Configu
 
 Opening a local file doesn’t send its contents to a lookup service. Browser codecs, workers and temporary device storage do the processing. First use of speech recognition can download a model. Quotas, memory, available codecs and media size vary between devices.
 
-A URL lookup is online. A provider may relay the entire file, and a provider and a file host can be the same service. The KittyKit Worker never participates in the transfer. An assistant that calls the hosted endpoint sends its request to Cloudflare. A user who clicks the result then starts a separate browser request. The [source directory](sources.md) and [MCP guide](../mcp/README.md) spell out those boundaries.
+A URL lookup is online. A provider may relay the entire file, and a provider and a file host can be the same service. The KittyKit Worker never participates in the transfer. The opt-in stdio process can also download a public direct file or open the local app in a disposable browser for conversion. Neither operation calls the hosted MCP endpoint. An assistant that calls the hosted endpoint sends its request to Cloudflare. A user who clicks the result then starts a separate browser request. The [source directory](sources.md) and [MCP guide](../mcp/README.md) spell out those boundaries.
