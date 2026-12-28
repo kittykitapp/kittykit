@@ -18,6 +18,8 @@ Want the actual MP4? Use the local tools. “Save this Reel” can then work wit
 
 Use **Streamable HTTP** with the URL `https://kittykit.app/mcp`. Leave authentication empty. A [browser visit](https://kittykit.app/mcp) shows the setup guide. Clients send JSON-RPC over POST. A request for a standalone event stream receives HTTP 405.
 
+If the server returns HTTP 429, wait the number of seconds in `Retry-After` before trying again. Each Worker instance allows 120 tool requests per IP address per ten-second window. It keeps up to 2,048 counters in memory and clears them when a new window starts. Clients behind the same gateway can share that allowance. The setup page, browser preflights and local tools are unaffected.
+
 | Client | How to add it |
 | --- | --- |
 | [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | In Connectors, add a custom connector and enter the server URL. |

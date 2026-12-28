@@ -30,7 +30,7 @@ async function write(section:'domains'|'views'|'files',key:string,source?:string
       ? await writeLink(key,source && sources.has(source)?source:undefined,{channel,format},send)
       : (await send(section==='files'?plusOne:{[bucket.hour]:plusOne,[bucket.day]:plusOne})).ok
     if(!ok)throw Error('Counter unavailable')
-    if(section==='domains' && !stream && !document.hidden)void readTotal()
+    if(section==='domains' && !stream && !document.hidden && navigator.onLine)void readTotal()
   }catch{track('counter_error',{section,reason:'network'})}
 }
 
@@ -61,13 +61,23 @@ let stale=false
 let stream:EventSource|undefined
 let retry:number|undefined
 let read:AbortController|undefined
+let election:AbortController|undefined
+let channel:BroadcastChannel|undefined
+let leading=false
+let failures=0
 
-function publish(value:unknown,failed=false){
+// Visible tabs in the same browser can share one subscription. Only the
+// public total crosses tabs. No links, identifiers or preferences are shared.
+function broadcast(){
+  if(leading && (stale || total!==undefined))channel?.postMessage({total,stale})
+}
+function publish(value:unknown,failed=false,fromPeer=false){
   const n=value===null?0:value
   if(!failed && (typeof n!=='number'||!Number.isSafeInteger(n)||n<0))throw Error('Invalid total')
   if(typeof n==='number' && (total===undefined || n>=total))total=n
   stale=failed
   for(const listener of listeners)listener(total,stale)
+  if(!fromPeer)broadcast()
 }
 async function readTotal(){
   read?.abort()
@@ -79,23 +89,34 @@ async function readTotal(){
     if(!job.signal.aborted)publish(n)
   }catch{if(!job.signal.aborted)publish(undefined,true)}
 }
-function stop(){
+function disconnect(){
   clearTimeout(retry)
   read?.abort()
   stream?.close()
   stream=undefined
 }
-function connect(){
-  stop()
-  if(document.hidden || !boardEnabled)return
+function stop(){
+  leading=false
+  election?.abort()
+  election=undefined
+  channel?.close()
+  channel=undefined
+  disconnect()
+}
+function subscribe(){
+  disconnect()
+  if(!leading || document.hidden || !navigator.onLine)return
   function fallback(){
-    stop()
+    disconnect()
     void readTotal()
-    retry=window.setTimeout(connect,15000)
+    // Reconnect gradually after outages. Spread retries across devices.
+    const delay=Math.min(120000,15000*2**failures)
+    failures=Math.min(3,failures+1)
+    retry=window.setTimeout(subscribe,delay*(1+Math.random()*0.2))
   }
   if(!window.EventSource)return fallback()
-  const source=stream=new EventSource(totalUrl)
-  // A proxy can leave the stream open without forwarding events.
+  let source:EventSource
+  try{source=stream=new EventSource(totalUrl)}catch{return fallback()}
   function watchdog(ms:number){
     clearTimeout(retry)
     retry=window.setTimeout(fallback,ms)
@@ -107,6 +128,7 @@ function connect(){
       const message=JSON.parse(event.data)
       if(message.path!=='/')return fallback()
       publish(message.data)
+      failures=0
       watchdog(90000)
     }catch{fallback()}
   })
@@ -115,18 +137,60 @@ function connect(){
     if(stream===source)fallback()
   })
 }
+function connect(){
+  stop()
+  if(document.hidden || !boardEnabled || !navigator.onLine || !listeners.size)return
+  const {signal}=election=new AbortController()
+  function lead(){
+    if(signal.aborted)return
+    leading=true
+    subscribe()
+  }
+  try{
+    if(!window.EventSource || !navigator.locks || !window.BroadcastChannel)return lead()
+    const name='kittykit-live-total-v1'
+    channel=new BroadcastChannel(name)
+    channel.onmessage=({data})=>{
+      if(signal.aborted)return
+      if(data==='current')return broadcast()
+      if(leading || typeof data?.stale!=='boolean')return
+      const validCount=Number.isSafeInteger(data.total) && data.total>=0
+      if(validCount || (data.stale && data.total===undefined))publish(data.total,data.stale,true)
+    }
+    channel.postMessage('current')
+    void navigator.locks.request(name,{signal},async()=>{
+      if(signal.aborted)return
+      lead()
+      await new Promise<void>(resolve=>signal.addEventListener('abort',()=>resolve(),{once:true}))
+    }).catch(lead)
+  }catch{lead()}
+}
+
 export function watchTotal(listener:Listener){
   if(!boardEnabled)return
-  if(!listeners.size){
+  listeners.add(listener)
+  if(listeners.size===1){
     document.addEventListener('visibilitychange',connect)
     window.addEventListener('online',connect)
+    window.addEventListener('offline',stop)
     window.addEventListener('pagehide',stop)
-    window.addEventListener('pageshow',e=>{if(e.persisted)connect()})
+    window.addEventListener('pageshow',onRestore)
     connect()
   }
-  listeners.add(listener)
   listener(total,stale)
-  return ()=>listeners.delete(listener)
+  return ()=>{
+    listeners.delete(listener)
+    if(listeners.size)return
+    document.removeEventListener('visibilitychange',connect)
+    window.removeEventListener('online',connect)
+    window.removeEventListener('offline',stop)
+    window.removeEventListener('pagehide',stop)
+    window.removeEventListener('pageshow',onRestore)
+    stop()
+  }
+}
+function onRestore(event:PageTransitionEvent){
+  if(event.persisted)connect()
 }
 
 async function readRows(board:Board,signal:AbortSignal):Promise<Row[]>{
@@ -190,14 +254,14 @@ export function watchBoard(board:Board,listener:(stats:DomainStats|undefined,sta
     busy=false
     if(signal.aborted)return
     render()
-    if(failed || seen!==total)schedule(failed?15000:2000)
+    if(failed || seen!==total)schedule(failed?30000:12000)
   }
   function schedule(ms:number){
     if(!busy && timer===undefined)timer=window.setTimeout(load,ms)
   }
   const unsubscribe=watchTotal(n=>{
     render()
-    if(seen!==n)schedule(2000)
+    if(seen!==n)schedule(12000)
   })
   signal.addEventListener('abort',()=>{clearTimeout(timer);unsubscribe?.()},{once:true})
   document.addEventListener('visibilitychange',load,{signal})

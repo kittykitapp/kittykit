@@ -79,7 +79,7 @@ export function mountTraffic(root:HTMLElement,signal:AbortSignal){
     }finally{
       if(!task.signal.aborted){
         loading=false
-        schedule(dirty?2500:60000)
+        schedule(dirty?12000:60000)
       }
     }
   }
@@ -113,7 +113,7 @@ export function mountTraffic(root:HTMLElement,signal:AbortSignal){
   const off=watchTotal(value=>{
     if(metric==='links' && lastTotal!==undefined && lastTotal!==value && !dirty){
       dirty=true
-      if(!loading)schedule(2500)
+      if(!loading)schedule(12000)
     }
     lastTotal=value
   })

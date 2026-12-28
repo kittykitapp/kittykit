@@ -1,9 +1,11 @@
+import { burstGuard } from './throttle.js'
 import { guide } from './guide.js'
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { prefixPage } from './prefix.js'
 import { createServer } from './server.js'
 
 // Each POST is independent. There is no account, database, or media proxy.
+const retryAfter = burstGuard()
 const handler = createMcpHandler(createServer, {
   maxRequestBodySize: 1024 * 1024,
   maxSubscriptions: 0,
@@ -46,7 +48,7 @@ export default {
       headers.set('Access-Control-Allow-Origin', origin)
       headers.set('Access-Control-Allow-Methods', methods)
       headers.set('Access-Control-Allow-Headers', 'Content-Type, MCP-Protocol-Version, MCP-Method, MCP-Name, MCP-Session-Id, Last-Event-ID')
-      headers.set('Access-Control-Expose-Headers', 'MCP-Protocol-Version, MCP-Session-Id')
+      headers.set('Access-Control-Expose-Headers', 'MCP-Protocol-Version, MCP-Session-Id, Retry-After')
     }
 
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers })
@@ -56,6 +58,12 @@ export default {
     }
     if (request.headers.has('Authorization') || url.search) {
       return new Response('Use the plain MCP endpoint without credentials or query parameters.', { status: 400, headers })
+    }
+
+    const delay = retryAfter(request.headers.get('CF-Connecting-IP'), Date.now())
+    if (delay) {
+      headers.set('Retry-After', String(delay))
+      return new Response('Too many requests. Please try again shortly.', { status: 429, headers })
     }
 
     const result = await handler.fetch(request)

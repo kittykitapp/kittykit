@@ -25,7 +25,7 @@
     "test:large": "npm run build && node scripts/check-large.mjs",
     "test:videos": "npm run build && npm run check:sounds && npm run check:app",
     "check:sounds": "node scripts/check-kitty-sounds.mjs",
-    "check:app": "node scripts/check-search.mjs && node scripts/check-videos.mjs && node scripts/check-shortcuts.mjs && node scripts/check-assets.mjs && node scripts/check-local.mjs && node scripts/check-early.mjs",
+    "check:app": "node scripts/check-search.mjs && node scripts/check-counter-tabs.mjs && node scripts/check-videos.mjs && node scripts/check-shortcuts.mjs && node scripts/check-assets.mjs && node scripts/check-local.mjs && node scripts/check-early.mjs",
     "test:mcp": "npm test --workspace mcp",
     "setup:local": "node mcp/scripts/setup.mjs",
     "update:local": "node mcp/scripts/setup.mjs update",

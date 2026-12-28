@@ -75,3 +75,25 @@ test('browser visits see setup while MCP clients still get protocol responses', 
   assert.match(await browser.text(), /https:\/\/kittykit\.app\/mcp/)
   assert.equal((await request({headers:{Accept:'text/event-stream'}})).status,405)
 })
+
+test('bursts affect only the calling address, never the setup page or preflights',async()=>{
+  const {burstGuard}=await import('../dist/throttle.js')
+  const guard=burstGuard()
+  for(let i=0;i<120;i++)assert.equal(guard('a',500),0)
+  assert.equal(guard('a',8500),2)
+  assert.equal(guard('b',8500),0)
+  assert.equal(guard('a',10500),0)
+  const headers={'CF-Connecting-IP':'192.0.2.1'}
+  const now=Date.now
+  try{
+    Date.now=()=>15000
+    for(let i=0;i<120;i++)await request({method:'POST',headers})
+    const limited=await post('tools/list',{},headers)
+    assert.equal(limited.status,429)
+    assert.equal(limited.headers.get('Retry-After'),'10')
+    assert.equal(limited.headers.get('Cache-Control'),'no-store')
+    assert.equal((await request({method:'OPTIONS',headers})).status,204)
+    assert.equal((await request({headers:{...headers,Accept:'text/html'}})).status,200)
+    assert.equal((await post('tools/list',{},{'CF-Connecting-IP':'192.0.2.2'})).status,200)
+  }finally{Date.now=now}
+})
