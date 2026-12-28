@@ -12,6 +12,7 @@ import {addFileTools} from '../dist/local/tools.js'
 import {platforms} from '../dist/local/media.js'
 import {socialPost} from '../dist/local/catalog.js'
 import {countSaved} from '../dist/local/count.js'
+import {counterPatch} from '../dist/counters.js'
 
 if(process.env.GITHUB_ACTIONS==='true')process.env.KITTYKIT_TEST_FIXTURES='1'
 globalThis.self={location:{href:import.meta.url}}
@@ -81,8 +82,20 @@ const transport=async({url,body})=>{
   }
   throw Error('Missing mock')
 }
-const count=delivery=>countSaved(delivery,async(_url,options)=>{
-  writes.push(JSON.parse(options.body))
+// Drive the same validation and atomic updates as the live Worker without
+// sending test deliveries to Cloudflare or Firebase.
+const count=delivery=>countSaved(delivery,async(url,options)=>{
+  assert.equal(url,'https://kittykit.app/count')
+  assert.equal(options.method,'POST')
+  const event=JSON.parse(options.body)
+  assert(!JSON.stringify(event).includes(post.id))
+  const patch=counterPatch(event,true,Date.now())
+  assert.ok(patch,'Worker rejected the save event for '+post.platform)
+  const guard='counterGuard/m'+event.minute+'/'
+  assert.equal(patch[guard+'events/'+event.id],true)
+  assert.deepEqual(patch[guard+'bursts/'+event.burst],{'.sv':{increment:1}})
+  const leaderboard=Object.entries(patch).filter(([key])=>key.startsWith('leaderboard/'))
+  writes.push(Object.fromEntries(leaderboard.map(([key,value])=>[key.slice('leaderboard/'.length),value])))
   return new Response(null,{status:204})
 })
 const client=new Client({name:'kittykit-test',version:'1.0.0'})
