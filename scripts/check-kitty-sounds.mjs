@@ -90,11 +90,25 @@ async function check(engine,options){
       else await page.mouse.click(point.x,point.y)
     }
     await page.waitForSelector('#menuButton')
+    // Kitty deliberately discards a tap if decoding takes longer than 1.2 s.
+    // On a cold WebKitGTK decoder, verify the tap reached Kitty, then use a
+    // fresh gesture with the now-decoded clip. Still require real playback.
+    const firstSound=async gesture=>{
+      await gesture()
+      await page.waitForFunction(()=>window.notes.length || window.soundEvents.some(
+        ([type,ms])=>type==='decoded' && ms>=1200))
+      if(!await page.evaluate(()=>window.notes.length)){
+        assert.ok(await page.evaluate(()=>window.soundEvents.some(
+          ([type,target])=>type==='click' && target?.includes('perch'))))
+        console.log(engine.name(),'discarded a slow first decode, testing the cached clip')
+        await gesture()
+      }
+      await page.waitForFunction(()=>window.notes[0]?.heard)
+    }
     const count=()=>page.evaluate(()=>window.notes.length)
     assert.equal(await count(),0)
     await cat.evaluate(el=>{window.duplicateTarget=el})
-    await tap()
-    await page.waitForFunction(()=>window.notes[0]?.heard)
+    await firstSound(tap)
     assert.equal(await page.evaluate(()=>window.notes[0].loop),false)
     assert.equal(await page.evaluate(()=>window.notes[0].duplicateDuringPlayback),true)
     await page.waitForFunction(()=>window.notes[0].ended)
@@ -134,8 +148,7 @@ async function check(engine,options){
     await toggle.click()
     if(options.hasTouch)await page.click('#menuClose')
     else await page.keyboard.press('Escape')
-    await cat.press('Enter')
-    await page.waitForFunction(()=>window.notes[0]?.heard)
+    await firstSound(()=>cat.press('Enter'))
     await page.setInputFiles('#picker','src/sounds/Kitty-Purr.mp3')
     // This short fixture can finish while WebKit waits for the animated
     // pet target. Keep it playing until we deliberately pause the player.

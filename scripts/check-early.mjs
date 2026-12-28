@@ -127,7 +127,9 @@ async function check(engine){
       await page.waitForFunction(()=>document.querySelector('video.peekMovie')?.currentTime>.1)
       assert.equal(await page.locator('#download[href]').count(),0)
       await page.evaluate(()=>window.finish())
-      await page.waitForSelector('#download[href]')
+      // Only the final save can wait for the 6 s check and its 8 s retry.
+      // Earlier assertions still require a playable preview before EOF.
+      await page.waitForSelector('#download[href]',{timeout:22000})
       await checkControls('#fileInfo')
       assert.equal(await page.locator('.peekMovie,.earlyFrame').count(),0)
       const [save]=await Promise.all([page.waitForEvent('download'),page.click('#download')])
