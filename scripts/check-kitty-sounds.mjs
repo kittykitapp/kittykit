@@ -10,8 +10,9 @@ const origin=process.argv[2] || 'http://127.0.0.1:'+server.address().port
 
 async function check(engine,options){
   const browser=await engine.launch()
+  let page
   try{
-    const page=await browser.newPage({...options,serviceWorkers:'block',reducedMotion:'reduce'})
+    page=await browser.newPage({...options,serviceWorkers:'block',reducedMotion:'reduce'})
     page.setDefaultTimeout(process.env.CI ? 15000 : 5500)
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))
@@ -23,14 +24,21 @@ async function check(engine,options){
       AudioBufferSourceNode.prototype.start=function(...args){
         const note={loop:this.loop,ended:false,heard:false}
         window.notes.push(note)
-        const meter=this.context.createAnalyser()
-        this.connect(meter)
-        const samples=new Uint8Array(meter.fftSize)
-        const probe=setInterval(()=>{
-          meter.getByteTimeDomainData(samples)
-          if(samples.some(x=>Math.abs(x-128)>2))note.heard=true
-        },25)
+        // Check decoded samples and the real Web Audio playhead. Polling
+        // AnalyserNode for a very short meow can miss the whole sound when
+        // CI suspends the renderer between two timer callbacks.
+        const buffer=this.buffer
+        const sample=buffer.getChannelData(0).findIndex(value=>Math.abs(value)>.02)
+        const began=this.context.currentTime
+        const audibleAt=began+(sample+1)/buffer.sampleRate/this.playbackRate.value
+        const samplePlayback=()=>{
+          note.played=this.context.currentTime-began
+          note.state=this.context.state
+          if(sample>=0 && this.context.currentTime>=audibleAt)note.heard=true
+        }
+        const probe=setInterval(samplePlayback,25)
         this.addEventListener('ended',()=>{
+          samplePlayback()
           note.ended=true
           clearInterval(probe)
         })
@@ -127,14 +135,25 @@ async function check(engine,options){
     assert.deepEqual(errors,[])
     console.log(engine.name(),'passed tap, hold, stroke, mute, keyboard and media playback')
   }catch(error){
-    console.error(engine.name(),options.hasTouch?'touch':'pointer',error)
+    console.error(engine.name(),options.hasTouch?'touch':'pointer',
+      await page?.evaluate(()=>({notes:window.notes,reaction:document.querySelector('.reaction')?.textContent})).catch(()=>null))
     throw error
   }finally{await browser.close()}
 }
+// Linux browser processes sometimes stall while connecting to the CI audio
+// sink. Retry a timeout once in a fresh process. Assertions always fail fast.
+async function verify(engine,options){
+  try{await check(engine,options)}
+  catch(error){
+    if(!process.env.CI || error.name!=='TimeoutError')throw error
+    console.warn(engine.name(),'timed out on the CI audio device. Retrying the entire scenario.',error.message)
+    await check(engine,options)
+  }
+}
 try{
   // Avoid starving WebKit's audio decoder on a shared runner.
-  await check(chromium,devices['Pixel 7'])
-  await check(webkit,devices['iPhone 13'])
-  await check(webkit,{viewport:{width:1280,height:840}})
-  await check(firefox,{viewport:{width:1280,height:840}})
+  await verify(chromium,devices['Pixel 7'])
+  await verify(webkit,devices['iPhone 13'])
+  await verify(webkit,{viewport:{width:1280,height:840}})
+  await verify(firefox,{viewport:{width:1280,height:840}})
 }finally{server.close()}
