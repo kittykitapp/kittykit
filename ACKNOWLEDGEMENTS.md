@@ -6,7 +6,7 @@
 
 | Project | What we use it for |
 | --- | --- |
-| [FFmpeg](https://ffmpeg.org/) and [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm) | Media conversion in the browser. The wrapper and the compiled core have separate licenses. |
+| [FFmpeg](https://ffmpeg.org/) and [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm) | Media conversion in the browser. The wrapper and compiled core have separate licenses. [Source, build steps and checksums](public/licenses/ffmpeg-source.txt). |
 | [Mediabunny](https://github.com/Vanilagy/mediabunny) | Read media tracks, work with browser codecs and write new files |
 | [ogv.js](https://github.com/bvibber/ogv.js) and [dav1d](https://code.videolan.org/videolan/dav1d) | AV1 decoding |
 | [Whisper](https://github.com/openai/whisper), [whisper.cpp](https://github.com/ggml-org/whisper.cpp), [the WASM package](https://www.npmjs.com/package/@fugood/node-whisper-wasm) and [model files](https://huggingface.co/ggerganov/whisper.cpp) | On-device speech recognition |

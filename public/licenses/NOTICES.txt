@@ -7,7 +7,7 @@ Fonts and icons
 Web converter
 - FFmpeg.wasm wrapper 0.12.15, MIT. See ffmpeg-wasm.txt.
 - @ffmpeg/core 0.12.10 single-thread build, GPL-2.0-or-later.
-  See ffmpeg-core.txt and https://github.com/ffmpegwasm/ffmpeg.wasm
+  See ffmpeg-core.txt and ffmpeg-source.txt for the license, sources and build.
 
 On-device video and speech tools
 - Mediabunny 1.66.8, MPL-2.0. See mediabunny.txt.

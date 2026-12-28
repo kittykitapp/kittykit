@@ -1,6 +1,7 @@
 // Generate the public directory from the same records as the Privacy page.
 // Missing links or incomplete attributions should fail a PR, not ship quietly.
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import routes from '../src/sources/video-routes.json' with { type: 'json' }
 import refs from '../src/sources/references.json' with { type: 'json' }
@@ -46,6 +47,16 @@ await save('docs/sources.md', [
   'This list comes from [the route registry](../src/sources/video-routes.json) and [reference links](../src/sources/references.json). Run `npm run credits` after editing either file.',
   '',
 ].join('\n'))
+
+// Keep the published source pointer and checksums in sync with the pinned core.
+const coreNotice = await read('public/licenses/ffmpeg-source.txt')
+const version = lock.packages['node_modules/@ffmpeg/core'].version
+assert.ok(coreNotice.includes('@ffmpeg/core ' + version + ' '), 'Review FFmpeg source links for ' + version)
+for (const file of ['ffmpeg-core.js', 'ffmpeg-core.wasm']) {
+  const bytes = await readFile('node_modules/@ffmpeg/core/dist/esm/' + file)
+  const sha = createHash('sha256').update(bytes).digest('hex')
+  assert.ok(coreNotice.includes(sha + '  ' + file), 'Review FFmpeg notices for ' + file)
+}
 
 // Preserve upstream notices verbatim. The large media libraries already have
 // dedicated notices in public/licenses, linked from NOTICES.txt.

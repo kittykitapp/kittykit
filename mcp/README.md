@@ -67,7 +67,7 @@ For a client that uses an `mcpServers` configuration, replace the example path w
 }
 ```
 
-Choose one connection. Refresh your client’s tool list and look for the two names below. Stdio uses standard input and output for protocol messages, so it waits quietly if launched from a terminal.
+Refresh your client’s tool list. Both connections offer `prepare_kittykit_link` and `captions_to_text`. Stdio uses standard input and output for protocol messages, so it waits quietly if launched from a terminal.
 
 ## Local file tools
 

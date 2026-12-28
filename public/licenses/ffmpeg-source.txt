@@ -1,0 +1,37 @@
+FFmpeg in KittyKit
+
+The browser app uses @ffmpeg/core 0.12.10 (single-thread ESM build).
+The separate @ffmpeg/ffmpeg JavaScript wrapper has its own MIT notice.
+See ffmpeg-core.txt and ffmpeg-wasm.txt for the license texts.
+
+Upstream source and build instructions
+
+The ffmpeg.wasm release for this core is tagged v12.15. The commit is
+71aa99d37c02a7b4c435275ca9ef50e612f6efa1.
+https://github.com/ffmpegwasm/ffmpeg.wasm/tree/71aa99d37c02a7b4c435275ca9ef50e612f6efa1
+https://github.com/ffmpegwasm/ffmpeg.wasm/archive/71aa99d37c02a7b4c435275ca9ef50e612f6efa1.tar.gz
+
+The archive contains the build scripts. Its Dockerfile fetches FFmpeg
+n5.1.4 and the other libraries and configures the Emscripten 3.1.40 build.
+The library repositories, revisions, patches and flags are in the Dockerfile
+and the build directory. Those dependencies are separate downloads.
+https://github.com/FFmpeg/FFmpeg/tree/n5.1.4
+https://github.com/ffmpegwasm/ffmpeg.wasm/blob/71aa99d37c02a7b4c435275ca9ef50e612f6efa1/Dockerfile
+https://github.com/ffmpegwasm/ffmpeg.wasm/blob/71aa99d37c02a7b4c435275ca9ef50e612f6efa1/Makefile
+
+To build the upstream single-thread production target, install GNU Make
+and Docker with Buildx. From an extracted source tree run `make prd`.
+The result goes in packages/core/dist. An independent rebuild can differ
+from the published package.
+
+Files shipped by KittyKit
+
+Our package-lock.json pins the published package.
+https://registry.npmjs.org/@ffmpeg/core/-/core-0.12.10.tgz
+
+KittyKit packages the ESM files unchanged. The web build renames the
+assets and gzip-compresses the WebAssembly file. Compare the following
+SHA-256 values after decompression.
+
+67a48f11645f85439f3fde4f2119042c16b374b910206b7a7a24f342e28dcae3  ffmpeg-core.js
+9f57947a5bd530d8f00c5b3f2cb2a3492faa7e5d823315342d6a8656d0a6b7b7  ffmpeg-core.wasm
