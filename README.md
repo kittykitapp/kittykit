@@ -14,11 +14,13 @@
   <a href="https://kittykit.app/">Open the app</a> · <a href="https://kittykit.app/setup">Set up your phone</a> · <a href="docs/guide.md">File guide</a> · <a href="mcp/README.md">Connect an assistant</a> · <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-Ever sent a friend a Reel and heard back, “I don’t have Instagram”? Open the share menu, pick **KittyKit** and check the preview. If Kitty finds the clip, you can send the video straight to your friend or save it for later.
+Ever sent a friend a Reel and heard back, “I don’t have Instagram”? Share the post with **KittyKit** on your phone or put **`kittykit.app/`** in front of the link in your browser. If Kitty finds the clip, you can preview it, send the video straight to your friend or save it for later.
 
 <p align="center">
-  <a href="https://kittykit.app/setup"><img src="docs/media/share-a-reel.gif" width="780" alt="An example Reel opens the phone’s share menu. Choose KittyKit, check the cat clip and tap Download."></a>
+  <a href="docs/media/share-or-prefix.gif"><img src="docs/media/share-or-prefix.gif" width="900" alt="On your phone, tap Share, choose KittyKit and tap Download. In your browser, type kittykit.app/ before the full https:// address, press Enter and click Download."></a>
 </p>
+
+<sub>The [demo](ACKNOWLEDGEMENTS.md#demo-clips) uses sample posts and an illustrated share menu. The previews come from KittyKit. Available downloads depend on the post and source.</sub>
 
 ### Set up your phone
 
@@ -29,15 +31,9 @@ Ever sent a friend a Reel and heard back, “I don’t have Instagram”? Open t
 
 Click the address bar, move to the very start of the link and type **`kittykit.app/`**. Leave the original `https://` in place. Press Enter.
 
-<p align="center">
-  <a href="https://kittykit.app/"><img src="docs/media/address-bar.gif" width="780" alt="Type kittykit.app/ before the full Instagram Reel URL, press Enter and download from KittyKit’s preview."></a>
-</p>
-
 This shortcut sends the full address, including its query string, to our web host. Use public links only. Keep private links, signed URLs and sign-in details out of it.
 
 Already have the files? Drop them into [KittyKit](https://kittykit.app/) or tap **+**. You can save a voiceover as an MP3, make a clip small enough to send or pull a few pages out of a PDF on your device. Use files you own or have permission to save and share.
-
-<sub>The [demos](ACKNOWLEDGEMENTS.md#demo-clips) use sample posts and an illustrated share menu. The previews come from KittyKit. Available downloads depend on the post and source.</sub>
 
 ## What can I do with it?
 
