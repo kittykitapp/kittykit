@@ -26,6 +26,8 @@ npm run test:videos
 
 On a Linux CI machine, add `--with-deps` to the Playwright install command. The normal suite uses fixture publishers, generated media and intercepted requests. Run build suites one at a time because they reuse output directories.
 
+Local runs cover all three browsers. In GitHub Actions, WebKit runs the sound and progressive video checks on macOS to exercise Apple's media stack. Chromium and Firefox run those checks on Linux. The main Linux job also runs WebKit for the rest of the browser suite.
+
 | When you change | Also run |
 | --- | --- |
 | Transfer, memory or storage handling | `npm run test:large` with room for several 300 MiB files |

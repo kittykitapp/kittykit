@@ -1,7 +1,8 @@
 // Sample real decoded audio in each browser without accessing a microphone.
 import assert from 'node:assert/strict'
 import {createServer} from 'node:http'
-import {chromium,firefox,webkit,devices} from 'playwright'
+import {chromium,webkit,devices} from 'playwright'
+import {mediaBrowsers} from './media-browsers.mjs'
 import sirv from 'sirv'
 
 const server=createServer(sirv('dist',{dev:true}))
@@ -9,8 +10,7 @@ await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
 const origin=process.argv[2] || 'http://127.0.0.1:'+server.address().port
 
 async function check(engine,options){
-  // A virtual display gives WebKitGTK a focused, visible window and a
-  // normal audio session, just as on the phone or desktop under test.
+  // CI can use a virtual display for a focused, visible window on Linux.
   const browser=await engine.launch({headless:process.env.KITTY_TEST_DISPLAY!=='1'})
   let page
   try{
@@ -182,9 +182,8 @@ async function verify(engine,options){
   }
 }
 try{
-  // Avoid starving WebKit's audio decoder on a shared runner.
-  await verify(chromium,devices['Pixel 7'])
-  await verify(webkit,devices['iPhone 13'])
-  await verify(webkit,{viewport:{width:1280,height:840}})
-  await verify(firefox,{viewport:{width:1280,height:840}})
+  for(const engine of mediaBrowsers){
+    if(engine===webkit)await verify(engine,devices['iPhone 13'])
+    await verify(engine,engine===chromium?devices['Pixel 7']:{viewport:{width:1280,height:840}})
+  }
 }finally{server.close()}

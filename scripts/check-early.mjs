@@ -1,5 +1,6 @@
 // Hold the final bytes back. A preview must never need an enabled save link.
-import {chromium,firefox,webkit,devices} from 'playwright'
+import {firefox,webkit,devices} from 'playwright'
+import {mediaBrowsers} from './media-browsers.mjs'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -151,5 +152,5 @@ async function check(engine){
   }finally{await browser.close()}
 }
 try{
-  for(const engine of [chromium,webkit,firefox])await check(engine)
+  for(const engine of mediaBrowsers)await check(engine)
 }finally{server.close()}

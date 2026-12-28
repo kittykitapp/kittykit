@@ -17,6 +17,8 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      KITTY_MEDIA_BROWSERS: chromium-firefox
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,3 +46,24 @@ jobs:
         if: ${{ !cancelled() && steps.build_app.outcome == 'success' }}
       - run: npm run check:app
         if: ${{ !cancelled() && steps.build_app.outcome == 'success' }}
+
+  # Use Apple's media stack for the two playback suites. Linux still runs
+  # WebKit for sharing, attribution, file handling and the rest of the app.
+  webkit-playback:
+    runs-on: macos-15
+    timeout-minutes: 10
+    env:
+      KITTY_MEDIA_BROWSERS: webkit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install webkit
+      - run: npm run build
+      - run: npm run check:sounds
+      - run: node scripts/check-early.mjs
