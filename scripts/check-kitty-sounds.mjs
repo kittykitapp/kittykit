@@ -9,7 +9,9 @@ await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
 const origin=process.argv[2] || 'http://127.0.0.1:'+server.address().port
 
 async function check(engine,options){
-  const browser=await engine.launch()
+  // A virtual display gives WebKitGTK a focused, visible window and a
+  // normal audio session, just as on the phone or desktop under test.
+  const browser=await engine.launch({headless:process.env.KITTY_TEST_DISPLAY!=='1'})
   let page
   try{
     page=await browser.newPage({...options,serviceWorkers:'block',reducedMotion:'reduce'})
@@ -20,6 +22,20 @@ async function check(engine,options){
       Object.defineProperty(navigator,'globalPrivacyControl',{value:true})
       Object.defineProperty(window,'EventSource',{value:undefined})
       window.notes=[]
+      window.soundEvents=[]
+      for(const type of ['pointerdown','pointerup','click','blur','visibilitychange']){
+        addEventListener(type,event=>window.soundEvents.push([
+          type,event.target?.className?.toString(),document.visibilityState
+        ]),true)
+      }
+      const decode=AudioContext.prototype.decodeAudioData
+      AudioContext.prototype.decodeAudioData=function(...args){
+        const began=performance.now()
+        const result=decode.apply(this,args)
+        result.then(()=>window.soundEvents.push(['decoded',Math.round(performance.now()-began)]),
+          err=>window.soundEvents.push(['failed',err.name]))
+        return result
+      }
       const start=AudioBufferSourceNode.prototype.start
       AudioBufferSourceNode.prototype.start=function(...args){
         const note={loop:this.loop,ended:false,heard:false}
@@ -56,11 +72,12 @@ async function check(engine,options){
       }
     })
     await page.goto(origin)
+    await page.bringToFront()
+    await page.waitForFunction(()=>!document.hidden && !!document.querySelector('.perch')?.onclick)
     const cat=page.getByRole('button',{name:'Pet Kitty'})
     // The animated target never settles on some Linux WebKit runners.
     // Hit-test a real touch at its visible centre, including in the preview.
     const tap=async()=>{
-      if(!options.hasTouch)return cat.click()
       await cat.waitFor({state:'visible'})
       await cat.evaluate(el=>el.scrollIntoView({block:'nearest',behavior:'instant'}))
       const point=await cat.evaluate(el=>{
@@ -69,7 +86,8 @@ async function check(engine,options){
         return el.contains(document.elementFromPoint(x,y))?{x,y}:null
       })
       assert.ok(point,'Kitty must be visible and receive touches')
-      await page.touchscreen.tap(point.x,point.y)
+      if(options.hasTouch)await page.touchscreen.tap(point.x,point.y)
+      else await page.mouse.click(point.x,point.y)
     }
     await page.waitForSelector('#menuButton')
     const count=()=>page.evaluate(()=>window.notes.length)
@@ -136,7 +154,7 @@ async function check(engine,options){
     console.log(engine.name(),'passed tap, hold, stroke, mute, keyboard and media playback')
   }catch(error){
     console.error(engine.name(),options.hasTouch?'touch':'pointer',
-      await page?.evaluate(()=>({notes:window.notes,reaction:document.querySelector('.reaction')?.textContent})).catch(()=>null))
+      await page?.evaluate(()=>({events:window.soundEvents,notes:window.notes,reaction:document.querySelector('.reaction')?.textContent})).catch(()=>null))
     throw error
   }finally{await browser.close()}
 }

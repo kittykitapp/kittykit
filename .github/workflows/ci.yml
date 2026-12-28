@@ -29,10 +29,17 @@ jobs:
       - run: npm run check:docs
       - run: npm run test:mcp
       - run: npx playwright install --with-deps chromium firefox webkit
-      - name: Provide an audio output for headless Firefox
+      - name: Configure Linux browser audio
         run: |
-          sudo apt-get install -y pulseaudio ffmpeg
+          sudo apt-get install -y pulseaudio ffmpeg xvfb xauth
           pulseaudio --check || pulseaudio --start --exit-idle-time=-1
           pactl info
-      - run: npm run test:videos
+      - id: build_app
+        run: npm run build
       - run: npm run smoke:files --workspace mcp
+      - name: Exercise audio playback with a virtual screen and speaker
+        run: xvfb-run -a npm run check:sounds
+        env:
+          KITTY_TEST_DISPLAY: "1"
+      - run: npm run check:app
+        if: ${{ !cancelled() && steps.build_app.outcome == 'success' }}
