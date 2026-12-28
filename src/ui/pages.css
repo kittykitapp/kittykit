@@ -131,6 +131,8 @@ html:has(#siteMenu[open]){overflow:hidden}
   color:inherit;text-align:left;text-decoration:none;font:600 15px/1.25 var(--ui);border-radius:12px
 }
 #siteMenu svg{width:19px;height:19px;color:#ffa1d8;flex:none}
+#siteMenu #starGitHub svg:first-child{color:var(--lime);fill:var(--lime)}
+#siteMenu #starGitHub svg:last-child{width:16px;height:16px;margin-left:auto;color:inherit;opacity:.72}
 #siteMenu #share:hover{text-decoration:none}
 #siteMenu #share.copied{color:var(--lime)}
 #siteMenu #share img{

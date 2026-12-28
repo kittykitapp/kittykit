@@ -38,6 +38,10 @@ export function siteMenu(app:HTMLElement){
   preferences.prepend(auto)
   nav.setAttribute('aria-label','KittyKit pages')
   nav.prepend(share)
+  share.insertAdjacentHTML('afterend',`<a id="starGitHub" href="https://github.com/kittykitapp/kittykit" target="_blank" rel="noopener noreferrer" aria-label="Star on GitHub (opens in a new tab)">
+    ${icon('M12 2.7l2.9 5.87 6.48.94-4.69 4.57 1.11 6.45-5.8-3.05-5.8 3.05 1.11-6.45-4.69-4.57 6.48-.94Z')}
+    Star on GitHub${icon('M6 18 18 6M7 6h11v11')}
+  </a>`)
   preferences.before(nav)
   const symbols:Record<string,string>={
     help:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-2.6-11.7a2.6 2.6 0 1 1 4 2.2Q12 12.3 12 13.4m0 3v.2',
@@ -104,7 +108,7 @@ export function siteMenu(app:HTMLElement){
       const parent=story || header
       if(actions.parentElement!==parent)parent.append(actions)
       for(const a of nav.querySelectorAll('a')){
-        if(a.dataset.page===page)a.setAttribute('aria-current','page')
+        if(page && a.dataset.page===page)a.setAttribute('aria-current','page')
         else a.removeAttribute('aria-current')
       }
     }

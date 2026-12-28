@@ -53,7 +53,7 @@ const events = new Set([
   'player_fullscreen','player_exit_fullscreen','player_progress','reader_expand','reader_collapse',
   'reader_page','reader_zoom','reader_source','reader_preview','archive_search','share_tap','share_result','file_share_tap','file_share_result','auto_share_change','shortcut_tap','shortcut_prompt',
   'shortcut_result','shortcut_instructions','app_installed','setup_qr_view',
-  'menu_open','menu_link','footer_open','dialog_close','cat_pet','cat_high_five','cat_chase','cat_sound_change','counter_view','counter_recorded',
+  'menu_open','menu_link','github_star_click','footer_open','dialog_close','cat_pet','cat_high_five','cat_chase','cat_sound_change','counter_view','counter_recorded',
   'shortcut_download','source_attempt','source_result','source_retry','transfer_result','backup_started','audio_retry',
   'directory_open','cover_preview','frame_preview','dashboard_open','dashboard_view','stamp_earned','sample_tap','counter_error','counter_tap','consent_granted','app_error',
   'source_handoff',
@@ -223,7 +223,7 @@ export function finish(){
 
 function watchUI(){
   const clicks:Record<string,string>={
-    share:'share_tap',install:'shortcut_tap',file:'file_tap',done:'another_link',
+    share:'share_tap',install:'shortcut_tap',file:'file_tap',done:'another_link',starGitHub:'github_star_click',
   }
   const footer:Record<string,string>={'#terms':'terms','#privacy':'privacy','#about':'about'}
   document.addEventListener('click',event=>{
