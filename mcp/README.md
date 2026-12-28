@@ -8,9 +8,9 @@ If you’re already working in an assistant, you can hand a public post to Kitty
 | --- | --- | --- |
 | Hosted HTTP | Prepare a preview with an optional format, or clean subtitle text | Cloudflare receives the tool input. Your browser retrieves the file when you open the link. |
 | Default stdio | The same two tools | The tool runs on your computer. Opening the result still starts an online lookup. |
-| [Stdio with a folder](#local-file-tools) | Both tools plus direct downloads and file exports | A local process writes new files only in the chosen folder. |
+| [Stdio with a folder](#local-file-tools) | Both tools plus post downloads, direct files and exports | A local process writes new files only in the chosen folder. |
 
-**Sharing a post is different from downloading a direct file.** A post can require an interactive choice between attachments or sources. The assistant hands that step to your browser. The website also has features such as playback, phone sharing and speech recognition that have no MCP tool.
+Want the actual MP4? Use the local tools. “Save this Reel” can then work without mentioning KittyKit by name. The assistant still decides when to use the tool. A web chat connected to the hosted endpoint can prepare previews and clean captions. The remote server has no access to your disk.
 
 ## Connect
 
@@ -71,30 +71,66 @@ Refresh your client’s tool list. Both connections offer `prepare_kittykit_link
 
 ## Local file tools
 
-Choose a **dedicated work folder**. A client connected this way can read supported files in that folder by name and create new ones. Don’t point it at your home directory, shared folders, a checkout or a folder with private files.
+Use a dedicated folder without personal documents. A connected assistant can read supported files by name inside that folder and save new files there. You need a checkout of this repo, Node.js 22.14 or later, npm and a computer that can run Playwright Chromium. On Linux, install browser dependencies if prompted.
 
-From the root of this repo, run the following on macOS or Linux. The last line registers the tools in Codex. With a different stdio client, use the same Node entry point and arguments.
+### Set up your client
+
+Clone [KittyKit](https://github.com/kittykitapp/kittykit) and enter the folder.
 
 ```sh
-npm ci
-npx playwright install chromium
-npm run build
-mkdir -p "$HOME/KittyKit-files"
-codex mcp add kittykit-files -- node "$PWD/mcp/dist/stdio.js" --folder "$HOME/KittyKit-files"
+git clone https://github.com/kittykitapp/kittykit.git
+cd kittykit
 ```
 
-On Windows, use absolute paths such as `C:/work/kittykit/mcp/dist/stdio.js` and `C:/KittyKit-files` in the client’s argument list. Refresh the tool list. With `--folder` you’ll see four tools. You only need one KittyKit connection.
+Run one command at the root of the checkout. The setup script installs locked dependencies, downloads Chromium and builds both the website and the local tools. Close running jobs before updating. The default output is `KittyKit-files` in your home folder. Append `--folder "/path/to/exports"` to choose another directory. Append `--no-analytics` to disable counts.
+
+| Client | Command | What happens |
+| --- | --- | --- |
+| Codex | `npm run setup:local -- codex` | Registers a user-level stdio connection through the Codex CLI and installs the skill in `~/.agents/skills/kittykit`. |
+| Claude Code | `npm run setup:local -- claude` | Registers the local server with the Claude CLI and installs the skill in `~/.claude/skills/kittykit`. |
+| Cursor or Claude Desktop | `npm run setup:local -- cursor` | Prints an `mcpServers` entry for your client settings. |
+| VS Code | `npm run setup:local -- vscode` | Prints a `servers` entry for `mcp.json`. |
+| Other stdio clients | `npm run setup:local -- stdio` | Prints the command and absolute arguments to use. |
+| Agent Skills without MCP | `npm run setup:local -- skill` | Installs the [skill](../.agents/skills/kittykit/SKILL.md) and a folder-specific CLI helper. |
+
+Merge printed JSON into existing settings. Restart your assistant and check you see `download_file`. Select the local connection when you want a file. The same server also includes `prepare_kittykit_link`, `captions_to_text` and `convert_file`. Some clients have short tool timeouts. Allow up to 300 seconds for large transfers.
+
+Run `npm run update:local` in a clean checkout of the main branch to fast-forward, rebuild the local tools and refresh skills installed from that checkout. Restart the client. If you maintain your own branch, update it first, then rerun setup. Local installations run the version you built. No remote code is loaded on startup.
+
+### Download a post
+
+Ask “Save this public Reel so I can send the clip in our group chat.” Include the link. Try “Get the second image in this post” or “Extract the voiceover from my clip as MP3.” Check [platform coverage](../docs/providers.md) for restrictions. A private post or an unavailable source can still fail.
+
+```json
+{ "url": "https://commons.wikimedia.org/wiki/File:Simple_Lightning_Simulation.webm", "format": "mp4" }
+```
+
+Use `format` of `original` (default), `mp4` or `mp3`. Posts use the web app’s verified output. This can include remuxing or transcoding to MP4. Set `item` to the gallery position, starting at 1. The first item is the default. A requested format or item must exist for the tool to succeed.
+
+### Without an MCP client
+
+After setup, run the CLI with an existing folder. For an agent that supports skills, the installed helper already knows that folder.
+
+```sh
+npm run get -- 'https://commons.wikimedia.org/wiki/File:Simple_Lightning_Simulation.webm' --folder . --format mp4 --no-analytics
+```
+
+For manual stdio configuration use `node /absolute/path/to/kittykit/mcp/dist/stdio.js --folder /absolute/path/to/exports`. Add `--no-analytics` to that argument list for a private counter setting.
+
+### What leaves the computer
+
+The local runner may send a public link or post ID to several sources. Providers and file hosts see network requests and can relay media. It uses no browser profile or account cookies. On a successful save, Firebase receives an increment for the public domain, source, total, entry method, file formats, hour and day plus normal connection information. The counter payload has no filename, URL path or user ID. Local counts use a separate setting from website cookies. Set `KITTYKIT_ANALYTICS=off` or `DO_NOT_TRACK=1` in the server environment, or use the flag above. Conversions, failures and preview link creation never add a count. An unavailable counter does not roll back a saved file.
 
 | Tool | Example input | Behavior |
 | --- | --- | --- |
-| `download_file` | `{"url":"https://example.org/photo.png"}` | Streams a public HTTPS file to a new file. Requires a supported response type. A webpage, login or blocked server can’t supply a file this way. |
+| `download_file` | `{"url":"https://example.org/photo.png"}` | Streams a direct file or runs the packaged app to select, verify and save an attachment from a supported public post. |
 | `convert_file` | `{"file":"photo.png","format":"webp"}` | Opens the named file in a fresh, offline instance of the built web app, then saves a new export. |
 
 Use the returned filename for the next step. The tools return the new name and byte count. Original files stay in place. Names are generated to avoid overwrites. There is no tool to list a directory, remove a file, run a command or upload a local file.
 
 - Pick `png`, `jpeg` or `webp` for images. Video and audio options include `mp4` and `mp3` when the input and codecs allow them. Choose `compress` for a smaller copy. If the original is already smaller, the tool reports that no new copy was made.
 - For a supported PDF, `split` creates a ZIP of pages and `page-png` exports the first page. `text` uses the PDF text layer or available document preview. Open the website to select specific pages or review a long document.
-- Only ordinary files directly inside the folder are eligible. Paths, hidden files and symbolic or hard links are rejected. One job runs at a time with a five-minute deadline. The direct downloader limits transfers to 1 GiB and checks public network addresses again on redirects. These limits apply to the local MCP tools.
+- Only ordinary files directly inside the folder are eligible. Paths, hidden files and symbolic or hard links are rejected. One job runs at a time with a five-minute deadline. The runner limits individual files to 1 GiB and checks public network addresses again on redirects. The source pipeline allows 2 GiB across attempts and up to 128 requests per job. These limits apply to the local MCP tools.
 - Inspect downloads before opening them. File types reported by other sites can be wrong. A hosting provider sees normal network requests for direct downloads. Browser conversions load the local build with external requests blocked.
 
 ## Try the tools
@@ -141,7 +177,7 @@ Run these from the repository root.
 | `npm run build` | PWA plus the Worker bundle and the route manifest |
 | `npx wrangler pages dev dist --port 8788 --compatibility-date 2026-09-01` | Local Pages runtime, including the HTTP endpoint |
 | `npm run smoke -w mcp -- http://127.0.0.1:8788/mcp` | Call both tools from another terminal using synthetic inputs |
-| `npm run smoke:files -w mcp` | After building and installing Chromium, exercise the opt-in tools with a temporary folder, a PNG, a two-page PDF and generated silence. Append `-- --live` to fetch a public RFC as well. |
+| `npm run smoke:files -w mcp` | After building and installing Chromium, exercise the opt-in tools with a temporary folder, a PNG, a two-page PDF, generated silence and synthetic responses for every web platform. Run `node mcp/scripts/smoke-files.mjs --live` from the repo root for a public RFC too. |
 | `npm run test:videos` | Open an MCP-generated handoff in a mobile browser fixture and verify the original URL |
 
 [server.ts](src/server.ts) registers the tools and Zod schemas. [handoff.ts](src/handoff.ts) and [captions.ts](src/captions.ts) contain the transformations. [stdio.ts](src/stdio.ts) and [worker.ts](src/worker.ts) use the same server factory. [pages.mjs](scripts/pages.mjs) packages the HTTP entry after the static build.

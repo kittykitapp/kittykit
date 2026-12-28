@@ -13,6 +13,12 @@ Deploying the website, opening the GitHub repository and submitting a Product Hu
 - [ ] Review Firebase rules, hosting limits and cost controls. Check protections against automated counter inflation. Apply edge rate limits and monitor errors and request volume for `/mcp` before promoting it. Keep request body logging off.
 - [ ] Agree on a private security contact, enable private vulnerability reporting when available, and check branch protection and collaborator access. Review every original MP4 and any unlisted link before making it visible to more people.
 
+## Keep the assistant in step
+
+- [ ] Build the site and local tools together with `npm run build`. Run `npm run test:mcp` and `npm run smoke:files -w mcp`. Every catalog platform needs a working delivery fixture. Extend the fixture and counter allowlist when adding providers or formats.
+- [ ] Review new interactive features for a safe CLI or tool equivalent. Update the skill, guide and tool descriptions when the inputs or outputs change. Verify a fresh checkout with `npm run setup:local -- stdio`.
+- [ ] Test database changes against the emulator with `node scripts/check-rankings.mjs`. Apply new rules before releasing code that depends on them. Verify the public site with `npm run verify:site -- https://kittykit.app`.
+
 ## Build a release candidate
 
 Use a clean checkout and the Node version in [.nvmrc](../.nvmrc). Install dependencies, browsers and run [the relevant checks](../CONTRIBUTING.md). Use fixture media for automated tests. Check a real phone for installation, shared captions with punctuation, a local file and sharing the final result.

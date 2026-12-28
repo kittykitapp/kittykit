@@ -88,7 +88,7 @@ async function session(optOut=false){
           assert.deepEqual(body,{[hour]:increment,[day]:increment})
           assert(!optOut)
         }else{
-          assert.deepEqual(body,{total:increment,'domains/sample_co_uk':increment,'sources/Direct':increment,
+          assert.deepEqual(body,{total:increment,'domains/sample_co_uk':increment,'sources/Direct':increment,'activity/links/manual/png':increment,
             ['traffic/links/'+hour]:increment,['traffic/links/'+day]:increment})
           writes.push(u.pathname)
         }
@@ -201,3 +201,34 @@ const paired=await fetch(endpoint('/leaderboard'),{method:'PATCH',body:JSON.stri
 assert.equal(paired.status,200)
 assert.equal((await top('sources'))['Pair 2 Jeux'],1)
 console.log('Passed Pair 2 Jeux aggregate source rule.')
+
+// The new report is visible only to project admins. The app can increment
+// fixed categories, never store names, identifiers or raw links.
+const activity=path=>'activity/'+path
+for(const bad of ['links/paste/png','downloads/local_mcp/mp4','shares/unlisted/jpg','downloads/shortcut/private','views/mcp/mp4']){
+  assert.equal((await put(activity(bad),increment)).status,401,bad)
+}
+const report=async()=> (await fetch(endpoint('/leaderboard/activity'),{headers:{Authorization:'Bearer owner'}})).json()
+assert.deepEqual(await report(),{links:{manual:{png:1}}})
+const before=await total()
+for(const channel of ['local_mcp','cli']){
+  const result=await fetch(endpoint('/leaderboard'),{method:'PATCH',body:JSON.stringify({
+    total:increment,'domains/example_com':increment,'sources/Direct':increment,
+    [activity('links/'+channel+'/mp4')]:increment,[activity('downloads/'+channel+'/mp3')]:increment,
+  })})
+  assert.equal(result.status,200)
+}
+for(const action of ['downloads','shares']){
+  const key=activity(action+'/shortcut/jpg')
+  assert((await put(key,increment)).ok)
+  assert.equal((await put(key,3)).status,401)
+  assert.equal((await fetch(endpoint('/leaderboard/'+key))).status,401)
+}
+assert.equal(await total(),before+2)
+assert.equal((await fetch(endpoint('/leaderboard/activity'))).status,401)
+assert.deepEqual(await report(),{
+  links:{manual:{png:1},local_mcp:{mp4:1},cli:{mp4:1}},
+  downloads:{shortcut:{jpg:1},local_mcp:{mp3:1},cli:{mp3:1}},
+  shares:{shortcut:{jpg:1}},
+})
+console.log('Passed private link, download and share attribution rules.')

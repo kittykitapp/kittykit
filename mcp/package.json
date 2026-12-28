@@ -8,12 +8,12 @@
     "node": ">=22.14.0"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/catalog.mjs",
     "start": "node dist/stdio.js",
     "test": "npm run build && node --test test/*.test.mjs",
     "pages": "npm run build && node scripts/pages.mjs",
     "smoke": "node scripts/smoke.mjs",
-    "smoke:files": "node scripts/smoke-files.mjs"
+    "smoke:files": "node scripts/smoke-files.mjs && node scripts/smoke-platforms.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.6.0",

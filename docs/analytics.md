@@ -2,13 +2,29 @@
 
 ## What the numbers mean
 
-The public **Analytics** page shows measured opens across browsers. **Domains** counts a link once when its file opens, including direct file links. Trying a backup, converting, playing and saving add no extra opens. The browser reduces a hostname such as `cdn.photos.example.co.uk` to `example.co.uk` with the public suffix list. IP addresses and hostnames without an ICANN suffix are excluded. The dashboard combines known short links and their full domains under one name. A link to `youtu.be` and one to `youtube.com` add two opens to YouTube. The database keeps the original domain totals.
+The public **Analytics** page combines measured browser opens and completed link saves from the local MCP and CLI. **Domains** counts a link once when its file opens, including direct file links. Trying a backup, converting, playing and saving add no extra opens. The browser reduces a hostname such as `cdn.photos.example.co.uk` to `example.co.uk` with the public suffix list. IP addresses and hostnames without an ICANN suffix are excluded. The dashboard combines known short links and their full domains under one name. A link to `youtu.be` and one to `youtube.com` add two opens to YouTube. The database keeps the original domain totals.
+
+**Assistant saves** count only after a verified file has been copied to the chosen folder. A local job contributes one atomic update through the [same counter helper](../src/analytics/link-write.ts) as the browser. A failed provider, a canceled job, a local conversion and creating a handoff contribute zero. A handoff opened in a browser follows normal browser rules. Local counts are enabled by default and respect `--no-analytics`, `KITTYKIT_ANALYTICS=off` and `DO_NOT_TRACK=1`. Firebase receives the public domain, winning source, entry method, formats and time buckets. Local jobs do not load GA4 or add page views. The public totals do not distinguish CLI from local MCP. A network failure can leave a successful save uncounted.
 
 **Sources** credits the source that delivered each successfully opened file. Direct covers links that KittyKit opens without a source lookup. Share is the percentage of attributed opens. A source that only attempted a lookup earns no credit. Earlier opens still count towards the global domain total. We have no source or time breakdown for them.
 
 **Global Traffic** starts on the daily view. Page Views counts the first page and changes between screens, including repeat visits. Links Opened counts successful link opens. Neither measures unique people or completed downloads. Hourly shows the last 24 hours, Daily the last 14 days and Weekly the last 12 weeks. Time boundaries are in UTC with weeks starting on Monday. The newest period is still in progress. Dates before collection began have no bar.
 
 A local file opened from the picker or share sheet adds one to its input format. Format counts are available by database query and stay off the dashboard. [Format detection](../src/files/input-format.ts) uses a fixed list, groups JPEG with JPG and puts unknown types under Other. The counters never receive full URLs, filenames, file contents or arbitrary suffixes. Stamp progress stays on this device.
+
+### Private activity report
+
+In Firebase Console, open Realtime Database → Data → `leaderboard/activity`. Select **Export JSON** there. Keep that export outside the repository. After a build, run `npm run report:activity -- /path/to/activity.json`. The report stays on your computer. The public app can increment these counts but cannot read them.
+
+| Action | What it counts |
+| --- | --- |
+| `links` | A verified web open or a completed local download, by the file format available before an optional export. This is the attributed part of Links Eaten. |
+| `downloads` | Browser download starts by output format, including repeated taps, or confirmed saves for `local_mcp` and `cli`. A single MP4 fetched and saved as MP3 locally adds one MP4 open and one MP3 save in the same write. |
+| `shares` | The browser resolved a native file share. Cancellations, copy-only fallbacks and sharing KittyKit itself are excluded. This does not confirm receipt. |
+
+Each action is grouped by entry method and then format. Web input includes `manual`, `paste`, `drop`, `prefix` and `query`. `shortcut` covers iOS Shortcut launches. `shared_url`, `shared_text`, `shared_title` and `shared_file` are incoming shares. `picker`, `file_drop` and `file_clipboard` identify local inputs. `mcp` means a generated link opened in a browser, whether prepared remotely or locally. `local_mcp` and `cli` mean the file reached disk. Standalone conversions are separate from link downloads. GA4 tracks sharing the app itself through `share_tap` and `share_result`.
+
+Legacy totals have no channel. Older clients, opt-outs and network errors affect coverage. Counts are anonymous increments that can be inflated by a client. They cannot identify a person, the originating app behind every share sheet, or the recipient. Use GA4 for the browser’s traffic source, installed mode and referral category.
 
 ### Shared counters
 

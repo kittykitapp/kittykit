@@ -59,7 +59,7 @@ Replace the example with your own public file or post. Kitty opens the preview a
 
 A post can be public and still have no downloadable file. Site rules, browser permissions, codecs and available storage all matter. Keep private links and sign-in details out of KittyKit.
 
-**Links eaten** counts successful link opens. Local files, failed lookups and repeat downloads don’t add to that total. The official site enables analytics by default and respects supported browser privacy signals. You can switch analytics off in the menu.
+**Links eaten** counts successful browser opens and local assistant saves when counting is enabled. Failed lookups, conversions and saving another copy from the same preview add nothing. The official site enables analytics by default and respects supported browser privacy signals. You can switch analytics off in the menu.
 
 [Privacy](https://kittykit.app/privacy) · [Terms](https://kittykit.app/terms) · [How the counters work](docs/analytics.md) · [How Kitty chooses a source](docs/providers.md)
 
@@ -78,7 +78,11 @@ codex mcp add kittykit --url https://kittykit.app/mcp
 
 The hosted tool receives the URL or subtitle text you send. The same two tools run locally over stdio. The assistant gets a link or text. Your browser handles the media when you open the link.
 
-**Want an agent to save a file itself?** Enable [local file tools](mcp/README.md#local-file-tools) to download direct public files and convert files inside a folder you choose. These permissions stay on your computer.
+**“Save this Reel as an MP4.”** Paste the public link into your chat. With [local file tools](mcp/README.md#local-file-tools) installed, the assistant can bring back the actual file. The same source engine that powers the site checks for a usable copy on your computer. For a gallery, try “Save the second photo.” For your voiceover, ask for MP3.
+
+From this checkout, run `npm run setup:local -- codex`. Substitute `claude`, `cursor`, `vscode`, `stdio` or `skill` for your client. The [agent skill](.agents/skills/kittykit/SKILL.md) and CLI also work without an MCP connection. Save only content you have permission to download. Public posts may go to multiple providers. Add `--no-analytics` at setup to disable aggregate counts.
+
+After a release, run `npm run update:local` from a clean main checkout and restart your assistant to pick up the latest source changes.
 
 [Local setup, examples and privacy](mcp/README.md) · [How the web app and Worker fit together](docs/architecture.md)
 

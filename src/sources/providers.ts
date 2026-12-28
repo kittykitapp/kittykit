@@ -4,6 +4,7 @@ import {providerFor,track,failureReason,resolvedBy,elapsed} from '../analytics/a
 import {setupDashboard} from '../analytics/dashboard'
 import {setupDirectory} from './source-list'
 import {countLink} from '../analytics/counter'
+import {inputFormat} from '../files/input-format'
 import {recordDomain} from '../analytics/leaderboard'
 import {lookupFor,fromLookup,discover} from './discovery'
 import {driveFile,dropboxFile,readDrive,checkedFile} from './drive'
@@ -282,9 +283,9 @@ export async function showCheckedLink(url:URL,media:HTMLElement,signal:AbortSign
       showWinner(file,label,result.post,tried)
       if(videoEdition){
         if(!result.post)resolvedBy(directResolver,'direct')
-        track('link_ready',{audio_mode:kindOf(file)!=='video'?undefined:hasAudioTrack(file)?'embedded':canExportMP3(file)?'separate':'silent'})
+        track('link_ready',{file_kind:kindOf(file),input_format:inputFormat(file),audio_mode:kindOf(file)!=='video'?undefined:hasAudioTrack(file)?'embedded':canExportMP3(file)?'separate':'silent'})
         countLink(providerFor(url))
-        void recordDomain(url,result.post?label:'Direct')
+        void recordDomain(url,result.post?label:'Direct',file)
       }
       return file
     }

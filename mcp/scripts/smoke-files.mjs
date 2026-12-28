@@ -15,8 +15,8 @@ try {
   await client.connect(new StdioClientTransport({
     // Stdio only inherits a few safe variables. Pass the fixture marker
     // deliberately, never forward the runner's credentials or full environment.
-    env:process.env.GITHUB_ACTIONS==='true' ? {KITTYKIT_TEST_FIXTURES:'1'} : {},
-    command:process.execPath, args:[fileURLToPath(new URL('../dist/stdio.js',import.meta.url)), '--folder',folder],
+    env:process.env.GITHUB_ACTIONS==='true' ? {KITTYKIT_TEST_FIXTURES:'1',GITHUB_ACTIONS:'true'} : {},
+    command:process.execPath, args:[fileURLToPath(new URL('../dist/stdio.js',import.meta.url)), '--folder',folder,'--no-analytics'],
   }))
   const tools = (await client.listTools()).tools
   assert.deepEqual(tools.map(t=>t.name).sort(),['captions_to_text','convert_file','download_file','prepare_kittykit_link'])

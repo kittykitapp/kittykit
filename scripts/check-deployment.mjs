@@ -41,7 +41,7 @@ for (const name of ['index','about','help','setup','privacy','terms','analytics'
 }
 const guide = await get('/mcp', { Accept:'text/html' })
 assert.match(await guide.text(), /KittyKit MCP/)
-for (const asset of ['mcp-setup.css', 'mcp-setup.js', 'mcp-icons/openai.svg', 'art/peek.webp']) {
+for (const asset of ['SKILL.md', 'mcp-setup.css', 'mcp-setup.js', 'mcp-icons/openai.svg', 'art/peek.webp']) {
   const response = await get('/' + asset)
   assert.ok((await read(asset)).equals(Buffer.from(await response.arrayBuffer())), 'Missing or stale ' + asset)
 }

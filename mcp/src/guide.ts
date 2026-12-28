@@ -9,7 +9,7 @@ export const guide = `<!doctype html>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#c5cef6">
   <title>KittyKit MCP · Connect your assistant</title>
-  <meta name="description" content="Open a public post in KittyKit from your chat, choose a download format or turn timed subtitles into plain text.">
+  <meta name="description" content="Open previews from chat or let your desktop assistant save a clip, photo or audio file in a folder you choose.">
   <link rel="icon" href="/art/favicon-48.png">
   <link rel="stylesheet" href="/mcp-setup.css">
   <script src="/mcp-setup.js" defer></script>
@@ -40,17 +40,23 @@ export const guide = `<!doctype html>
         <button data-client="Other MCP clients" aria-pressed="false">Other MCP clients</button>
       </div>
     </div>
+    <div id="modes" role="group" aria-label="Choose where KittyKit runs" hidden>
+      <button id="onDevice" aria-pressed="false">Save files locally</button>
+      <button id="inChat" aria-pressed="true">Get a link</button>
+    </div>
     <div id="steps" aria-live="polite">
       <ol><li>Add a Streamable HTTP server in your assistant.</li><li>Name it KittyKit, paste the URL above and connect without authentication.</li></ol>
     </div>
     <button id="command" hidden><code></code>${copy}</button>
+    <p class="note" id="localInfo" hidden>Public links can go to matching sources. Files go to <strong>~/KittyKit-files</strong>. <a href="https://github.com/kittykitapp/kittykit/tree/main/mcp">Local setup</a></p>
+    <p class="note" id="chatInfo">Chat opens a preview. For a file saved straight to disk, choose a desktop assistant above.</p>
   </section>
   <section class="prompts" aria-labelledby="examples">
     <h2 id="examples">Try it in <span>ChatGPT</span></h2>
     ${example('Open my Reel in KittyKit so I can send the video in our group chat.')}
     ${example('Open this clip as an MP3 in KittyKit. I want to reuse my voiceover.')}
     ${example('Turn these subtitles into a transcript I can use in a blog post.')}
-    <p class="note">Copy a prompt, then add your public link or SRT or VTT captions in chat. <a href="/privacy">Privacy</a></p>
+    <p class="note"><span id="hint">Add your public link or captions to the prompt.</span> <a href="/SKILL.md">Agent skill</a> · <a href="/privacy">Privacy</a></p>
   </section>
   <div id="feedback" role="status"></div>
 </main>

@@ -28,7 +28,7 @@ const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':
 const browser=await chromium.launch()
 async function fixture(browser,locale,privacy=false){
   const page=await browser.newPage({locale,viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'})
-  const calls=[],errors=[],counts={domains:{},sources:{},files:{},traffic:{}}
+  const calls=[],errors=[],counts={activity:[],domains:{},sources:{},files:{},traffic:{}}
   const writes=[]
   page.setDefaultTimeout(9000)
   page.on('pageerror',e=>errors.push(e.message))
@@ -39,7 +39,10 @@ async function fixture(browser,locale,privacy=false){
     // Exercise the manual dialog here. check-shortcuts covers native install.
     Object.defineProperty(navigator,'install',{value:undefined})
     Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false})
-    Object.defineProperty(navigator,'share',{value:async data=>{window.shared=data}})
+    Object.defineProperty(navigator,'share',{value:async data=>{
+      if(window.cancelNext){window.cancelNext=false;throw new DOMException('Canceled','AbortError')}
+      window.shared=data
+    }})
   },privacy)
   await page.route('**/*',async route=>{
     const r=route.request(),u=new URL(r.url()),path=u.pathname
@@ -84,12 +87,21 @@ async function fixture(browser,locale,privacy=false){
         const source=Object.keys(body).find(k=>k.startsWith('sources/')).slice(8)
         const buckets=Object.keys(body).filter(k=>k.startsWith('traffic/links/'))
         assert.deepEqual(buckets.map(k=>k.split('/')[2]).sort(),['days','hours'])
-        assert.deepEqual(body,{total:plusOne,['domains/'+key]:plusOne,['sources/'+source]:plusOne,
+        const activity=Object.keys(body).find(k=>k.startsWith('activity/links/'))
+        counts.activity.push(activity)
+        assert.match(activity,/^activity\/links\/[a-z_]+\/[a-z0-9]+$/)
+        assert.deepEqual(body,{[activity]:plusOne,total:plusOne,['domains/'+key]:plusOne,['sources/'+source]:plusOne,
           [buckets[0]]:plusOne,[buckets[1]]:plusOne})
         counts.sources[source]=(counts.sources[source]||0)+1
         for(const k of buckets)counts.traffic[k.slice(8)]=(counts.traffic[k.slice(8)]||0)+1
         counts.domains[key]=(counts.domains[key]||0)+1
         writes.push(['domains',key])
+        return route.fulfill({headers:methods,status:204})
+      }
+      if(r.method()==='PUT' && path.startsWith('/leaderboard/activity/')){
+        counts.activity.push(path.slice('/leaderboard/'.length,-5))
+        assert.match(path,/^\/leaderboard\/activity\/(downloads|shares)\/[a-z_]+\/[a-z0-9]+\.json$/)
+        assert.deepEqual(r.postDataJSON(),{'.sv':{increment:1}})
         return route.fulfill({headers:methods,status:204})
       }
       const [,board,key]=path.match(/^\/leaderboard\/(domains|sources|files)(?:\/([a-z0-9_-]+))?\.json$/)
@@ -248,7 +260,7 @@ try{
   await checkCobalt(browser,mp4)
   await checkFallbacks(browser,mp4)
   assert.deepEqual(privatePreview.writes,[])
-  const {page:p,calls,errors,writes}=await fixture(browser,'fr-FR')
+  const {page:p,calls,errors,writes,counts}=await fixture(browser,'fr-FR')
   await p.goto(origin+'/?utm_source=producthunt&unknown=privateQuery')
   await p.waitForSelector('#menuButton')
   assert.equal(await p.locator('#paste,#entry .handoff,#siteList').count(),0)
@@ -388,6 +400,7 @@ try{
   assert(match('save_tap').every(e=>e.resolver==='WebDownloader'))
   assert.deepEqual(match('transfer_result').map(e=>e.action_result),['failed','success'])
   assert.deepEqual(match('save_tap').map(e=>e.output_format),['mp4','mp3'])
+  assert.deepEqual(counts.activity,['activity/links/paste/mp4','activity/downloads/paste/mp4','activity/downloads/paste/mp3'])
   assert.deepEqual(match('page_view').map(e=>e.screen_name),['home','privacy','home','download','home','analytics','home','download','home','download','home','privacy'])
   for(const [name,fields] of data){
     assert.equal(fields.traffic_source,'producthunt')
@@ -508,7 +521,7 @@ async function checkPostShares(engine,b){
 
 async function checkMcpCounter(b){
   // A generated handoff has no effect until the browser resolves the media.
-  const {page,writes,errors}=await fixture(b,'en-US')
+  const {page,writes,errors,counts}=await fixture(b,'en-US')
   const url='https://youtu.be/Abc12345678'
   const shortcut='/send#share64='+Buffer.from(url).toString('base64')
   for(const [path,method] of [[shortcut,'shortcut'],[prepareLink(url).link,'mcp'],[prepareLink(url,'mp4').link,'mcp']]){
@@ -522,7 +535,22 @@ async function checkMcpCounter(b){
       ()=>window.events.find(([name])=>name==='link_ready')[1])
     assert.equal(fields.entry_method,method)
     assert.equal(fields.traffic_source,method)
+    assert.equal(fields.input_format,'mp4')
+    assert.equal(counts.activity.at(-1),'activity/links/'+method+'/mp4')
     assert.equal(fields.provider,'youtube')
+    // A dismissed share sheet contributes nothing. A successful handoff
+    // gets its own category and never increases the links counter.
+    await page.evaluate(()=>{
+      window.cancelNext=true
+      Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true})
+    })
+    await page.click('#shareFile')
+    assert.equal(counts.activity.at(-1),'activity/links/'+method+'/mp4')
+    const handedOff=page.waitForResponse(r=>r.url().includes('/activity/shares/'+method+'/mp4.json') && r.request().method()==='PUT')
+    await page.click('#shareFile')
+    await handedOff
+    assert.equal(counts.activity.at(-1),'activity/shares/'+method+'/mp4')
+    assert.equal(counts.activity.length,expected*2)
     assert.deepEqual(writes.at(-1),['domains','youtu_be'])
     assert.equal(writes.length,expected)
   }

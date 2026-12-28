@@ -73,6 +73,11 @@ Sitemap: ${origin}/sitemap.xml\n`)
 
 Local file conversions run on the device. Public links can go to third-party services. Available formats depend on the source, the file and the browser.
 
+## Assistants
+
+- [KittyKit MCP and setup](https://kittykit.app/mcp) supports remote previews and subtitle cleanup.
+- [KittyKit agent skill](https://kittykit.app/SKILL.md) describes local downloads from supported public posts. The installed folder tools can save and convert files on the user's device.
+
 ## Public pages
 
 ${docs.join('\n')}\n`)

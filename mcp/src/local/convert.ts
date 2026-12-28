@@ -1,20 +1,20 @@
 import { fileURLToPath } from 'node:url'
 import { extname, resolve, sep } from 'node:path'
 import { realpath } from 'node:fs/promises'
-import { chromium } from 'playwright'
+import { chromium, type Page } from 'playwright'
 
 const root = fileURLToPath(new URL('../../../dist/', import.meta.url))
-const origin = 'http://localhost'
+export const origin = 'http://localhost'
 export const exportsList = ['jpeg','webp','png','mp3','mp4','compress','text','split','page-png'] as const
 export type ExportFormat = typeof exportsList[number]
 
 // Run the built app in a fresh browser. All requests are intercepted and the
 // only permitted reads are static app assets. No local HTTP server is started.
-export async function convert(input: string, format: ExportFormat, output: string, signal: AbortSignal) {
+export async function withApp<T>(signal: AbortSignal, action:(page:Page)=>Promise<T>) {
   const base = await realpath(root)
   // Hosted Actions runners use Playwright's standard launch for the
   // repository's generated fixtures. Regular Linux conversions need a sandbox.
-  const fixtures=process.env.KITTYKIT_TEST_FIXTURES==='1'
+  const fixtures=process.env.GITHUB_ACTIONS==='true' && process.env.KITTYKIT_TEST_FIXTURES==='1'
   const browser = await chromium.launch({ chromiumSandbox: process.platform === 'linux' && !fixtures })
     .catch(error=>{
       if(fixtures)console.error('Fixture browser failed to launch',error)
@@ -33,6 +33,16 @@ export async function convert(input: string, format: ExportFormat, output: strin
       if (!file.startsWith(base + sep)) return route.abort()
       await route.fulfill({ path: file })
     })
+    await page.context().routeWebSocket('**/*', socket=>socket.close())
+    return await action(page)
+  } finally {
+    signal.removeEventListener('abort', stop)
+    await browser.close()
+  }
+}
+
+export async function convert(input: string, format: ExportFormat, output: string, signal: AbortSignal) {
+  return withApp(signal, async page=>{
     await page.goto(origin)
     await page.locator('#picker').setInputFiles(input)
     await page.waitForSelector('#download[href]')
@@ -52,8 +62,5 @@ export async function convert(input: string, format: ExportFormat, output: strin
     if ((ext==='zip') !== (format==='split')) throw Error()
     await file.saveAs(output)
     return ext
-  } finally {
-    signal.removeEventListener('abort', stop)
-    await browser.close()
-  }
+  })
 }

@@ -9,6 +9,10 @@ flowchart TD
   S[Share sheet or pasted link] --> B[Browser]
   L[Local file] --> P[Preview and file tools]
   A[Assistant] --> M[Local stdio or hosted MCP]
+  A -->|Local download tool or CLI| T[Packaged local app]
+  T -->|Public post or ID| R
+  T -->|Verified file| F[Chosen folder]
+  F -->|Optional aggregate count| C[Firebase]
   M -->|Subtitle text| A
   M -->|User opens preview link| B
   B -->|Direct URL| H[Publisher or file host]
@@ -55,3 +59,10 @@ The app works with a plain static host if you omit the two Worker files. Configu
 Opening a local file doesn’t send its contents to a lookup service. Browser codecs, workers and temporary device storage do the processing. First use of speech recognition can download a model. Quotas, memory, available codecs and media size vary between devices.
 
 A URL lookup is online. A provider may relay the entire file, and a provider and a file host can be the same service. The KittyKit Worker never participates in the transfer. The opt-in stdio process can also download a public direct file or open the local app in a disposable browser for conversion. Neither operation calls the hosted MCP endpoint. An assistant that calls the hosted endpoint sends its request to Cloudflare. A user who clicks the result then starts a separate browser request. The [source directory](sources.md) and [MCP guide](../mcp/README.md) spell out those boundaries.
+
+
+## Local assistant downloads
+
+The [local runner](../mcp/src/local/media.ts) uses a build of the same app that ships to the site. The [catalog build](../mcp/scripts/catalog.mjs) imports the shared post parser and route registry. The [transport](../mcp/src/local/transport.ts) streams public HTTPS responses to a fresh Chromium context with browser networking blocked. The normal app evaluates offers, retries providers, verifies tracks and performs requested conversions. Direct original downloads can stream straight to disk. The CLI and stdio share a single file action. No public listener is opened.
+
+Adding a web platform requires a matching [integration fixture](../mcp/scripts/smoke-platforms.mjs). CI compares the registry to the fixtures and checks actual saved bytes and increments. A new UI feature or format still needs a tool schema and a test before assistants can request it by name.

@@ -1,6 +1,7 @@
+import {leaderboardURL as base, increment as plusOne, writeLink} from './link-write'
 import {kittyKitHost} from './hosts'
 import {singleFile,videoEdition} from '../build'
-import {analyticsEnabled,track} from './analytics'
+import {analyticsEnabled,entryChannel,track} from './analytics'
 import {inputFormat} from '../files/input-format'
 import routes from '../sources/active-routes'
 import {bucketKeys,type Metric,type WindowRange} from './periods'
@@ -11,36 +12,24 @@ const sources=new Set([...routes.flatMap(route=>route.sources),'FFX','Direct'])
 
 export type Row={label:string,value:number}
 export type DomainStats={rows:Row[],total:number}
-const base='https://kittykit-225c0-default-rtdb.firebaseio.com/leaderboard'
 const totalUrl=base+'/total.json'
 export const boardEnabled=videoEdition && !singleFile && kittyKitHost
 const options={credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error'} as const
-const plusOne={'.sv':{increment:1}}
 
 // Server increments in one PATCH. Retry only an explicit permission denial,
 // never a dropped response (the first write may already have committed).
-async function write(section:'domains'|'views'|'files',key:string,source?:string){
+async function write(section:'domains'|'views'|'files',key:string,source?:string,channel='unknown',format='other'){
   const bucket=bucketKeys(Date.now())
-  const basic={total:plusOne,['domains/'+key]:plusOne}
   const path=section==='domains'?base:section==='views'?base+'/traffic/views':base+'/files/'+key
-  const values=section==='files'?plusOne:section==='views'?
-    {[bucket.hour]:plusOne,[bucket.day]:plusOne}:
-    {...basic,...(source && sources.has(source)?{['sources/'+source]:plusOne}:{}),
-      ['traffic/links/'+bucket.hour]:plusOne,['traffic/links/'+bucket.day]:plusOne}
   const send=(body:object)=>fetch(path+'.json?print=silent',{
     ...options,method:section==='files'?'PUT':'PATCH',keepalive:true,signal:AbortSignal.timeout(7000),
     body:JSON.stringify(body),
   })
   try{
-    let response=await send(values)
-    // During a rollout the database can still have the previous source list.
-    // Keep totals and traffic together without attributing a win to another host.
-    if(section==='domains' && source && [401,403].includes(response.status) && ['Pair 2 Jeux','Cobalt'].includes(source)){
-      response=await send(Object.fromEntries(Object.entries(values).filter(([key])=>!key.startsWith('sources/'))))
-    }
-    // A device clock outside the server's current buckets should still count.
-    if(section==='domains' && [401,403].includes(response.status))response=await send(basic)
-    if(!response.ok)throw Error('Counter unavailable')
+    const ok=section==='domains'
+      ? await writeLink(key,source && sources.has(source)?source:undefined,{channel,format},send)
+      : (await send(section==='files'?plusOne:{[bucket.hour]:plusOne,[bucket.day]:plusOne})).ok
+    if(!ok)throw Error('Counter unavailable')
     if(section==='domains' && !stream && !document.hidden)void readTotal()
   }catch{track('counter_error',{section,reason:'network'})}
 }
@@ -48,13 +37,14 @@ async function write(section:'domains'|'views'|'files',key:string,source?:string
 export function recordView(){
   if(boardEnabled && analyticsEnabled())void write('views','')
 }
-export async function recordDomain(url:URL,source:string){
+export async function recordDomain(url:URL,source:string,file:File){
   if(!boardEnabled || !analyticsEnabled())return
+  const channel=entryChannel()
   // The suffix list isn't needed to show the home page or live total.
   const rules=await import('../sources/public-domain').catch(()=>null)
   if(!rules || !analyticsEnabled())return
   const domain=rules.publicDomain(url.hostname.replace(/\.$/,''))
-  if(domain)void write('domains',domain.replaceAll('.','_'),source)
+  if(domain)void write('domains',domain.replaceAll('.','_'),source,channel,inputFormat(file))
 }
 export function recordLocal(file:File){
   if(!analyticsEnabled())return

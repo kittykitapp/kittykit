@@ -2,7 +2,8 @@ import {kittyKitHost} from './hosts'
 import {analyticsChoice} from './analytics-choice'
 import {intervals} from './periods'
 import {kindOf} from '../files/files'
-import {formats} from '../files/input-format'
+import {formats,inputFormat} from '../files/input-format'
+import {activityKey,entries,increment,leaderboardURL} from './link-write'
 import {videoEdition,singleFile} from '../build'
 import {socialPost} from '../sources/social'
 import {driveFile,dropboxFile} from '../sources/drive'
@@ -58,7 +59,7 @@ const events = new Set([
   'source_handoff',
 ])
 const allowed = {
-  entry_method:['manual','paste','clipboard','drop','sample','picker','shared_file','shared_url','shared_text','shared_title','shortcut','query','prefix','mcp'],
+  entry_method:entries,
   provider:[...Object.keys(platforms),'device'],
   resolver:resolvers,
   route_type:['primary','backup','direct'],
@@ -120,6 +121,10 @@ export function providerFor(url:URL):Platform{
 export function earned(ids:Stamp[]){
   for(const stamp_id of ids)track('stamp_earned',{stamp_id})
 }
+export function entryChannel(){
+  const method=context.entry_method || 'unknown'
+  return context.provider==='device' && (method==='drop' || method==='clipboard')?'file_'+method:method
+}
 export function begin(entry_method:string,link?:string) {
   if(!frame)return
   let provider='device'
@@ -142,6 +147,7 @@ export function mediaContext(file:File,local=false) {
   if(!frame)return
   const mb=file.size/(1024*1024)
   context.file_kind=kindOf(file)
+  context.input_format=inputFormat(file)
   context.engine=local?'on_device':'browser'
   context.file_size_band=mb<1?'under_1mb':mb<10?'1_10mb':mb<50?'10_50mb':mb<100?'50_100mb':mb<=256?'100_256mb':'over_256mb'
 }
@@ -178,6 +184,17 @@ export function track(name:string,fields:Fields={}) {
   if(name==='player_progress' && [25,50,75].includes(fields.progress_pct!))params.progress_pct=fields.progress_pct!
   if(!videoEdition && name.startsWith('counter_') && Number.isSafeInteger(fields.link_total) && fields.link_total!>=0)params.link_total=fields.link_total!
   if(started && ['link_ready','open_error','open_cancel','cover_preview','frame_preview'].includes(name))params.speed_band=elapsed(started)
+  // Count actions independently of opens. Never retry an ambiguous write.
+  if(videoEdition && !singleFile && kittyKitHost &&
+    (name==='save_tap' || (name==='file_share_result' && params.action_result==='native'))){
+    const format=fields.output_format && !['original','compress'].includes(fields.output_format)
+      ?fields.output_format:context.input_format || 'other'
+    const key=activityKey(name==='save_tap'?'downloads':'shares',entryChannel(),format)
+    void fetch(leaderboardURL+'/'+key+'.json?print=silent',{
+      method:'PUT',body:JSON.stringify(increment),credentials:'omit',cache:'no-store',
+      referrerPolicy:'no-referrer',redirect:'error',keepalive:true,signal:AbortSignal.timeout(7000),
+    }).then(response=>{if(!response.ok)throw Error()}).catch(()=>track('counter_error',{section:'analytics',reason:'network'}))
+  }
   const packet={event:name,params}
   if(!ready){if(queue.length<64)queue.push(packet);return}
   frame?.contentWindow?.postMessage(packet,location.origin)

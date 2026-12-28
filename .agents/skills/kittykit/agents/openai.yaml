@@ -1,0 +1,6 @@
+interface:
+  display_name: "KittyKit"
+  short_description: "Save public clips, photos and audio to your device"
+  default_prompt: "Use $kittykit to save this public Reel as an MP4."
+policy:
+  allow_implicit_invocation: true

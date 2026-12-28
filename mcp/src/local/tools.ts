@@ -5,11 +5,12 @@ import { tmpdir } from 'node:os'
 import { basename, isAbsolute, join, parse } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { publicHost } from '../handoff.js'
-import { download } from './download.js'
+import { destination, getMedia, platforms, type Delivery } from './media.js'
+import { analyticsAllowed, countSaved } from './count.js'
+import { fileLimit, type Transport } from './transport.js'
 import { convert, exportsList } from './convert.js'
 
-const outputSchema = z.object({ file: z.string(), bytes: z.number().int().positive() })
+const outputSchema = z.object({ file: z.string(), bytes: z.number().int().positive(), source:z.string().optional(), counted:z.boolean().optional() })
 const annotations = { readOnlyHint:false, destructiveHint:false, idempotentHint:false }
 const fail = (text:string) => ({ isError:true, content:[{ type:'text' as const, text }] })
 
@@ -29,8 +30,14 @@ export async function localInput(base:string, name:string) {
   return file
 }
 
-type Job = (out:string, signal:AbortSignal) => Promise<string>
-export function addFileTools(server:McpServer, base:string) {
+type Job = (out:string, signal:AbortSignal) => Promise<Delivery|string>
+type Options = {channel?:'local_mcp'|'cli', analytics?:boolean, transport?:Transport, count?:typeof countSaved}
+export const downloadSchema=z.strictObject({
+  url:z.string().min(1).max(4096).describe('Direct public HTTPS file or a supported public post'),
+  format:z.enum(['original','mp4','mp3']).optional().describe('Default original. Request MP4 video or MP3 audio when available.'),
+  item:z.number().int().min(1).max(100).optional().describe('Gallery item, numbered from 1. Defaults to the first.'),
+})
+export function fileActions(base:string, options:Options={}) {
   let busy = false
   async function run(job:Job, signal:AbortSignal, error:string) {
     if (busy) return fail('A file is already being prepared. Try again once it finishes.')
@@ -40,14 +47,24 @@ export function addFileTools(server:McpServer, base:string) {
       const deadline = AbortSignal.any([signal, AbortSignal.timeout(300000)])
       scratch = await mkdtemp(join(tmpdir(), 'kittykit-'))
       const temp = join(scratch, 'output')
-      const suffix = await job(temp, deadline)
+      const delivery = await job(temp, deadline)
+      const suffix = typeof delivery==='string'?delivery:delivery.suffix
       const bytes = (await stat(temp)).size
       deadline.throwIfAborted()
-      if (!bytes || await realpath(base) !== base) throw Error()
+      if (!bytes || bytes>fileLimit || await realpath(base) !== base) throw Error()
       const file = 'kittykit-' + randomUUID() + '.' + suffix
       await chmod(temp, 0o600)
       await copyFile(temp, join(base,file), constants.COPYFILE_EXCL)
-      return { structuredContent:{file,bytes}, content:[{ type:'text' as const, text:`Saved ${file} (${bytes} bytes) in the selected folder.` }] }
+      // A save is complete only after the exclusive copy. A rejected counter
+      // update must never make the assistant retry a successful download.
+      const stats: {source?:string,counted?:boolean}={}
+      if(typeof delivery!=='string'){
+        stats.source=delivery.source
+        if(options.analytics!==false && (options.count || analyticsAllowed())){
+          try{stats.counted=options.count?await options.count(delivery):await countSaved(delivery,fetch,options.channel)}catch{stats.counted=false}
+        }
+      }
+      return { structuredContent:{file,bytes,...stats}, content:[{ type:'text' as const, text:`Saved ${file} (${bytes} bytes) in the selected folder.` }] }
     } catch {
       return fail(signal.aborted ? 'Canceled.' : error)
     } finally {
@@ -56,16 +73,25 @@ export function addFileTools(server:McpServer, base:string) {
     }
   }
 
+  return {
+    save(input:z.infer<typeof downloadSchema>,signal:AbortSignal){
+      if(!destination(input.url))return Promise.resolve(fail('Use a public HTTPS link without credentials or access tokens.'))
+      return run((out,deadline)=>getMedia(input,out,deadline,options.transport),signal,
+        'No file was saved. Check that the post is public, the item and format exist, and the file is under 1 GiB. Sources can be unavailable. For direct files use the original link.')
+    },
+    run,
+  }
+}
+
+export function addFileTools(server:McpServer,base:string,options:Options={}){
+  const {save,run}=fileActions(base,options)
+  const counting=options.analytics!==false && analyticsAllowed()
   server.registerTool('download_file', {
-    title:'Save a public file in the selected local folder',
-    description:'Use only on an explicit request for a direct public HTTPS file the user can save. No private links, logins, HTML pages or social posts. Use prepare_kittykit_link for posts. Creates a new file, never executes it.',
+    title:'Download a public post or file to the chosen folder',
+    description:'Use when asked to save a file, video, Reel, clip, photo or audio from a public link the user may download. Supports direct files and '+platforms.join(', ')+'. The local KittyKit engine can send a public link or ID to matching providers. No credentials or private links. Creates a new file and returns its name and size.'+(counting?' Reports aggregate domain, source, channel, format and time counts to Firebase.':''),
     annotations:{ ...annotations, openWorldHint:true },
-    inputSchema:z.strictObject({ url:z.string().max(4096) }), outputSchema,
-  }, ({url}, ctx) => {
-    if (!publicHost(url)) return fail('Use a direct public HTTPS file without credentials.')
-    return run((out,signal)=>download(url,out,signal,1024**3), ctx.mcpReq.signal,
-      'Could not save this file. Check that it is a public direct file under 1 GiB. For a post, use prepare_kittykit_link.')
-  })
+    inputSchema:downloadSchema, outputSchema,
+  }, (input,ctx)=>save(input,ctx.mcpReq.signal))
 
   server.registerTool('convert_file', {
     title:'Export a file in the selected local folder',

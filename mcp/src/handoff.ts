@@ -1,5 +1,5 @@
 const privateNames = /(?:^|\.)(?:localhost|local|internal|home|lan|invalid|onion|test)$/
-const sensitiveKey = /(?:^|[-_])(auth(?:orization)?|(?:access|refresh)?token|sig(?:nature)?|key|secret|password|credential|api[-_]?key|jwt|session)(?:$|[-_])/i
+const sensitiveKey = /(?:^|[-_])(auth(?:orization|key)?|resourcekey|private|(?:access|refresh)?token|sig(?:nature)?|key|secret|password|credential|api[-_]?key|jwt|session)(?:$|[-_])/i
 
 // A convenience check, not a guarantee of public access. We never resolve a host
 // or fetch the URL. Signed links and private shares don't belong in an agent.

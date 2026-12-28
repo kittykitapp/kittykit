@@ -1,6 +1,16 @@
 {
   "rules": {
     "leaderboard": {
+      "activity": {
+        "$action": {
+          "$via": {
+            "$format": {
+              ".write": "$action.matches(/^(links|downloads|shares)$/) && $via.matches(/^(manual|paste|clipboard|drop|sample|picker|shared_file|shared_url|shared_text|shared_title|shortcut|query|prefix|mcp|file_drop|file_clipboard|local_mcp|cli|unknown)$/) && $format.matches(/^(jpg|png|webp|gif|avif|heic|heif|tiff|bmp|svg|ico|raw|dng|psd|mp4|mov|webm|mkv|m4v|avi|mpeg|3gp|m2ts|flv|wmv|mp3|m4a|wav|flac|aac|ogg|opus|aiff|wma|pdf|epub|zip|rar|7z|tar|gz|bz2|xz|txt|csv|md|json|xml|html|doc|docx|xls|xlsx|ppt|pptx|odt|ods|odp|rtf|pages|numbers|key|other|srt|vtt)$/) && newData.getPriority() === null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.isNumber() && newData.val() === data.val() + 1 && newData.val() <= 9007199254740991))",
+              ".validate": "$action !== 'links' && $via !== 'local_mcp' && $via !== 'cli' || newData.parent().parent().parent().parent().child('total').val() === (root.child('leaderboard/total').exists() ? root.child('leaderboard/total').val() + 1 : 1)"
+            }
+          }
+        }
+      },
       "domains": {
         ".read": "query.orderByValue === true && query.limitToLast != null && query.limitToLast <= 56 && query.startAt === null && query.endAt === null && query.equalTo === null",
         ".indexOn": ".value",

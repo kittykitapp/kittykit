@@ -43,28 +43,68 @@ const commands = {
   Cursor: '"kittykit": { "url": "' + url + '" }',
   'Claude Code': 'claude mcp add --transport http kittykit ' + url,
 }
+const localClients = { Codex:'codex', Cursor:'cursor', 'Claude Code':'claude', 'VS Code':'vscode', 'Other MCP clients':'stdio' }
+const modes = document.querySelector('#modes')
+const onDevice = document.querySelector('#onDevice')
+const inChat = document.querySelector('#inChat')
+const examples = [...document.querySelectorAll('.example')]
+const remotePrompts = examples.map(button=>button.querySelector('span').textContent)
+const localPrompts = [
+  'Save this Reel as an MP4 so I can send the video to my group chat.',
+  'Pull the voiceover from my clip and save it as an MP3.',
+  'Save the second photo from this post.',
+]
+let current
+onDevice.onclick = () => select(current,true)
+inChat.onclick = () => select(current,false)
 function closeOptions() {
   other.setAttribute('aria-expanded','false')
   others.hidden = true
 }
-function select(client) {
+function select(client,local = !!localClients[client.dataset.client]) {
+  const switching = client !== current
+  current = client
   const name = client.dataset.client
   const extra = others.contains(client)
+  if(switching){
+    clearTimeout(timer)
+    feedback.textContent=''
+    document.querySelector('.copied')?.classList.remove('copied')
+  }
   for (const item of clients) item.setAttribute('aria-pressed', String(item === client))
   other.classList.toggle('active', extra)
   const list = document.createElement('ol')
-  list.append(...guides[name].map(line))
+  modes.hidden = !localClients[name]
+  onDevice.setAttribute('aria-pressed',String(local))
+  inChat.setAttribute('aria-pressed',String(!local))
+  document.querySelector('#localInfo').hidden = !local
+  document.querySelector('#chatInfo').hidden = local
+  document.querySelector('#hint').textContent = local ? 'Add your public link to the prompt.' : 'Add your public link or captions to the prompt.'
+  examples.forEach((button,i)=>{
+    const prompt = (local ? localPrompts : remotePrompts)[i]
+    button.querySelector('span').textContent = prompt
+    button.setAttribute('aria-label','Copy prompt. '+prompt)
+  })
+  if(local){
+    list.append(line('Install Git and Node.js 22.14 or newer. Run the command below in a terminal.'))
+    list.append(line(['Codex','Claude Code'].includes(name)
+      ? 'Restart '+name+' and check for kittykit-local under /mcp.'
+      : 'Merge the printed settings into your MCP configuration and restart your client.'))
+  } else list.append(...guides[name].map(line))
   if (extra) {
     const title = document.createElement('strong')
     title.textContent = name
     document.querySelector('#steps').replaceChildren(title,list)
-    other.focus({ preventScroll:true })
+    if(switching) other.focus({ preventScroll:true })
   } else {
     document.querySelector('#steps').replaceChildren(list)
   }
-  command.hidden = !commands[name]
-  command.querySelector('code').textContent = commands[name] || ''
-  command.setAttribute('aria-label', name==='Cursor' ? 'Copy configuration' : 'Copy command')
+  const snippet = local
+    ? 'git clone https://github.com/kittykitapp/kittykit.git && cd kittykit && npm run setup:local -- '+localClients[name]
+    : commands[name]
+  command.hidden = !snippet
+  command.querySelector('code').textContent = snippet || ''
+  command.setAttribute('aria-label', !local && name==='Cursor' ? 'Copy configuration' : 'Copy command')
   document.querySelector('#examples span').textContent = name==='Other MCP clients'?'your chat':name
   closeOptions()
 }
@@ -74,6 +114,7 @@ function line(text) {
   return li
 }
 for (const client of clients) client.onclick = () => select(client)
+let timer
 select(clients[0])
 other.onclick = () => {
   if (!others.hidden) return closeOptions()
@@ -89,7 +130,6 @@ document.addEventListener('keydown', event => {
 for (const event of ['pointerdown','focusin']) document.addEventListener(event, e => {
   if (!others.contains(e.target) && !other.contains(e.target)) closeOptions()
 })
-let timer
 async function copy(button, content, message) {
   clearTimeout(timer)
   document.querySelector('.copied')?.classList.remove('copied')
