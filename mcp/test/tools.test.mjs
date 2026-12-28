@@ -13,7 +13,9 @@ test('builds an exact Shortcut-compatible link with no query string', () => {
     assert.equal(output.origin + output.pathname, 'https://kittykit.app/send')
     assert.equal(output.search, '')
     assert.match(output.hash, /^#share64=/)
-    const payload = decodeURIComponent(output.hash.slice(9))
+    const fragment = new URLSearchParams(output.hash.slice(1))
+    assert.equal(fragment.get('format'), 'original')
+    const payload = fragment.get('share64')
     assert.equal(Buffer.from(payload, 'base64').toString(), original)
   }
 })

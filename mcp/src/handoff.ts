@@ -27,5 +27,6 @@ export function prepareLink(raw: string, format: RequestedFormat = 'original') {
   // Match the iPhone Shortcut and preserve the exact bytes, including +, % and &.
   const bytes = new TextEncoder().encode(raw)
   const payload = encodeURIComponent(btoa(String.fromCharCode(...bytes)))
-  return { host, link: 'https://kittykit.app/send#share64=' + payload + (format === 'original' ? '' : '&format=' + format) }
+  // The app uses the format field to distinguish MCP from the iPhone Shortcut.
+  return { host, link: 'https://kittykit.app/send#share64=' + payload + '&format=' + format }
 }
