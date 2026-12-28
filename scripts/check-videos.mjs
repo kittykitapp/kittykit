@@ -8,6 +8,7 @@ import {readFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
 import createCore from '@ffmpeg/core'
 import {chromium,firefox,webkit} from 'playwright'
+import {prepareLink} from '../mcp/dist/handoff.js'
 
 async function movie(){
   const before=globalThis.self
@@ -505,6 +506,30 @@ async function checkPostShares(engine,b){
   console.log('Passed Instagram and YouTube caption selection, provider fallback and MP4 bytes in '+engine.name())
 }
 
+async function checkMcpCounter(b){
+  // A generated handoff has no effect until the browser resolves the media.
+  const {page,writes,errors}=await fixture(b,'en-US')
+  const url='https://youtu.be/Abc12345678'
+  const shortcut='/send#share64='+Buffer.from(url).toString('base64')
+  for(const [path,method] of [[shortcut,'shortcut'],[prepareLink(url).link,'mcp'],[prepareLink(url,'mp4').link,'mcp']]){
+    const target=new URL(path,origin)
+    const expected=writes.length+1
+    await page.goto(origin+target.pathname+target.hash)
+    await page.waitForSelector('#download[href]')
+    await page.waitForSelector(`#total[data-count="${expected}"]`,{state:'attached'})
+    await page.waitForFunction(()=>document.querySelector('#kittykit-analytics')?.contentWindow.events?.some(([name])=>name==='link_ready'))
+    const fields=await page.frameLocator('#kittykit-analytics').locator('html').evaluate(
+      ()=>window.events.find(([name])=>name==='link_ready')[1])
+    assert.equal(fields.entry_method,method)
+    assert.equal(fields.traffic_source,method)
+    assert.equal(fields.provider,'youtube')
+    assert.deepEqual(writes.at(-1),['domains','youtu_be'])
+    assert.equal(writes.length,expected)
+  }
+  assert.deepEqual(errors,[])
+  await page.close()
+}
+
 for(const engine of [chromium,firefox,webkit]){
   const b=await engine.launch()
   try{
@@ -516,6 +541,7 @@ for(const engine of [chromium,firefox,webkit]){
     assert.equal(await page.innerText('#total'),'1 link eaten')
     assert.deepEqual(errors,[])
     console.log('Passed shared video preview in '+engine.name())
+    await checkMcpCounter(b)
     await checkPostShares(engine,b)
     await checkSharing(engine,b,mp4)
   }finally{await b.close()}
