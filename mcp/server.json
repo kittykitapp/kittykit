@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.kittykitapp/kittykit",
+  "title": "KittyKit",
+  "description": "Turn a public post or file URL into a KittyKit preview link and clean SRT or VTT subtitles.",
+  "version": "0.1.0",
+  "websiteUrl": "https://kittykit.app/mcp",
+  "repository": {
+    "url": "https://github.com/kittykitapp/kittykit",
+    "source": "github",
+    "subfolder": "mcp"
+  },
+  "icons": [
+    {
+      "src": "https://kittykit.app/art/icon-192.png",
+      "mimeType": "image/png",
+      "sizes": ["192x192"]
+    }
+  ],
+  "remotes": [
+    { "type": "streamable-http", "url": "https://kittykit.app/mcp" }
+  ]
+}

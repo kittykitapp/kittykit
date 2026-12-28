@@ -1,0 +1,42 @@
+KittyKit Attribution License 1.0
+
+Copyright (c) 2026 Ameya Kulkarni and Nirbhay Pherwani
+
+This license covers the original KittyKit software in this repository,
+including the web app, MCP server, command-line tools and agent skill.
+
+You may use, copy, modify, distribute, sublicense, host and sell the
+software, in source or compiled form, for any purpose, subject to the
+following conditions.
+
+1. Keep this copyright notice and the full license with all copies and
+   substantial portions of the software you distribute. You can include
+   them in the accompanying documentation or notices.
+
+2. If you make an app or website that incorporates this software or a
+   substantial portion of it, including a modified version, available to
+   other users, display the following credit in the user interface.
+
+   Powered by KittyKit
+
+   Link KittyKit to https://kittykit.app/ wherever links are supported.
+   Otherwise, show the address alongside the credit. Put the credit in
+   a readable, visible place such as a footer or an About or Credits
+   screen accessible from the main interface. A source comment, hidden
+   text or a license file alone does not satisfy this condition. This
+   applies to hosted services even if you never distribute the code.
+
+For software without a user interface, include the credit and address in
+the accompanying README or help text. No credit is required on a file
+processed with KittyKit. Using the website, linking to it, or connecting
+a client to its hosted endpoint alone does not incorporate the software.
+
+You may use the KittyKit name to give credit. This license does not grant
+other rights to the name, logos, illustrations, sounds or demo media.
+Third-party materials retain their own licenses. Do not imply endorsement
+by KittyKit or its creators.
+
+The software is provided as is, without warranties of any kind, including
+merchantability, fitness for a particular purpose and noninfringement.
+To the extent permitted by law, the authors and copyright holders are not
+liable for claims or damages arising from the software or its use.

@@ -48,6 +48,14 @@ await save('docs/sources.md', [
   '',
 ].join('\n'))
 
+// The MCP workspace can be inspected separately from the web app.
+await save('mcp/LICENSE', await read('LICENSE'))
+const registry = JSON.parse(await read('mcp/server.json'))
+const mcp = JSON.parse(await read('mcp/package.json'))
+assert.equal(registry.version, mcp.version, 'Update the registry version with the MCP package')
+assert.deepEqual(registry.remotes, [{type:'streamable-http',url:'https://kittykit.app/mcp'}])
+assert.ok(registry.description.length <= 100 && !registry.packages, 'List just the hosted tools')
+
 // Keep the published source pointer and checksums in sync with the pinned core.
 const coreNotice = await read('public/licenses/ffmpeg-source.txt')
 const version = lock.packages['node_modules/@ffmpeg/core'].version

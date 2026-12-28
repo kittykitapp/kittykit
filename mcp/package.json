@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Turn public links into KittyKit previews and subtitle cues into plain text, directly from an MCP client.",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "engines": {
     "node": ">=22.14.0"

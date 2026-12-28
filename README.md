@@ -14,29 +14,30 @@
   <a href="https://kittykit.app/">Open the app</a> · <a href="https://kittykit.app/setup">Set up your phone</a> · <a href="docs/guide.md">File guide</a> · <a href="mcp/README.md">Connect an assistant</a> · <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-Ever sent someone a Reel and heard back, “I don’t have Instagram”? You wanted to send them the actual video. Or maybe you spotted a cut you love and want to keep the clip handy for the next time you sit down to edit.
+Ever sent a friend a Reel and heard back, “I don’t have Instagram”? Open the share menu, pick **KittyKit** and check the preview. If Kitty finds the clip, you can send the video straight to your friend or save it for later.
 
-Share the post with **KittyKit** or paste its link. When Kitty finds the file, preview it, then **share the video** or **save it for later**. Use clips you own or have permission to save and share.
+<p align="center">
+  <a href="https://kittykit.app/setup"><img src="docs/media/share-a-reel.gif" width="780" alt="An example Reel opens the phone’s share menu. Choose KittyKit, check the cat clip and tap Download."></a>
+</p>
 
-Already have the files? Tap **+** to open local files. You can save a voiceover as an MP3, make a video small enough to send, or pull a few pages out of a PDF. It all happens on your device. No account needed.
-
-## Already on a post?
-
-Put **`kittykit.app/`** in front of a public HTTPS link. Press Enter.
-
-```text
-https://example.org/photo.png
-        ↓
-kittykit.app/https://example.org/photo.png
-```
-
-Replace the example with your own public file or post. Kitty opens the preview and you choose what to save. With this shortcut our host receives the address, including the query string. Keep signed URLs, private links and sign-in details out of it.
-
-## Start on your device
+### Set up your phone
 
 - **iPhone or iPad** · Open [Setup](https://kittykit.app/setup) in Safari. Download the shortcut, open it in Files and tap **Add Shortcut**. Next time, choose **Share → Send to KittyKit**.
-- **Android** · Open [Setup](https://kittykit.app/setup) in Chrome, install KittyKit and open it once. Choose **KittyKit** in the share sheet of a compatible app.
-- **Computer** · Paste a public link, drop in a file or press **+**. If you type the address, press Enter. **Set Up on Phone** gives you a QR code.
+- **Android** · Open [Setup](https://kittykit.app/setup) in Chrome. Install KittyKit and open it once. Pick **KittyKit** when you share a link from a compatible app.
+
+### Already looking at the post in your browser?
+
+Click the address bar, move to the very start of the link and type **`kittykit.app/`**. Leave the original `https://` in place. Press Enter.
+
+<p align="center">
+  <a href="https://kittykit.app/"><img src="docs/media/address-bar.gif" width="780" alt="Type kittykit.app/ before the full Instagram Reel URL, press Enter and download from KittyKit’s preview."></a>
+</p>
+
+This shortcut sends the full address, including its query string, to our web host. Use public links only. Keep private links, signed URLs and sign-in details out of it.
+
+Already have the files? Drop them into [KittyKit](https://kittykit.app/) or tap **+**. You can save a voiceover as an MP3, make a clip small enough to send or pull a few pages out of a PDF on your device. Use files you own or have permission to save and share.
+
+<sub>The [demos](ACKNOWLEDGEMENTS.md#demo-clips) use sample posts and an illustrated share menu. The previews come from KittyKit. Available downloads depend on the post and source.</sub>
 
 ## What can I do with it?
 
@@ -110,7 +111,13 @@ Open the local address Vite prints. Try a photo with **+** first. Development wo
 - [Architecture](docs/architecture.md) maps each part of the code to the job it does.
 - [Contributing](CONTRIBUTING.md) covers checks, test data and changes to providers. [Security](SECURITY.md) explains how to report a problem privately.
 - [Release checklist](docs/release.md) covers the signed shortcut, deploy checks, permissions and rollback.
-- [Acknowledgements](ACKNOWLEDGEMENTS.md) credits the projects, providers, makers and artwork behind KittyKit. [Component notices](public/licenses/NOTICES.txt) cover third-party code. The maintainers haven’t selected a license for KittyKit’s own code yet.
+- [Acknowledgements](ACKNOWLEDGEMENTS.md) credits the projects, providers, makers and artwork behind KittyKit. [Component notices](public/licenses/NOTICES.txt) cover third-party code.
+
+## Building with KittyKit?
+
+You can use the code in your own apps and websites, including commercial projects. Keep the [license](LICENSE) with your copies and show **[Powered by KittyKit](https://kittykit.app/)** in the footer, About page or Credits screen. For tools without an interface, put the credit in the README or help text.
+
+Just using KittyKit? Your files need no watermark or credit. The license covers our code. The cat artwork, branding and demo media stay separate, and third-party components keep their own terms.
 
 <p align="center">
   Built by <a href="https://github.com/amEya911">Ameya Kulkarni</a> and <a href="https://github.com/nirbhayph">Nirbhay Pherwani</a>. Managed by a cat. 🐾

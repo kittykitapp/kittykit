@@ -50,4 +50,6 @@ Browser fixtures model parts of iOS and Android. Check a real share sheet before
 
 Explain what someone was trying to do, what changed and how you checked it. Include the browser or device for interface changes. Call out any new network destination, file storage, permission, analytics field or dependency. Keep generated output out of the patch. See [Security](SECURITY.md) for anything sensitive.
 
-The repository is private while the maintainers review licensing. Coordinate with them before contributing material that requires separate permissions.
+Read the [KittyKit Attribution License](LICENSE) before contributing. Only submit work you can share under these terms. List separately licensed components in [Acknowledgements](ACKNOWLEDGEMENTS.md).
+
+Git records your email on every commit. To keep your address private, copy your GitHub-provided address from [email settings](https://github.com/settings/emails) and set it for this checkout with `git config --local user.email "YOUR_GITHUB_NOREPLY_ADDRESS"` before committing. Never commit personal recordings, access tokens or test links from a real user.

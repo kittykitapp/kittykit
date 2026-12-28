@@ -6,12 +6,12 @@ Deploying the website, opening the GitHub repository and submitting a Product Hu
 
 ## Before opening the repository
 
-- [ ] Choose reuse terms for KittyKit’s own code with both makers. The npm workspaces are private and the project has no root license yet. Check rights to the wordmark, art, sounds, demo footage and any third-party material in the repository and its history.
+- [ ] Confirm both makers approve the [KittyKit Attribution License](../LICENSE) and review its compatibility with the distribution. Describe it as a custom license with visible credit. Check rights to the wordmark, art, sounds, demo footage and any third-party material in the repository and its history.
 - [ ] Review [component notices](../public/licenses/NOTICES.txt) and distribution obligations for the actual binaries. Check that recipients can get all corresponding sources, including the libraries fetched by the [FFmpeg build](../public/licenses/ffmpeg-source.txt). Confirm any source and notice requirements for MPL and other dependencies.
 - [ ] Review provider permissions and removals, the [copyright notes](copyright-and-launch.md) and the [current privacy and cookie choices](analytics.md) with the appropriate advisers. Remove or disable any route that lacks permission.
 - [ ] Scan all branches and tags, tracked assets and the staged changes for secrets and personal material. Review ignored output separately. Rotate any exposed credential before publication. Keep signing material, analytics reporting tokens and Cloudflare credentials outside Git.
 - [ ] Check [database usage and billing alerts](analytics.md) and hosting quotas. Watch for spikes in simultaneous connections, outgoing data and unexpected counter increments. Monitor request volume, 429s and errors for `/mcp`. Its [burst limit](../mcp/README.md#hosted) runs inside each Worker. It cannot enforce a global quota or protect direct Firebase writes. Keep request body logging off.
-- [ ] Agree on a private security contact, enable private vulnerability reporting when available, and check branch protection and collaborator access. Review every original MP4 and any unlisted link before making it visible to more people.
+- [ ] Agree on a private security contact, enable private vulnerability reporting when available, and check branch protection and collaborator access. Check archived pull requests and CI logs for earlier personal details. Use only reviewed examples in the README, keeping the original launch recordings out of Git.
 
 ## Keep the assistant in step
 

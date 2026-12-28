@@ -22,3 +22,11 @@ output/
 coverage/
 playwright-report/
 test-results/
+
+# Keep recordings and private launch material out of Git.
+docs/media/*.mp4
+docs/media/*.mov
+docs/media/*.webm
+docs/media/*-Setup.png
+docs/media/Launch.png
+.mcpregistry*

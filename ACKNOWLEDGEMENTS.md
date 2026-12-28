@@ -40,6 +40,12 @@ The setup page uses [Lobe Icons](https://github.com/lobehub/lobe-icons) from `@l
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) is an optional, separately fetched helper for the classic local build. [ytdown](https://www.npmjs.com/package/@4thel00z/ytdown) belongs to an experiment in [trial](trial/). Neither runs in the hosted MCP tools.
 - The README takes cues from the readable setup guides in [LocalSend](https://github.com/localsend/localsend), [cobalt](https://github.com/imputnet/cobalt) and [Playwright MCP](https://github.com/microsoft/playwright-mcp).
 
+## Demo clips
+
+The phone demo features [Moomin playing with a cotton bud](https://commons.wikimedia.org/wiki/File:Moomin1.webm), filmed by [Tet](https://commons.wikimedia.org/wiki/User:Tet) and released under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). We used a silent excerpt and reframed it for a vertical screen. The landscape demo uses the KittyKit sunset animation.
+
+We illustrated the feed, address bar, touch indicators and share sheet. The result screens are captures of the KittyKit web app running with sample media. The example links and profile are fictional. The mobile handoff varies by phone and installed apps.
+
 ## Notices and permissions
 
 [Component notices](public/licenses/NOTICES.txt) link to license texts for bundled code, fonts and icons. [Additional notices](public/licenses/runtime.txt) include the MCP dependencies. The [lockfile](package-lock.json) records resolved package versions. Run `npm run credits` after updating packages or changing a source.
