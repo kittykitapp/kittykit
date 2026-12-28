@@ -36,10 +36,11 @@ jobs:
           pactl info
       - id: build_app
         run: npm run build
-      - run: npm run smoke:files --workspace mcp
       - name: Exercise audio playback with a virtual screen and speaker
         run: xvfb-run -a npm run check:sounds
         env:
           KITTY_TEST_DISPLAY: "1"
+      - run: npm run smoke:files --workspace mcp
+        if: ${{ !cancelled() && steps.build_app.outcome == 'success' }}
       - run: npm run check:app
         if: ${{ !cancelled() && steps.build_app.outcome == 'success' }}

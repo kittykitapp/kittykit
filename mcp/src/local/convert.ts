@@ -12,7 +12,14 @@ export type ExportFormat = typeof exportsList[number]
 // only permitted reads are static app assets. No local HTTP server is started.
 export async function convert(input: string, format: ExportFormat, output: string, signal: AbortSignal) {
   const base = await realpath(root)
-  const browser = await chromium.launch({ chromiumSandbox: process.platform === 'linux' && !process.env.CI })
+  // Hosted Actions runners use Playwright's standard launch for the
+  // repository's generated fixtures. Regular Linux conversions need a sandbox.
+  const fixtures=process.env.KITTYKIT_TEST_FIXTURES==='1'
+  const browser = await chromium.launch({ chromiumSandbox: process.platform === 'linux' && !fixtures })
+    .catch(error=>{
+      if(fixtures)console.error('Fixture browser failed to launch',error)
+      throw error
+    })
   const stop = () => { void browser.close().catch(() => {}) }
   signal.addEventListener('abort', stop, { once:true })
   try {

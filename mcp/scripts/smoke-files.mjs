@@ -13,6 +13,9 @@ try {
   const source = new URL('../../public/art/icon-192.png', import.meta.url)
   await copyFile(source,join(folder,'original.png'))
   await client.connect(new StdioClientTransport({
+    // Stdio only inherits a few safe variables. Pass the fixture marker
+    // deliberately, never forward the runner's credentials or full environment.
+    env:process.env.GITHUB_ACTIONS==='true' ? {KITTYKIT_TEST_FIXTURES:'1'} : {},
     command:process.execPath, args:[fileURLToPath(new URL('../dist/stdio.js',import.meta.url)), '--folder',folder],
   }))
   const tools = (await client.listTools()).tools
