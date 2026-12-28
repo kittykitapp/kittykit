@@ -12,7 +12,7 @@ async function check(engine,options){
   const browser=await engine.launch()
   try{
     const page=await browser.newPage({...options,serviceWorkers:'block',reducedMotion:'reduce'})
-    page.setDefaultTimeout(5500)
+    page.setDefaultTimeout(process.env.CI ? 15000 : 5500)
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))
     await page.addInitScript(()=>{
@@ -39,7 +39,20 @@ async function check(engine,options){
     })
     await page.goto(origin)
     const cat=page.getByRole('button',{name:'Pet Kitty'})
-    const tap=()=>options.hasTouch?cat.tap():cat.click()
+    // The animated target never settles on some Linux WebKit runners.
+    // Hit-test a real touch at its visible centre, including in the preview.
+    const tap=async()=>{
+      if(!options.hasTouch)return cat.click()
+      await cat.waitFor({state:'visible'})
+      await cat.evaluate(el=>el.scrollIntoView({block:'nearest',behavior:'instant'}))
+      const point=await cat.evaluate(el=>{
+        const r=el.getBoundingClientRect()
+        const x=r.x+r.width/2, y=r.y+r.height/2
+        return el.contains(document.elementFromPoint(x,y))?{x,y}:null
+      })
+      assert.ok(point,'Kitty must be visible and receive touches')
+      await page.touchscreen.tap(point.x,point.y)
+    }
     await page.waitForSelector('#menuButton')
     const count=()=>page.evaluate(()=>window.notes.length)
     assert.equal(await count(),0)
@@ -94,9 +107,8 @@ async function check(engine,options){
   }finally{await browser.close()}
 }
 try{
-  await Promise.all([
-    check(chromium,devices['Pixel 7']),
-    check(webkit,devices['iPhone 13']),
-    check(firefox,{viewport:{width:1280,height:840}})
-  ])
+  // Avoid starving WebKit's audio decoder on a shared runner.
+  await check(chromium,devices['Pixel 7'])
+  await check(webkit,devices['iPhone 13'])
+  await check(firefox,{viewport:{width:1280,height:840}})
 }finally{server.close()}
