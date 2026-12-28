@@ -34,7 +34,17 @@ async function check(engine,options){
           note.ended=true
           clearInterval(probe)
         })
-        return start.apply(this,args)
+        start.apply(this,args)
+        // Schedule the duplicate in the same browser turn, before the audio
+        // can end or its safety timer can fire on a busy CI runner.
+        if(window.duplicateTarget){
+          const target=window.duplicateTarget
+          window.duplicateTarget=null
+          queueMicrotask(()=>{
+            target.click()
+            note.duplicateDuringPlayback=!note.ended
+          })
+        }
       }
     })
     await page.goto(origin)
@@ -56,14 +66,13 @@ async function check(engine,options){
     await page.waitForSelector('#menuButton')
     const count=()=>page.evaluate(()=>window.notes.length)
     assert.equal(await count(),0)
+    await cat.evaluate(el=>{window.duplicateTarget=el})
     await tap()
     await page.waitForFunction(()=>window.notes[0]?.heard)
     assert.equal(await page.evaluate(()=>window.notes[0].loop),false)
-    // Dispatch the extra click during the meow. WebKit can take longer than
-    // the entire sound to finish a second synthetic touchscreen gesture.
-    await cat.evaluate(el=>{if(!window.notes[0].ended)el.click()})
-    assert.equal(await count(),1)
+    assert.equal(await page.evaluate(()=>window.notes[0].duplicateDuringPlayback),true)
     await page.waitForFunction(()=>window.notes[0].ended)
+    assert.equal(await count(),1)
     // WebKitGTK emulating a touchscreen drops subsequent mouse-down events.
     // Use a separate pointer-equipped context for drag and long-press coverage.
     if (engine===webkit && options.hasTouch) {
@@ -117,6 +126,9 @@ async function check(engine,options){
     await page.waitForFunction(()=>window.notes[1]?.heard)
     assert.deepEqual(errors,[])
     console.log(engine.name(),'passed tap, hold, stroke, mute, keyboard and media playback')
+  }catch(error){
+    console.error(engine.name(),options.hasTouch?'touch':'pointer',error)
+    throw error
   }finally{await browser.close()}
 }
 try{
