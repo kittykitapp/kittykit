@@ -1,3 +1,4 @@
+import {counterPatch} from '../mcp/dist/counters.js'
 // Requires a running Firebase Realtime Database emulator on localhost.
 // Only a throwaway namespace is used. No traffic to the public leaderboard.
 import {readFile} from 'node:fs/promises'
@@ -16,9 +17,20 @@ const setup=await fetch(endpoint('/.settings/rules'),{
   method:'PUT',body:await readFile('database.rules.json'),headers:{Authorization:'Bearer owner'},
 })
 assert(setup.ok,await setup.text())
-const put=(key,value)=>fetch(endpoint('/leaderboard/'+key),{method:'PUT',body:JSON.stringify(value)})
+// Only the local emulator supports the owner override in this test.
+const uid=JSON.parse(await readFile('database.rules.json')).rules.counterGuard['.read'].split("'")[1]
+const asWriter=path=>endpoint(path)+'&auth_variable_override='+encodeURIComponent(JSON.stringify({uid}))
+const headers={Authorization:'Bearer owner'}
+const apply=patch=>fetch(asWriter('/'),{method:'PATCH',headers,body:JSON.stringify(patch)})
+for(const path of ['total','domains/example_com','sources/Direct','activity/downloads/manual/png','files/png']){
+  const url=endpoint('/leaderboard/'+path)
+  for(const method of ['PUT','DELETE'])assert.equal((await fetch(url,{method,body:method==='PUT'?'1':undefined})).status,401)
+  const outsider=url+'&auth_variable_override='+encodeURIComponent(JSON.stringify({uid:'not-the-writer'}))
+  assert.equal((await fetch(outsider,{headers,method:'PUT',body:'1'})).status,401)
+}
+const put=(key,value)=>fetch(asWriter('/leaderboard/'+key),{headers,method:'PUT',body:JSON.stringify(value)})
 const increment={'.sv':{increment:1}}
-const bump=key=>fetch(endpoint('/leaderboard'),{method:'PATCH',body:JSON.stringify({total:increment,[key]:increment})})
+const bump=key=>fetch(asWriter('/leaderboard'),{headers,method:'PATCH',body:JSON.stringify({total:increment,[key]:increment})})
 const total=async()=>await (await fetch(endpoint('/leaderboard/total'))).json()
 const top=async board=>{
   const response=await fetch(endpoint('/leaderboard/'+board)+'&orderBy=%22%24value%22&limitToLast=50')
@@ -74,6 +86,22 @@ async function session(optOut=false){
   await p.route('**/*',async route=>{
     const request=route.request()
     const u=new URL(request.url())
+    if(u.origin===origin && u.pathname==='/count'){
+      assert(!optOut)
+      assert(!request.headers().referer && !request.headers().cookie)
+      const event=request.postDataJSON()
+      const patch=counterPatch(event,false,Date.now())
+      assert(patch)
+      if(event.kind==='link'){
+        assert.equal(event.domain,'sample.co.uk')
+        assert.equal(event.source,'Direct')
+        writes.push('/leaderboard.json')
+      }
+      if(event.kind==='file')writes.push('/leaderboard/files/'+event.format+'.json')
+      const resp=await apply(patch)
+      assert.equal(resp.status,200)
+      return route.fulfill({status:204})
+    }
     if(u.origin===origin){
       const file=u.pathname==='/'?'/index.html':u.pathname==='/analytics'?'/analytics.html':u.pathname
       return route.fulfill({path:resolve('dist','.'+file)})
@@ -81,23 +109,7 @@ async function session(optOut=false){
     if(u.origin===host){
       const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET,PUT,PATCH,OPTIONS'}
       if(request.method()==='OPTIONS')return route.fulfill({status:204,headers})
-      if(request.method()==='PATCH'){
-        assert(!request.headers().referer && !request.headers().cookie)
-        const body=request.postDataJSON()
-        if(u.pathname==='/leaderboard/traffic/views.json'){
-          assert.deepEqual(body,{[hour]:increment,[day]:increment})
-          assert(!optOut)
-        }else{
-          assert.deepEqual(body,{total:increment,'domains/sample_co_uk':increment,'sources/Direct':increment,'activity/links/manual/png':increment,
-            ['traffic/links/'+hour]:increment,['traffic/links/'+day]:increment})
-          writes.push(u.pathname)
-        }
-      }
-      if(request.method()==='PUT'){
-        assert(!request.headers().referer && !request.headers().cookie)
-        assert.deepEqual(JSON.parse(request.postData()),increment)
-        writes.push(u.pathname)
-      }
+      assert.equal(request.method(),'GET')
       u.searchParams.set('ns',namespace)
       const result=await fetch(db+u.pathname+u.search,{method:request.method(),body:request.postData()})
       return route.fulfill({status:result.status,headers,body:await result.text()})
@@ -195,7 +207,7 @@ try{
 // A new provider can only add one win to a paired domain increment.
 const pair='sources/Pair 2 Jeux'
 assert.equal((await put(pair,increment)).status,401)
-const paired=await fetch(endpoint('/leaderboard'),{method:'PATCH',body:JSON.stringify({
+const paired=await fetch(asWriter('/leaderboard'),{headers,method:'PATCH',body:JSON.stringify({
   total:increment,'domains/peertube_fr':increment,[pair]:increment,
 })})
 assert.equal(paired.status,200)
@@ -212,7 +224,7 @@ const report=async()=> (await fetch(endpoint('/leaderboard/activity'),{headers:{
 assert.deepEqual(await report(),{links:{manual:{png:1}}})
 const before=await total()
 for(const channel of ['local_mcp','cli']){
-  const result=await fetch(endpoint('/leaderboard'),{method:'PATCH',body:JSON.stringify({
+  const result=await fetch(asWriter('/leaderboard'),{headers,method:'PATCH',body:JSON.stringify({
     total:increment,'domains/example_com':increment,'sources/Direct':increment,
     [activity('links/'+channel+'/mp4')]:increment,[activity('downloads/'+channel+'/mp3')]:increment,
   })})
@@ -232,3 +244,23 @@ assert.deepEqual(await report(),{
   shares:{shortcut:{jpg:1}},
 })
 console.log('Passed private link, download and share attribution rules.')
+
+const event={kind:'download',format:'mp4',channel:'paste',minute:Math.floor(Date.now()/60000),id:randomUUID(),burst:randomUUID()}
+const make=e=>counterPatch(e,false,Date.now())
+const replay=make(event)
+const results=await Promise.all(Array.from({length:6},()=>apply(replay)))
+assert.equal(results.filter(r=>r.ok).length,1)
+assert.equal(results.filter(r=>r.status===401).length,5)
+for(let i=1;i<120;i++)assert((await apply(make({...event,id:randomUUID()}))).ok)
+assert.equal((await apply(make({...event,id:randomUUID()}))).status,401)
+assert((await apply(make({...event,id:randomUUID(),burst:randomUUID()}))).ok)
+assert.equal((await report()).downloads.paste.mp4,121)
+assert.equal((await fetch(endpoint('/counterGuard'))).status,401)
+const buckets=await fetch(asWriter('/counterGuard')+'&shallow=true',{headers})
+assert(buckets.ok)
+for(const name of Object.keys(await buckets.json())){
+  const path='/counterGuard/'+name
+  assert.equal((await fetch(endpoint(path),{method:'DELETE'})).status,401)
+  assert((await fetch(asWriter(path),{headers,method:'DELETE'})).ok)
+}
+console.log('Passed anonymous denial, writer isolation, replay protection and independent 120-event bursts.')

@@ -46,7 +46,7 @@ npm run verify:site -- https://PREVIEW.kittykit-app.pages.dev
 npm run smoke -w mcp -- https://PREVIEW.kittykit-app.pages.dev/mcp
 ```
 
-The first check compares the deployed pages, app bundle, service worker, share target and signed shortcut with the local build. The second calls both MCP tools with synthetic input. Confirm that only the MCP endpoint and the documented address-bar prefixes are routed to the Worker. Check the previous production deployment is available for rollback.
+The first check compares the deployed pages, app bundle, service worker, share target and signed shortcut with the local build. The second calls both MCP tools with synthetic input. Confirm that only the MCP endpoint, the counter endpoint and the documented address-bar prefixes are routed to the Worker. Check the previous production deployment is available for rollback.
 
 ## Promote and verify
 
@@ -59,3 +59,9 @@ npm run smoke -w mcp -- https://kittykit.app/mcp
 ```
 
 Check both a fresh browser and an existing installed app after its service worker updates. If a check fails, restore the last verified production deployment in Cloudflare Pages. Recheck the site and the features that deployment supported. An older release may predate MCP. Database rules and external listings have their own release process.
+
+## Counter access
+
+The app and MCP tools can run without counters. The official site uses a dedicated, non-personal Firebase Authentication identity. Only its UID belongs in the database rules. Keep the private refresh credential in the production Pages secret `KITTYKIT_COUNTER`. Its JSON fields are `uid`, `key` (the Firebase web API key) and `refresh` (the private Firebase refresh token). Never include this secret in a preview, browser bundle, command line argument, deployment log or commit. Do not use an administrator token. The writer needs to refresh its ID token, so keep its account active and exempt from automatic account cleanup. No public sign-in provider is required during operation.
+
+Before rotation, test rules on the local emulator. Temporarily authorize both dedicated UIDs while replacing the secret and deploying the Worker. Check the success of a normal site visit, then remove the previous UID from the rules and revoke the old identity. To stop writes during an incident, disable the writer in the rules. Keep the public read paths intact. Reverting the site alone does not roll back database rules.

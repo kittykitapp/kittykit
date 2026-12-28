@@ -16,7 +16,7 @@ const get = async (path, headers = {}) => {
 }
 
 const routes = JSON.parse(await read('_routes.json'))
-assert.deepEqual(routes, { version: 1, include: ['/mcp', '/https:/*', '/http:/*', '/www.*'], exclude: [] })
+assert.deepEqual(routes, { version: 1, include: ['/mcp', '/count', '/https:/*', '/http:/*', '/www.*'], exclude: [] })
 const sw = await read('sw.js')
 assert.doesNotMatch(sw.toString(), /_worker\.js|_routes\.json/)
 const script = await get('/sw.js')
@@ -39,6 +39,9 @@ for (const name of ['index','about','help','setup','privacy','terms','analytics'
   if (name === 'privacy') assert.ok(html.includes('kittykit.app/mcp'))
   if (name === 'send') assert.match(response.headers.get('x-robots-tag') ?? '', /noindex/)
 }
+assert.equal((await fetch(new URL('/count',origin),{redirect:'error'})).status,405)
+const rejected=await fetch(new URL('/count',origin),{method:'POST',headers:{'Content-Type':'application/json',Origin:origin.origin},body:'{}'})
+assert.equal(rejected.status,400)
 const guide = await get('/mcp', { Accept:'text/html' })
 assert.match(await guide.text(), /KittyKit MCP/)
 for (const asset of ['SKILL.md', 'mcp-setup.css', 'mcp-setup.js', 'mcp-icons/openai.svg', 'art/peek.webp']) {

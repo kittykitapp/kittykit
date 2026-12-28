@@ -1,3 +1,4 @@
+import {counterPatch} from '../mcp/dist/counters.js'
 import {checkFallbacks} from './check-fallbacks.mjs'
 import {checkCobalt} from './check-cobalt.mjs'
 // The shipping build, with fixture publishers and a recording-only Firebase SDK.
@@ -47,6 +48,28 @@ async function fixture(browser,locale,privacy=false){
   await page.route('**/*',async route=>{
     const r=route.request(),u=new URL(r.url()),path=u.pathname
     if(u.protocol==='blob:'||u.protocol==='data:')return route.continue()
+    if(u.origin===origin && path==='/count'){
+      assert.equal(r.method(),'POST')
+      assert(!r.headers().referer && !r.headers().cookie)
+      const patch=counterPatch(r.postDataJSON(),false,Date.now())
+      assert(patch)
+      for(const [name,value] of Object.entries(patch)){
+        if(!name.startsWith('leaderboard/'))continue
+        assert.deepEqual(value,{'.sv':{increment:1}})
+        const line=name.slice(12)
+        const [board,key]=line.split('/')
+        if(board==='activity')counts.activity.push(line)
+        if(board==='traffic'){
+          const k=line.slice(8)
+          counts.traffic[k]=(counts.traffic[k]||0)+1
+        }
+        if(['sources','domains','files'].includes(board)){
+          counts[board][key]=(counts[board][key]||0)+1
+          if(board!=='sources')writes.push([board,key])
+        }
+      }
+      return route.fulfill({status:204})
+    }
     if(u.origin===origin){
       assert.notEqual(path,'/cdn-cgi/trace')
       if(path.startsWith('/api/'))throw Error('Unexpected app service')
@@ -62,56 +85,13 @@ async function fixture(browser,locale,privacy=false){
         return route.fulfill({headers:methods,json:Object.values(counts.domains).reduce((a,b)=>a+b,0)})
       }
       if(path.startsWith('/leaderboard/traffic/')){
-        if(r.method()==='PATCH'){
-          assert.equal(path,'/leaderboard/traffic/views.json')
-          assert(!r.headers().referer && !r.headers().cookie)
-          const keys=Object.keys(r.postDataJSON())
-          assert.deepEqual(keys.map(k=>k.split('/')[0]).sort(),['days','hours'])
-          for(const key of keys){
-            assert.match(key,/^(days|hours)\/t\d{13}$/)
-            counts.traffic['views/'+key]=(counts.traffic['views/'+key]||0)+1
-          }
-          return route.fulfill({headers:methods,status:204})
-        }
         assert.equal(u.searchParams.get('orderBy'),'"$key"')
         const base=path.slice('/leaderboard/traffic/'.length,-5)+'/'
         const data=Object.entries(counts.traffic).filter(([key])=>key.startsWith(base))
         return route.fulfill({headers:methods,json:Object.fromEntries(data.map(([k,v])=>[k.slice(base.length),v]))})
       }
-      if(r.method()==='PATCH'){
-        assert.equal(path,'/leaderboard.json')
-        assert(!r.headers().referer && !r.headers().cookie)
-        const body=r.postDataJSON()
-        const key=Object.keys(body).find(k=>k.startsWith('domains/')).slice(8)
-        const plusOne={'.sv':{increment:1}}
-        const source=Object.keys(body).find(k=>k.startsWith('sources/')).slice(8)
-        const buckets=Object.keys(body).filter(k=>k.startsWith('traffic/links/'))
-        assert.deepEqual(buckets.map(k=>k.split('/')[2]).sort(),['days','hours'])
-        const activity=Object.keys(body).find(k=>k.startsWith('activity/links/'))
-        counts.activity.push(activity)
-        assert.match(activity,/^activity\/links\/[a-z_]+\/[a-z0-9]+$/)
-        assert.deepEqual(body,{[activity]:plusOne,total:plusOne,['domains/'+key]:plusOne,['sources/'+source]:plusOne,
-          [buckets[0]]:plusOne,[buckets[1]]:plusOne})
-        counts.sources[source]=(counts.sources[source]||0)+1
-        for(const k of buckets)counts.traffic[k.slice(8)]=(counts.traffic[k.slice(8)]||0)+1
-        counts.domains[key]=(counts.domains[key]||0)+1
-        writes.push(['domains',key])
-        return route.fulfill({headers:methods,status:204})
-      }
-      if(r.method()==='PUT' && path.startsWith('/leaderboard/activity/')){
-        counts.activity.push(path.slice('/leaderboard/'.length,-5))
-        assert.match(path,/^\/leaderboard\/activity\/(downloads|shares)\/[a-z_]+\/[a-z0-9]+\.json$/)
-        assert.deepEqual(r.postDataJSON(),{'.sv':{increment:1}})
-        return route.fulfill({headers:methods,status:204})
-      }
+      assert.equal(r.method(),'GET')
       const [,board,key]=path.match(/^\/leaderboard\/(domains|sources|files)(?:\/([a-z0-9_-]+))?\.json$/)
-      if(r.method()==='PUT'){
-        assert(!r.headers().referer && !r.headers().cookie)
-        assert.deepEqual(JSON.parse(r.postData()),{'.sv':{increment:1}})
-        counts[board][key]=(counts[board][key]||0)+1
-        writes.push([board,key])
-        return route.fulfill({headers:methods,status:204})
-      }
       assert(['domains','sources'].includes(board))
       if(key){
         assert.equal(board,'domains')
@@ -556,7 +536,7 @@ async function checkMcpCounter(b){
     })
     await page.click('#shareFile')
     assert.equal(counts.activity.at(-1),'activity/links/'+method+'/mp4')
-    const handedOff=page.waitForResponse(r=>r.url().includes('/activity/shares/'+method+'/mp4.json') && r.request().method()==='PUT')
+    const handedOff=page.waitForResponse(r=>r.url()===origin+'/count' && r.request().method()==='POST' && r.request().postDataJSON().kind==='share')
     await page.click('#shareFile')
     await handedOff
     assert.equal(counts.activity.at(-1),'activity/shares/'+method+'/mp4')

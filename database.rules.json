@@ -5,7 +5,7 @@
         "$action": {
           "$via": {
             "$format": {
-              ".write": "$action.matches(/^(links|downloads|shares)$/) && $via.matches(/^(manual|paste|clipboard|drop|sample|picker|shared_file|shared_url|shared_text|shared_title|shortcut|query|prefix|mcp|file_drop|file_clipboard|local_mcp|cli|unknown)$/) && $format.matches(/^(jpg|png|webp|gif|avif|heic|heif|tiff|bmp|svg|ico|raw|dng|psd|mp4|mov|webm|mkv|m4v|avi|mpeg|3gp|m2ts|flv|wmv|mp3|m4a|wav|flac|aac|ogg|opus|aiff|wma|pdf|epub|zip|rar|7z|tar|gz|bz2|xz|txt|csv|md|json|xml|html|doc|docx|xls|xlsx|ppt|pptx|odt|ods|odp|rtf|pages|numbers|key|other|srt|vtt)$/) && newData.getPriority() === null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.isNumber() && newData.val() === data.val() + 1 && newData.val() <= 9007199254740991))",
+              ".write": "auth != null && auth.uid === 'yEAqFeiehVdy5ORQyXl4rEnhGcf2' && ($action.matches(/^(links|downloads|shares)$/) && $via.matches(/^(manual|paste|clipboard|drop|sample|picker|shared_file|shared_url|shared_text|shared_title|shortcut|query|prefix|mcp|file_drop|file_clipboard|local_mcp|cli|unknown)$/) && $format.matches(/^(jpg|png|webp|gif|avif|heic|heif|tiff|bmp|svg|ico|raw|dng|psd|mp4|mov|webm|mkv|m4v|avi|mpeg|3gp|m2ts|flv|wmv|mp3|m4a|wav|flac|aac|ogg|opus|aiff|wma|pdf|epub|zip|rar|7z|tar|gz|bz2|xz|txt|csv|md|json|xml|html|doc|docx|xls|xlsx|ppt|pptx|odt|ods|odp|rtf|pages|numbers|key|other|srt|vtt)$/) && newData.getPriority() === null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.isNumber() && newData.val() === data.val() + 1 && newData.val() <= 9007199254740991)))",
               ".validate": "$action !== 'links' && $via !== 'local_mcp' && $via !== 'cli' || newData.parent().parent().parent().parent().child('total').val() === (root.child('leaderboard/total').exists() ? root.child('leaderboard/total').val() + 1 : 1)"
             }
           }
@@ -16,7 +16,7 @@
         ".indexOn": ".value",
         "$key": {
           ".read": "$key.matches(/^(youtu_be|youtube_com|twitter_com|x_com|dai_ly|dailymotion_com|lnkd_in|linkedin_com|pin_it|pinterest_com|redd_it|reddit_com)$/)",
-          ".write": "$key.length <= 253 && $key.matches(/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?_)+([a-z]{2,63}|xn--[a-z0-9-]{1,59})$/) && newData.getPriority() === null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.isNumber() && newData.val() === data.val() + 1 && newData.val() <= 9007199254740991))",
+          ".write": "auth != null && auth.uid === 'yEAqFeiehVdy5ORQyXl4rEnhGcf2' && ($key.length <= 253 && $key.matches(/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?_)+([a-z]{2,63}|xn--[a-z0-9-]{1,59})$/) && newData.getPriority() === null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.isNumber() && newData.val() === data.val() + 1 && newData.val() <= 9007199254740991)))",
           ".validate": "newData.parent().parent().child('total').val() === (root.child('leaderboard/total').exists() ? root.child('leaderboard/total').val() + 1 : 1)"
         }
       },
@@ -24,18 +24,18 @@
         ".read": "query.orderByValue === true && query.limitToLast != null && query.limitToLast <= 50 && query.startAt === null && query.endAt === null && query.equalTo === null",
         ".indexOn": ".value",
         "$key": {
-          ".write": "$key.matches(/^(jpg|png|webp|gif|avif|heic|heif|tiff|bmp|svg|ico|raw|dng|psd|mp4|mov|webm|mkv|m4v|avi|mpeg|3gp|m2ts|flv|wmv|mp3|m4a|wav|flac|aac|ogg|opus|aiff|wma|pdf|epub|zip|rar|7z|tar|gz|bz2|xz|txt|csv|md|json|xml|html|doc|docx|xls|xlsx|ppt|pptx|odt|ods|odp|rtf|pages|numbers|key|other)$/) && newData.getPriority() === null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.isNumber() && newData.val() === data.val() + 1 && newData.val() <= 9007199254740991))"
+          ".write": "auth != null && auth.uid === 'yEAqFeiehVdy5ORQyXl4rEnhGcf2' && ($key.matches(/^(jpg|png|webp|gif|avif|heic|heif|tiff|bmp|svg|ico|raw|dng|psd|mp4|mov|webm|mkv|m4v|avi|mpeg|3gp|m2ts|flv|wmv|mp3|m4a|wav|flac|aac|ogg|opus|aiff|wma|pdf|epub|zip|rar|7z|tar|gz|bz2|xz|txt|csv|md|json|xml|html|doc|docx|xls|xlsx|ppt|pptx|odt|ods|odp|rtf|pages|numbers|key|other)$/) && newData.getPriority() === null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.isNumber() && newData.val() === data.val() + 1 && newData.val() <= 9007199254740991)))"
         }
       },
       "total": {
         ".read": true,
-        ".write": "newData.getPriority() === null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.isNumber() && newData.val() === data.val() + 1 && newData.val() <= 9007199254740991))"
+        ".write": "auth != null && auth.uid === 'yEAqFeiehVdy5ORQyXl4rEnhGcf2' && (newData.getPriority() === null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.isNumber() && newData.val() === data.val() + 1 && newData.val() <= 9007199254740991)))"
       },
       "sources": {
         ".read": "query.orderByValue === true && query.limitToLast != null && query.limitToLast <= 50 && query.startAt === null && query.endAt === null && query.equalTo === null",
         ".indexOn": ".value",
         "$key": {
-          ".write": "$key.matches(/^(FFX|WebDownloader|BTCH|IrengCloud|IG Linker|ClipDrop|TikWM|Jawad Tech|Video Downloader API|Void|FxTwitter|VXTwitter|Video Redes|PeerTube|MakerTube|InfoSec Video|Bluesky|FxBluesky|Slingshot|Bluesky PDS|Mastodon|Mastodon batch|Wikimedia|Commons REST|Pair 2 Jeux|Direct)$/) && newData.getPriority() === null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.isNumber() && newData.val() === data.val() + 1 && newData.val() <= 9007199254740991))",
+          ".write": "auth != null && auth.uid === 'yEAqFeiehVdy5ORQyXl4rEnhGcf2' && ($key.matches(/^(FFX|WebDownloader|BTCH|IrengCloud|IG Linker|ClipDrop|TikWM|Jawad Tech|Video Downloader API|Void|FxTwitter|VXTwitter|Video Redes|PeerTube|MakerTube|InfoSec Video|Bluesky|FxBluesky|Slingshot|Bluesky PDS|Mastodon|Mastodon batch|Wikimedia|Commons REST|Pair 2 Jeux|Cobalt|Direct)$/) && newData.getPriority() === null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.isNumber() && newData.val() === data.val() + 1 && newData.val() <= 9007199254740991)))",
           ".validate": "newData.parent().parent().child('total').val() === (root.child('leaderboard/total').exists() ? root.child('leaderboard/total').val() + 1 : 1)"
         }
       },
@@ -44,9 +44,25 @@
           "$period": {
             ".read": "($metric === 'links' || $metric === 'views') && query.orderByKey === true && query.startAt != null && query.limitToLast != null && (($period === 'hours' && query.limitToLast <= 24) || ($period === 'days' && query.limitToLast <= 1827))",
             "$key": {
-              ".write": "($metric === 'links' || $metric === 'views') && (($period === 'hours' && ($key === 't' + (now - now % 3600000) || $key === 't' + ((now - 120000) - (now - 120000) % 3600000) || $key === 't' + ((now + 120000) - (now + 120000) % 3600000))) || ($period === 'days' && ($key === 't' + (now - now % 86400000) || $key === 't' + ((now - 120000) - (now - 120000) % 86400000) || $key === 't' + ((now + 120000) - (now + 120000) % 86400000)))) && newData.getPriority() === null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.isNumber() && newData.val() === data.val() + 1 && newData.val() <= 9007199254740991))",
+              ".write": "auth != null && auth.uid === 'yEAqFeiehVdy5ORQyXl4rEnhGcf2' && (($metric === 'links' || $metric === 'views') && (($period === 'hours' && ($key === 't' + (now - now % 3600000) || $key === 't' + ((now - 120000) - (now - 120000) % 3600000) || $key === 't' + ((now + 120000) - (now + 120000) % 3600000))) || ($period === 'days' && ($key === 't' + (now - now % 86400000) || $key === 't' + ((now - 120000) - (now - 120000) % 86400000) || $key === 't' + ((now + 120000) - (now + 120000) % 86400000)))) && newData.getPriority() === null && newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.isNumber() && newData.val() === data.val() + 1 && newData.val() <= 9007199254740991)))",
               ".validate": "$metric === 'views' || newData.parent().parent().parent().parent().child('total').val() === (root.child('leaderboard/total').exists() ? root.child('leaderboard/total').val() + 1 : 1)"
             }
+          }
+        }
+      }
+    },
+    "counterGuard": {
+      ".read": "auth != null && auth.uid === 'yEAqFeiehVdy5ORQyXl4rEnhGcf2'",
+      "$minute": {
+        ".write": "auth != null && auth.uid === 'yEAqFeiehVdy5ORQyXl4rEnhGcf2' && !newData.exists()",
+        "events": {
+          "$id": {
+            ".write": "auth != null && auth.uid === 'yEAqFeiehVdy5ORQyXl4rEnhGcf2' && $minute.matches(/^m[0-9]{8}$/) && $id.matches(/^[a-f0-9-]{36}$/) && newData.getPriority() === null && !data.exists() && newData.val() === true"
+          }
+        },
+        "bursts": {
+          "$id": {
+            ".write": "auth != null && auth.uid === 'yEAqFeiehVdy5ORQyXl4rEnhGcf2' && $minute.matches(/^m[0-9]{8}$/) && $id.matches(/^[a-f0-9-]{36}$/) && newData.getPriority() === null && newData.isNumber() && newData.val() <= 120 && ((!data.exists() && newData.val() === 1) || newData.val() === data.val()+1)"
           }
         }
       }

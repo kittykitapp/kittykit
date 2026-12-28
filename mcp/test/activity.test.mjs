@@ -26,10 +26,13 @@ test('CLI reports the registered domain, entry and formats. Ambiguous responses 
     assert.equal(options.credentials,'omit')
     assert.equal(options.redirect,'error')
     const body=JSON.parse(options.body)
-    for(const field of ['domains/example_co_uk','sources/Direct','total','activity/links/cli/mp4','activity/downloads/cli/mp3']){
-      assert.deepEqual(body[field],{'.sv':{increment:1}})
-    }
-    assert.equal(Object.keys(body).length,7)
+    assert.equal(url,'https://kittykit.app/count')
+    assert.equal(options.method,'POST')
+    const {id,burst,minute,...event}=body
+    assert.equal(id.length,36)
+    assert.equal(burst.length,36)
+    assert(Number.isInteger(minute))
+    assert.deepEqual(event,{kind:'link',domain:'example.co.uk',source:'Direct',channel:'cli',format:'mp4',savedAs:'mp3'})
     assert(!JSON.stringify([url,body]).includes('author'))
     return new Response(null,{status:204})
   },'cli')

@@ -7,7 +7,8 @@ await build({
     export {socialPost} from './src/sources/social'
     export {shareDestination,githubContents,linkedAsset} from './src/sources/shared-sites'
     export {publicDomain} from './src/sources/public-domain'
-    export {writeLink,leaderboardURL,activityKey,activityFormats,channels} from './src/analytics/link-write'
+    export {bucketKeys} from './src/analytics/periods'
+    export {sendCounter,leaderboardURL,activityKey,activityFormats,channels} from './src/analytics/link-write'
     export {default as routes} from './src/sources/video-routes.json'
   `,resolveDir:fileURLToPath(new URL('../../',import.meta.url)),loader:'ts'},
   bundle:true, platform:'node', target:'node22', format:'esm', outfile:'dist/local/catalog.js',

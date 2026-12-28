@@ -1,10 +1,10 @@
-import {leaderboardURL as base, increment as plusOne, writeLink} from './link-write'
+import {leaderboardURL as base, sendCounter} from './link-write'
 import {kittyKitHost} from './hosts'
 import {singleFile,videoEdition} from '../build'
 import {analyticsEnabled,entryChannel,track} from './analytics'
 import {inputFormat} from '../files/input-format'
 import routes from '../sources/active-routes'
-import {bucketKeys,type Metric,type WindowRange} from './periods'
+import type {Metric,WindowRange} from './periods'
 
 export type Board='domains'|'sources'
 // Retain valid historical totals when a provider is turned off.
@@ -16,22 +16,12 @@ const totalUrl=base+'/total.json'
 export const boardEnabled=videoEdition && !singleFile && kittyKitHost
 const options={credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error'} as const
 
-// Server increments in one PATCH. Retry only an explicit permission denial,
-// never a dropped response (the first write may already have committed).
 async function write(section:'domains'|'views'|'files',key:string,source?:string,channel='unknown',format='other'){
-  const bucket=bucketKeys(Date.now())
-  const path=section==='domains'?base:section==='views'?base+'/traffic/views':base+'/files/'+key
-  const send=(body:object)=>fetch(path+'.json?print=silent',{
-    ...options,method:section==='files'?'PUT':'PATCH',keepalive:true,signal:AbortSignal.timeout(7000),
-    body:JSON.stringify(body),
-  })
-  try{
-    const ok=section==='domains'
-      ? await writeLink(key,source && sources.has(source)?source:undefined,{channel,format},send)
-      : (await send(section==='files'?plusOne:{[bucket.hour]:plusOne,[bucket.day]:plusOne})).ok
-    if(!ok)throw Error('Counter unavailable')
-    if(section==='domains' && !stream && !document.hidden && navigator.onLine)void readTotal()
-  }catch{track('counter_error',{section,reason:'network'})}
+  const ok=await sendCounter(section==='domains'
+    ? {kind:'link',domain:key,source:source && sources.has(source)?source:undefined,channel,format}
+    : section==='views'?{kind:'view'}:{kind:'file',format:key})
+  if(!ok)track('counter_error',{section,reason:'network'})
+  else if(section==='domains' && !stream && !document.hidden && navigator.onLine)void readTotal()
 }
 
 export function recordView(){
@@ -44,7 +34,7 @@ export async function recordDomain(url:URL,source:string,file:File){
   const rules=await import('../sources/public-domain').catch(()=>null)
   if(!rules || !analyticsEnabled())return
   const domain=rules.publicDomain(url.hostname.replace(/\.$/,''))
-  if(domain)void write('domains',domain.replaceAll('.','_'),source,channel,inputFormat(file))
+  if(domain)void write('domains',domain,source,channel,inputFormat(file))
 }
 export function recordLocal(file:File){
   if(!analyticsEnabled())return

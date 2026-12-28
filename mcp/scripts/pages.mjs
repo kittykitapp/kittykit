@@ -3,7 +3,7 @@ import { copyFile, cp, readFile, writeFile } from 'node:fs/promises'
 
 // Append to the completed static build. Do not cache the Worker in the PWA.
 await build({
-  entryPoints: ['src/worker.ts'],
+  entryPoints: ['dist/worker.js'],
   outfile: '../dist/_worker.js',
   bundle: true,
   minify: true,
@@ -13,7 +13,7 @@ await build({
   target: 'es2022',
   legalComments: 'inline',
 })
-const routes = { version: 1, include: ['/mcp', '/https:/*', '/http:/*', '/www.*'], exclude: [] }
+const routes = { version: 1, include: ['/mcp', '/count', '/https:/*', '/http:/*', '/www.*'], exclude: [] }
 await writeFile('../dist/_routes.json', JSON.stringify(routes, null, 2) + '\n')
 
 // The PWA inlines its design tokens and removes the source CSS. Bundle the

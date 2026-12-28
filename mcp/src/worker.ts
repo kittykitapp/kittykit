@@ -4,7 +4,9 @@ import { createMcpHandler } from '@modelcontextprotocol/server'
 import { prefixPage } from './prefix.js'
 import { createServer } from './server.js'
 
-// Each POST is independent. There is no account, database, or media proxy.
+import {countEvent,type CounterEnv,type Lifetime} from './counters.js'
+
+// MCP stays independent of the counter endpoint.
 const retryAfter = burstGuard()
 const handler = createMcpHandler(createServer, {
   maxRequestBodySize: 1024 * 1024,
@@ -19,9 +21,10 @@ const clients = new Set([
 const methods = 'POST, OPTIONS'
 
 export default {
-  async fetch(request: Request): Promise<Response> {
+  async fetch(request: Request, env: CounterEnv = {}, context?: Lifetime): Promise<Response> {
     const url = new URL(request.url)
     if (/^\/(?:https?:\/|www\.)/.test(url.pathname)) return prefixPage(request.method)
+    if (url.pathname === '/count') return countEvent(request,env,context)
     if (url.pathname !== '/mcp') return new Response(null, { status: 404 })
 
     const html = request.headers.get('Accept')?.split(',').some(value => value.trim().split(';')[0] === 'text/html')

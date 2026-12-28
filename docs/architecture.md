@@ -12,9 +12,11 @@ flowchart TD
   A -->|Local download tool or CLI| T[Packaged local app]
   T -->|Public post or ID| R
   T -->|Verified file| F[Chosen folder]
-  F -->|Optional aggregate count| C[Firebase]
+  F -->|Optional event| W[Counter Worker]
+  W -->|Guarded updates| C[Firebase]
   M -->|Subtitle text| A
   M -->|User opens preview link| B
+  B -->|Optional event| W
   B -->|Direct URL| H[Publisher or file host]
   B -->|Public link or ID| R[Matching providers]
   R -->|File offer| B

@@ -3,7 +3,7 @@ import {analyticsChoice} from './analytics-choice'
 import {intervals} from './periods'
 import {kindOf} from '../files/files'
 import {formats,inputFormat} from '../files/input-format'
-import {activityKey,entries,increment,leaderboardURL} from './link-write'
+import {activityFormats,entries,sendCounter} from './link-write'
 import {videoEdition,singleFile} from '../build'
 import {socialPost} from '../sources/social'
 import {driveFile,dropboxFile} from '../sources/drive'
@@ -189,11 +189,10 @@ export function track(name:string,fields:Fields={}) {
     (name==='save_tap' || (name==='file_share_result' && params.action_result==='native'))){
     const format=fields.output_format && !['original','compress'].includes(fields.output_format)
       ?fields.output_format:context.input_format || 'other'
-    const key=activityKey(name==='save_tap'?'downloads':'shares',entryChannel(),format)
-    void fetch(leaderboardURL+'/'+key+'.json?print=silent',{
-      method:'PUT',body:JSON.stringify(increment),credentials:'omit',cache:'no-store',
-      referrerPolicy:'no-referrer',redirect:'error',keepalive:true,signal:AbortSignal.timeout(7000),
-    }).then(response=>{if(!response.ok)throw Error()}).catch(()=>track('counter_error',{section:'analytics',reason:'network'}))
+    void sendCounter({kind:name==='save_tap'?'download':'share',channel:entryChannel(),
+      format:activityFormats.includes(format)?format:'other'}).then(ok=>{
+      if(!ok)track('counter_error',{section:'analytics',reason:'network'})
+    })
   }
   const packet={event:name,params}
   if(!ready){if(queue.length<64)queue.push(packet);return}
