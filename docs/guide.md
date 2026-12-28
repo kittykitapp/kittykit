@@ -33,7 +33,9 @@ Open the format menu to **Extract Pages** (for example `1–3, 5`), **Split to Z
 
 For other documents, **Print / Save PDF** opens the browser print dialog with the current preview. **Preview Text** uses the displayed content, including any truncation. PDF saving depends on your system’s print options.
 
-**Compress** runs locally. Depending on the input, it can create a lower-resolution MP4, a lower-bitrate MP3, a JPEG or WebP still, a compact PDF or a ZIP. Media re-encoding can change quality and remove metadata. ZIP preserves original bytes, including animations and already packed files. An existing archive stays intact inside the new ZIP. If a copy wouldn’t save space, the original stays selected. Pick **Original** or the original format to stop a conversion, or tap **Cancel** during a standalone ZIP operation.
+**Compress** makes a smaller playable video, audio file, still image or PDF on your device. Kitty keeps the original selected when the new copy would be larger or the format can’t be safely compressed. Image compression may change format, quality or metadata. Large photos scale down to fit a 16 megapixel canvas with a maximum edge of 8,192 pixels. Keep the original for full resolution.
+
+**Create ZIP** packs the original bytes into an archive, even if the archive is larger. This is a separate choice. Pick **Original** or the original format to stop an export, or tap **Cancel** during a standalone ZIP operation.
 
 - The hosted site has separate `/about`, `/help`, `/setup`, `/privacy`, `/terms` and `/analytics` routes. The standalone file uses fragment navigation. **File Info** names the service that supplied a file.
 

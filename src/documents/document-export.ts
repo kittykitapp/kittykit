@@ -84,10 +84,11 @@ export async function documentExport(file:File,content:HTMLElement,action:string
     if(!text?.trim())throw Error('No readable text in this preview.')
     return {name:base+'-text.txt',blob:new Blob([text],{type:'text/plain;charset=utf-8'})}
   }
-  if(!pdf)return zipCopy(file,signal,report)
-  // Large PDF compression can stream the original into ZIP instead of
-  // reserving another copy of its entire contents in a phone's JS heap.
-  if(action==='compress' && file.size>96*1024*1024)return zipCopy(file,signal,report)
+  if(action==='zip')return zipCopy(file,signal,report)
+  if(!pdf)throw Error('Choose another document format.')
+  if(action==='compress' && file.size>96*1024*1024){
+    throw Error('This PDF is too large to compress here. The original is ready.')
+  }
   const {PDFDocument,PDFName}=await import('pdf-lib')
   signal.throwIfAborted()
   const source=await PDFDocument.load(await file.arrayBuffer(),{updateMetadata:false})
@@ -99,12 +100,10 @@ export async function documentExport(file:File,content:HTMLElement,action:string
     return new Blob([data as Uint8Array<ArrayBuffer>],{type:'application/pdf'})
   }
   if(action==='compress'){
-    // Do not rewrite a signed document or a form. ZIP keeps its bytes intact.
-    if(!source.catalog.has(PDFName.of('AcroForm')) && !source.catalog.has(PDFName.of('Perms'))){
-      const blob=await serialize(source)
-      if(blob.size<file.size)return {blob,name:base+'-compressed.pdf'}
+    if(source.catalog.has(PDFName.of('AcroForm')) || source.catalog.has(PDFName.of('Perms'))){
+      throw Error('This PDF may have forms or signatures. Kitty kept the original intact.')
     }
-    return zipCopy(file,signal,report)
+    return {blob:await serialize(source),name:base+'-compressed.pdf'}
   }
   const copy=async(indices:number[])=>{
     signal.throwIfAborted()

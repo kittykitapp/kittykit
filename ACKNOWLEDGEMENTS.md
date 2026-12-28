@@ -20,6 +20,10 @@ The [source directory](docs/sources.md) names each platform and its primary and 
 
 Thank you to the people who document these interfaces. Availability can change. A listed service operates independently and sets its own rules. For the latest recorded tests, limitations and gaps in published policies, read [source checks](docs/source-checks.md) and [source review](docs/source-review.md).
 
+## Assistant icons
+
+The setup page uses [Lobe Icons](https://github.com/lobehub/lobe-icons) from `@lobehub/icons-static-svg` 1.107.0 ([MIT](public/licenses/lobe-icons.txt)). Product names and marks belong to their respective owners.
+
 ## Other services
 
 - [Redirect Check](https://www.redirectcheck.org/terms) and [Domainee](https://domainee.dev/privacy) can expand short addresses. [PLC Directory](https://plc.directory/) helps locate a Bluesky server.

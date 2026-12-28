@@ -6,6 +6,7 @@ export class Menu {
   private list = document.createElement('div')
   private labels = new Map<string,string>()
   private active = 0
+  private openedAt = { x:0, y:0 }
   value = ''
   onChange?: (value: string) => void
   repeatable=new Set<string>()
@@ -50,7 +51,11 @@ export class Menu {
     }
     document.addEventListener('pointerdown',outside)
     window.addEventListener('resize', () => this.close())
-    window.addEventListener('scroll', () => this.close())
+    window.addEventListener('scroll', () => {
+      // A pending scroll event can arrive after the tap that opens the menu.
+      // Dismiss only if the viewport actually moved since we placed it.
+      if(scrollX!==this.openedAt.x || scrollY!==this.openedAt.y)this.close()
+    })
   }
 
   add(value: string, label: string) {
@@ -88,6 +93,7 @@ export class Menu {
   private open() {
     const {list, button} = this
     if(button.id==='format') track('format_open')
+    this.openedAt = { x:scrollX, y:scrollY }
     const rect = button.getBoundingClientRect()
     const above = rect.top > innerHeight - rect.bottom
     const width = Math.min(innerWidth-24,Math.max(rect.width,188))

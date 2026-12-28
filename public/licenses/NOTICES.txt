@@ -3,6 +3,7 @@ KittyKit includes code and assets from the following projects.
 Fonts and icons
 - Damion, SIL OFL 1.1. See damion.txt.
 - Lucide and Feather icons, ISC and MIT. See lucide.txt.
+- Assistant icons by LobeHub, MIT. See lobe-icons.txt.
 
 Web converter
 - FFmpeg.wasm wrapper 0.12.15, MIT. See ffmpeg-wasm.txt.

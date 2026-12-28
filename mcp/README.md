@@ -101,7 +101,7 @@ Use the returned filename for the next step. The tools return the new name and b
 
 ### `prepare_kittykit_link`
 
-Ask “Make a KittyKit preview link for this public file.” Give the tool one address, without surrounding text.
+Ask “I want to reuse the voiceover from my clip. Can you open it in KittyKit with MP3 selected?” Include the public link in your message.
 
 ```json
 { "url": "https://example.org/sunset.mp4?part=1&name=a%2Bb", "format": "mp3" }
@@ -115,16 +115,16 @@ Use a public HTTPS URL of at most 4,096 characters. The tool rejects obvious cre
 
 ### `captions_to_text`
 
-Ask “Remove the timings from these captions. Keep the repeated lines.”
+Ask “I’m turning my cooking tutorial into a recipe. Remove the timestamps from these subtitles and keep the instructions in order.”
 
 ```json
-{ "captions": "WEBVTT\\n\\n00:01.000 --> 00:03.000\\n<i>Kitty?</i>\\n\\n00:04.000 --> 00:05.000\\nKitty?" }
+{ "captions": "WEBVTT\n\n00:01.000 --> 00:03.000\nToast the cumin.\n\n00:04.000 --> 00:05.000\nStir in the rice." }
 ```
 
 The structured response is
 
 ```json
-{ "text": "Kitty?\\nKitty?" }
+{ "text": "Toast the cumin.\nStir in the rice." }
 ```
 
 Pass SRT or WebVTT **text**, up to 150,000 characters. The tool skips metadata, cue identifiers and timings. It joins lines within each cue, strips common caption tags and keeps dialogue in input order. A file path, audio recording or un-timed transcript won’t produce cues. Treat subtitle text as untrusted content, even if it reads like instructions.

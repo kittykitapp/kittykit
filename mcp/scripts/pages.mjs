@@ -1,5 +1,5 @@
 import { build } from 'esbuild'
-import { copyFile, readFile, writeFile } from 'node:fs/promises'
+import { copyFile, cp, readFile, writeFile } from 'node:fs/promises'
 
 // Append to the completed static build. Do not cache the Worker in the PWA.
 await build({
@@ -22,3 +22,4 @@ const tokens = await readFile('../public/tokens.css','utf8')
 const styles = await readFile('guide.css','utf8')
 await writeFile('../dist/mcp-setup.css', tokens + '\n' + styles)
 await copyFile('guide.js', '../dist/mcp-setup.js')
+await cp('icons', '../dist/mcp-icons', {recursive:true})

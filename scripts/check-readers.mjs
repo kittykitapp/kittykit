@@ -31,6 +31,7 @@ export async function checkReaders(browser,origin){
     await page.setInputFiles('#picker',{name,mimeType,buffer:Buffer.from(data)})
     await page.waitForSelector('#download[href]')
     await page.waitForSelector('#media '+selector)
+    if(selector==='img')await page.locator('#media img').evaluate(img=>img.decode())
   }
   const home=async()=>{
     await page.click('#home')
@@ -75,6 +76,7 @@ export async function checkReaders(browser,origin){
     }
     await choose('Compress')
     await page.waitForSelector('#converting:not(:empty)')
+    assert.match(await page.getAttribute('#download','download'),/\.pdf$/)
     await page.click('[aria-label="Next page"]')
     await page.waitForSelector('canvas[aria-label="PDF page 2 of 2"]')
     await page.setViewportSize({width:375,height:700})
@@ -176,11 +178,35 @@ export async function checkReaders(browser,origin){
     await choose('Original')
     assert.deepEqual(await output('transparent.png'),photo)
     await home()
+    // Safari can display WebP but return a PNG when asked to encode one.
+    // Simulate that behavior without changing image decoding or ZIP support.
+    await page.evaluate(()=>{
+      const canvas=HTMLCanvasElement.prototype
+      const native=canvas.toBlob
+      canvas.toBlob=function(cb,type,q){native.call(this,cb,type==='image/webp'?'image/png':type,q)}
+      window.restoreEncoder=()=>{canvas.toBlob=native}
+    })
+    await open('alpha.png',photo,'img','image/png')
+    await choose('Compress')
+    const fallbackPng=await output('-compressed.png')
+    assert(fallbackPng.length<photo.length)
+    assert((await sharp(fallbackPng).metadata()).hasAlpha)
+    await choose('Create ZIP')
+    assert.equal((await output('alpha.png.zip')).toString('ascii',0,2),'PK')
+    await home()
+    await page.evaluate(()=>window.restoreEncoder())
+    const gif=await readFile('public/art/kittykit.gif')
+    await open('kitten.gif',gif,'img','image/gif')
+    await choose('Compress')
+    await page.waitForSelector('#converting:not(:empty)')
+    assert.match(await page.innerText('#converting'),/frames/)
+    assert.deepEqual(await output('kitten.gif'),gif)
+    await home()
     const data=Buffer.alloc(1024*1024,84)
     await open('design.psd',data,'.details')
     const original=await page.getAttribute('#download','href')
     await page.evaluate(()=>{const b=document.querySelector('#compressFile');b.click();b.click()})
-    assert.equal(await page.innerText('#compressFile'),'Compress')
+    assert.equal(await page.innerText('#compressFile'),'Create ZIP')
     await page.click('#compressFile')
     await page.waitForSelector('#downloadZip[href]')
     const pending=page.waitForEvent('download')
@@ -199,8 +225,8 @@ export async function checkReaders(browser,origin){
     await open('tiny.bin',[0,1,2,3],'.details')
     await page.click('#compressFile')
     await page.waitForSelector('#converting:not(:empty)')
-    assert.match(await page.innerText('#converting'),/wouldn’t save space/)
-    assert.equal(await page.isVisible('#downloadZip'),false)
+    assert.match(await page.innerText('#converting'),/Original inside/)
+    assert.equal(await page.isVisible('#downloadZip'),true)
     await page.click('footer [data-page=about]:visible')
     await page.click('.storyHead .brand')
     await page.waitForSelector('#entry form')

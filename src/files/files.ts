@@ -1,6 +1,6 @@
 const types: Record<string, string> = {
   png:'image/png', gif:'image/gif', jpg:'image/jpeg', jpeg:'image/jpeg', webp:'image/webp',
-  avif:'image/avif', bmp:'image/bmp', mp4:'video/mp4', webm:'video/webm', mov:'video/quicktime',
+  heif:'image/heif', heic:'image/heic', avif:'image/avif', bmp:'image/bmp', mp4:'video/mp4', webm:'video/webm', mov:'video/quicktime',
   mkv:'video/x-matroska', m4v:'video/mp4', mp3:'audio/mpeg', m4a:'audio/mp4', ogg:'audio/ogg',
   flac:'audio/flac', aac:'audio/aac', wav:'audio/wav', opus:'audio/ogg', pdf:'application/pdf',
   zip:'application/zip', txt:'text/plain', csv:'text/csv', tsv:'text/tab-separated-values',
@@ -10,6 +10,9 @@ const types: Record<string, string> = {
 const sourceExtensions=new Set('log yaml yml toml ini xml html htm css js jsx tsx py rb rs sql sh srt vtt jsonl ndjson'.split(' '))
 export const extension = (name: string) => name.match(/\.([a-z\d_-]{1,16})$/i)?.[1].toLowerCase() || ''
 export function fileType(name: string, mime: string) {
+  mime=mime.toLowerCase().split(';')[0].trim()
+  if (mime==='image/jpg'||mime==='image/pjpeg')return 'image/jpeg'
+  if (mime==='image/x-png')return 'image/png'
   if (mime === 'application/ogg') return 'audio/ogg'
   if (!mime || mime === 'application/octet-stream') return types[extension(name)] || 'application/octet-stream'
   return mime
@@ -20,7 +23,7 @@ export function kindOf(file: File) {
   if (/^application\/(?:x-)?zip(?:-compressed)?$/.test(type)) return 'zip'
   if (type.startsWith('text/') || ['application/json','application/xml','application/javascript','application/x-markdown'].includes(type)
     || (type==='application/octet-stream' && sourceExtensions.has(extension(file.name)))) return 'text'
-  if (/^image\/(png|gif|jpeg|avif|webp|bmp|apng|x-icon|vnd\.microsoft\.icon)$/.test(type)) return 'image'
+  if (/^image\/(png|gif|jpeg|avif|heic|heif|webp|bmp|apng|x-icon|vnd\.microsoft\.icon)$/.test(type)) return 'image'
   if (type.startsWith('audio/')) return 'audio'
   if (type.startsWith('video/')) return 'video'
   return 'file'

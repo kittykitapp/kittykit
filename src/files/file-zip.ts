@@ -1,7 +1,7 @@
 import {elapsed, failureReason, track} from '../analytics/analytics'
 import {prepareShare} from '../sharing/share-file'
 import {sizeLabel} from './files'
-import {discard, storageMessage, storeStream} from './scratch'
+import {storageMessage, storeStream} from './scratch'
 
 const compress=document.querySelector<HTMLButtonElement>('#compressFile')!
 const save=document.querySelector<HTMLAnchorElement>('#downloadZip')!
@@ -50,7 +50,7 @@ export async function zipCopy(file:File,signal:AbortSignal,progress:(percent:num
   return {blob,name:entryName(file.name)+'.zip'}
 }
 
-// The original and the reader survive cancellation, failure and a larger ZIP.
+// A ZIP is always an explicit export. Keep the original available alongside it.
 export function offerZip(file:File,view:AbortSignal){
   if(!file.size || view.aborted)return
   let task:AbortController|undefined
@@ -58,7 +58,7 @@ export function offerZip(file:File,view:AbortSignal){
   function reset(){
     task?.abort()
     task=undefined
-    compress.textContent='Compress'
+    compress.textContent='Create ZIP'
     compress.removeAttribute('aria-label')
   }
   view.addEventListener('abort',()=>{
@@ -92,14 +92,6 @@ export function offerZip(file:File,view:AbortSignal){
       })
       signal.throwIfAborted()
       const fields={...zipFormat,speed_band:elapsed(started)}
-      if(result.size>=file.size){
-        discard(result)
-        reset()
-        compress.hidden=true
-        status.textContent='A ZIP wouldn’t save space. The original is ready.'
-        track('export_ready',{...fields,action_result:'superseded'})
-        return
-      }
       if(!original.classList.contains('started'))original.querySelector('span')!.textContent='Original'
       original.setAttribute('aria-label','Download Original')
       save.download=name
@@ -111,7 +103,7 @@ export function offerZip(file:File,view:AbortSignal){
       prepareShare(result,save)
       if(focused)save.focus({preventScroll:true})
       const pct=100*(1-result.size/file.size)
-      status.textContent='ZIP · '+sizeLabel(result.size)+' · '+(pct<1?'<1':Math.min(99.9,Math.round(pct*10)/10))+'% smaller'
+      status.textContent='ZIP · '+sizeLabel(result.size)+(pct>0?' · '+(pct<1?'<1':Math.min(99.9,Math.round(pct*10)/10))+'% smaller':' · Original inside')
       track('export_ready',fields)
     }catch(error){
       if(signal.aborted)return

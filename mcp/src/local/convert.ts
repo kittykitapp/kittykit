@@ -42,6 +42,7 @@ export async function convert(input: string, format: ExportFormat, output: strin
     const [file] = await Promise.all([page.waitForEvent('download'), result.click()])
     const ext = extname(file.suggestedFilename()).slice(1).toLowerCase()
     if (!/^(jpe?g|webp|png|mp3|mp4|pdf|txt|zip)$/.test(ext)) throw Error()
+    if ((ext==='zip') !== (format==='split')) throw Error()
     await file.saveAs(output)
     return ext
   } finally {

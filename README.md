@@ -73,8 +73,8 @@ codex mcp add kittykit --url https://kittykit.app/mcp
 
 | Ask your assistant | Tool | Result |
 | --- | --- | --- |
-| “Open this clip in KittyKit with MP3 selected.” | `prepare_kittykit_link` | A link that prepares the requested format in your browser when available. |
-| “Take the timestamps out of these subtitles.” | `captions_to_text` | Plain text from the SRT or WebVTT cues you provide. |
+| “I want to reuse the voiceover from my Reel. Open it in KittyKit with MP3 selected.” | `prepare_kittykit_link` | A link that prepares the requested format in your browser when available. |
+| “Remove the timecodes from these captions so I can turn my tutorial into a blog post.” | `captions_to_text` | Plain text from the SRT or WebVTT cues you provide. |
 
 The hosted tool receives the URL or subtitle text you send. The same two tools run locally over stdio. The assistant gets a link or text. Your browser handles the media when you open the link.
 

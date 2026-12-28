@@ -29,5 +29,10 @@ jobs:
       - run: npm run check:docs
       - run: npm run test:mcp
       - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Provide an audio output for headless Firefox
+        run: |
+          sudo apt-get install -y pulseaudio ffmpeg
+          pulseaudio --check || pulseaudio --start --exit-idle-time=-1
+          pactl info
       - run: npm run test:videos
       - run: npm run smoke:files --workspace mcp

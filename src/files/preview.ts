@@ -7,7 +7,7 @@ import {fileType, kindOf,sizeLabel} from './files'
 import {clearInfo, refreshInfo, setInfo, sourceInfo} from './info'
 import {details, documentPreview} from '../documents/documents'
 import {prepareShare,clearShare,sharePastedVideo} from '../sharing/share-file'
-import {offerZip} from './file-zip'
+import {offerZip,zipCopy} from './file-zip'
 import {compressMedia} from '../media/compress-media'
 import {Menu} from '../ui/menu'
 import {videoPlayer,clock} from '../media/player'
@@ -497,7 +497,7 @@ function documentTools(file:File,original:string,reading:HTMLElement){
   control.disabled=control.hidden=false
   const pdf=kindOf(file)==='pdf'
   format.add('original','Original')
-  format.add('compress','Compress')
+  if(pdf)format.add('compress','Compress')
   if(pdf){
     if(Number(reading.dataset.count)>1){
       format.add('extract','Extract Pages')
@@ -508,6 +508,7 @@ function documentTools(file:File,original:string,reading:HTMLElement){
     format.repeatable.add('page-png')
   }else if(typeof window.print==='function')format.add('print','Print / Save PDF')
   if(pdf || reading.querySelector('.prose,.sheet'))format.add('text',pdf?'Export Text':'Preview Text')
+  format.add('zip','Create ZIP')
   const restore=()=>{
     format.select('original')
     ready(original,file.name,file)
@@ -520,7 +521,7 @@ function documentTools(file:File,original:string,reading:HTMLElement){
     const {signal}=job
     if(key==='original')return restore()
     const started=performance.now()
-    const target=key==='text'?'txt':key==='page-png'?'png':key==='print'?'print':key==='split'?'zip':key==='compress'?'compress':'pdf'
+    const target=key==='text'?'txt':key==='page-png'?'png':key==='print'?'print':(key==='split'||key==='zip')?'zip':key==='compress'?'compress':'pdf'
     const selected=formatFields(target)
     track('format_select',selected)
     try{
@@ -550,7 +551,8 @@ function documentTools(file:File,original:string,reading:HTMLElement){
       }
       exportURL=URL.createObjectURL(out.blob)
       ready(exportURL,out.name,out.blob)
-      if(key==='compress')status.textContent=savings(file,out.blob,selected.output_format!)
+      if(key==='zip')status.textContent='ZIP · '+sizeLabel(out.blob.size)
+      else if(key==='compress')status.textContent=savings(file,out.blob,selected.output_format!)
       else if(key==='page-png')status.textContent='Page '+reading.dataset.page+' · PNG'
       else if(key==='split')status.textContent=reading.dataset.count+' PDFs · ZIP'
       else if(pages)status.textContent=pages.length+(pages.length===1?' page':' pages')+' · PDF'
@@ -558,7 +560,7 @@ function documentTools(file:File,original:string,reading:HTMLElement){
     }catch(error){
       if(signal.aborted)return
       restore()
-      status.textContent=error instanceof Error && /^(No selectable text|No readable text|Wait for the page|Too much text)/.test(error.message)
+      status.textContent=error instanceof Error && /^(No selectable text|No readable text|Wait for the page|Too much text|This PDF)/.test(error.message)
         ?error.message:'Couldn’t export this document. The original is ready to download.'
       track('export_error',{...selected,speed_band:elapsed(started),reason:failureReason(status.textContent)})
     }
@@ -617,7 +619,10 @@ function showMedia(file: File, source: string, type: string, original: string, p
       ready(source, preview.name, preview.blob)
     }
   }
-  if(videoEdition)format.add('compress','Compress')
+  if(videoEdition){
+    format.add('compress','Compress')
+    format.add('zip','Create ZIP')
+  }
   format.onChange = async key => {
     stopExport()
     const started=performance.now()
@@ -644,7 +649,8 @@ function showMedia(file: File, source: string, type: string, original: string, p
         earned(record('sound'))
         return
       }
-      const out = compressing ? await compressMedia(file,player,signal,report)
+      const out = key==='zip' ? await zipCopy(file,signal,p=>report('Creating ZIP',p))
+        : compressing ? await compressMedia(file,player,signal,report)
         : player instanceof HTMLImageElement
         ? await imageCopy(player, file.name, key, signal)
         : variants?.choices.includes(Number(key))
@@ -663,6 +669,7 @@ function showMedia(file: File, source: string, type: string, original: string, p
       }
       exportURL = URL.createObjectURL(out.blob)
       ready(exportURL, out.name, out.blob)
+      if(key==='zip')status.textContent='ZIP · '+sizeLabel(out.blob.size)
       if(compressing){
         status.textContent=savings(file,out.blob,output)
       }
